@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\WeatherOutlookTracker;
 use App\Services\WeatherTracker;
+use Exception;
 use Illuminate\Console\Command;
 
 /**
@@ -20,7 +21,14 @@ class SendWeather extends Command
     {
         $notify = ! $this->option('preview');
 
-        $readings = $accuWeather->sync($notify);
+        try {
+            $readings = $accuWeather->sync($notify);
+        } catch (Exception $e) {
+            // An AccuWeather outage (e.g. an expired key) shouldn't stop the message: fall back to Open-Meteo.
+            report($e);
+            $this->warn('AccuWeather failed, falling back to Open-Meteo: '.$e->getMessage());
+            $readings = collect();
+        }
         [$source, $message] = $readings->isNotEmpty()
             ? ['AccuWeather', $accuWeather->message($readings)]
             : ['Open-Meteo', $outlook->message($outlook->sync($notify))];
