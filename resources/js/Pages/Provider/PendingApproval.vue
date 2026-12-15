@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { Head, router } from '@inertiajs/vue3';
 import { IconClock } from '@/icons';
 
@@ -50,13 +51,9 @@ const logout = () => router.post(route('logout'));
                 {{ reason }}
             </p>
 
-            <button
-                type="button"
-                class="mt-8 w-full rounded-full border border-ivt-line px-4 py-3 text-sm font-semibold text-ivt-ink transition-all duration-150 hover:bg-ivt-paper"
-                @click="logout"
-            >
+            <Button variant="outline" size="lg" block type="button" class="mt-8" @click="logout">
                 Deconectează-te
-            </button>
+            </Button>
         </div>
     </div>
 </template>

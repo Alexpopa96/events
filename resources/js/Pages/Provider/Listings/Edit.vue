@@ -1,4 +1,6 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
+import Card from '@/Components/Provider/Ui/Card.vue';
 import { computed, ref, watch } from 'vue';
 import { useForm, Link } from '@inertiajs/vue3';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
@@ -89,7 +91,7 @@ const previewListing = computed(() => ({
 
 const coverUrl = computed(() => previewListing.value.cover_url);
 
-const card = 'rounded-3xl border border-ivt-line/70 bg-white shadow-ivt-soft';
+const card = 'rounded-2xl border border-ivt-line bg-white shadow-sm shadow-ivt-ink/5';
 
 const statCards = computed(() => [
     { label: 'Vizualizări', value: props.stats.views, icon: IconEye },
@@ -172,33 +174,26 @@ watch(() => form.errors, (errors) => {
 
 <template>
     <ProviderLayout title="Editează anunț">
-        <!-- Hero -->
-        <header class="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-ivt-ink-2 via-ivt-ink to-primary-night p-5 text-ivt-on-dark sm:p-8">
-            <div class="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-ivt-violet/30 blur-3xl"></div>
-            <div class="relative">
-                <Link :href="route('provider.listings.index')" class="group inline-flex items-center gap-1.5 text-xs font-semibold text-ivt-on-dark-dim transition-colors hover:text-white">
-                    <IconArrowLeft class="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Toate anunțurile
-                </Link>
-
-                <div class="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-                    <div class="h-24 w-32 flex-none overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15">
-                        <img v-if="coverUrl" :src="coverUrl" alt="" class="h-full w-full object-cover" />
-                        <div v-else class="flex h-full w-full items-center justify-center"><IconImage class="h-8 w-8 text-ivt-on-dark-dim" /></div>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
-                            <span class="h-1.5 w-1.5 rounded-full" :class="status.dot"></span> {{ status.label }}
-                        </span>
-                        <h2 class="mt-2 break-words font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{{ form.title || 'Anunț fără titlu' }}</h2>
-                        <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ivt-on-dark-dim">
-                            <span class="flex items-center gap-1"><IconEye class="h-3.5 w-3.5" /> {{ listing.views_count }} vizualizări</span>
-                            <span class="flex items-center gap-1"><IconCalendarBlank class="h-3.5 w-3.5" /> creat pe {{ listing.created_at }}</span>
-                            <span v-if="listing.published_at" class="flex items-center gap-1"><IconSparkle class="h-3.5 w-3.5" /> publicat pe {{ listing.published_at }}</span>
-                        </div>
+        <!-- Summary -->
+        <Card as="header" padded class="mb-6">
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+                <div class="h-24 w-32 flex-none overflow-hidden rounded-xl bg-ivt-paper-2 ring-1 ring-ivt-line">
+                    <img v-if="coverUrl" :src="coverUrl" alt="" class="h-full w-full object-cover" />
+                    <div v-else class="flex h-full w-full items-center justify-center"><IconImage class="h-8 w-8 text-ivt-ink-faint" /></div>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-ivt-paper-2 px-3 py-1 text-xs font-semibold text-ivt-ink">
+                        <span class="h-1.5 w-1.5 rounded-full" :class="status.dot"></span> {{ status.label }}
+                    </span>
+                    <h2 class="mt-2 break-words font-display text-xl font-semibold tracking-tight text-ivt-ink sm:text-2xl">{{ form.title || 'Anunț fără titlu' }}</h2>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ivt-ink-soft">
+                        <span class="flex items-center gap-1"><IconEye class="h-3.5 w-3.5" /> {{ listing.views_count }} vizualizări</span>
+                        <span class="flex items-center gap-1"><IconCalendarBlank class="h-3.5 w-3.5" /> creat pe {{ listing.created_at }}</span>
+                        <span v-if="listing.published_at" class="flex items-center gap-1"><IconSparkle class="h-3.5 w-3.5" /> publicat pe {{ listing.published_at }}</span>
                     </div>
                 </div>
             </div>
-        </header>
+        </Card>
 
         <div v-if="listing.status === 'published' && listing.hidden_by_plan" class="flex items-start gap-3 rounded-2xl border border-warning-100 bg-warning-50 px-5 py-4 mb-5">
             <IconWarning class="w-5 h-5 text-warning-600 flex-none mt-0.5" />
@@ -209,15 +204,9 @@ watch(() => form.errors, (errors) => {
                     <Link :href="route('provider.subscription.index')" class="font-semibold underline">plan superior</Link>
                     sau dacă îl activezi în locul altuia.
                 </p>
-                <Link
-                    :href="route('provider.listings.activate', listing.id)"
-                    method="post"
-                    as="button"
-                    preserve-scroll
-                    class="mt-3 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-bright"
-                >
+                <Button size="sm" :href="route('provider.listings.activate', listing.id)" method="post" as="button" preserve-scroll class="mt-3">
                     Activează acest anunț
-                </Link>
+                </Button>
             </div>
         </div>
 
@@ -279,34 +268,18 @@ watch(() => form.errors, (errors) => {
 
                         <!-- Sticky action bar -->
                         <div class="sticky bottom-[4.5rem] lg:bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-b-3xl border-t border-ivt-line bg-white/90 px-5 py-4 sm:px-7 backdrop-blur-xl">
-                            <button
-                                type="submit"
-                                :disabled="form.processing"
-                                class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white px-5 py-2.5 text-sm font-semibold text-ivt-ink shadow-sm shadow-ivt-ink/5 transition-all duration-200 hover:bg-ivt-paper-2 disabled:opacity-60 disabled:pointer-events-none"
-                            >
+                            <Button variant="outline" type="submit" :disabled="form.processing">
                                 <IconCircleNotch v-if="form.processing" class="h-4 w-4 animate-spin" />
                                 Salvează modificările
-                            </button>
+                            </Button>
 
-                            <button
-                                v-if="['draft', 'rejected'].includes(listing.status)"
-                                type="button"
-                                :disabled="form.processing"
-                                @click="submitWithAction('submit')"
-                                class="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:shadow-glow-primary active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none"
-                            >
+                            <Button v-if="['draft', 'rejected'].includes(listing.status)" type="button" :disabled="form.processing" @click="submitWithAction('submit')">
                                 Trimite spre verificare
-                            </button>
+                            </Button>
 
-                            <button
-                                v-if="['published', 'pending_review'].includes(listing.status)"
-                                type="button"
-                                :disabled="form.processing"
-                                @click="confirmUnpublishOpen = true"
-                                class="rounded-full px-4 py-2.5 text-sm font-semibold text-ivt-ink-soft transition-colors duration-150 hover:bg-ivt-paper-2 hover:text-ivt-ink"
-                            >
+                            <Button variant="ghost" v-if="['published', 'pending_review'].includes(listing.status)" type="button" :disabled="form.processing" @click="confirmUnpublishOpen = true">
                                 Retrage la ciornă
-                            </button>
+                            </Button>
 
                             <span v-if="form.recentlySuccessful" class="inline-flex items-center gap-1.5 text-sm text-success-600">
                                 <IconCheckCircle class="h-4 w-4" /> Salvat.

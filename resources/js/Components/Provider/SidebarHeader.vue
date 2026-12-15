@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import { IconPlus, IconStorefront } from '@/icons';
@@ -35,12 +36,8 @@ const active = computed(() => nav.value?.plan_status === 'active');
             </span>
         </Link>
 
-        <Link
-            :href="route('provider.listings.create')"
-            @click="$emit('navigate')"
-            class="flex items-center justify-center gap-2 w-full rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-glow-primary transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:-translate-y-0.5 active:translate-y-0"
-        >
+        <Button size="lg" block :href="route('provider.listings.create')" @click="$emit('navigate')">
             <IconPlus class="w-4 h-4" /> Anunț nou
-        </Link>
+        </Button>
     </div>
 </template>

@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
@@ -176,14 +177,9 @@ const savePrice = () => {
 
         <div v-if="!preview && listing.status === 'published' && listing.hidden_by_plan" class="flex items-center justify-between gap-3 border-y border-warning-100 bg-warning-50 px-4 py-2.5">
             <p class="text-xs text-warning-700">Nu este vizibil clienților.</p>
-            <button
-                type="button"
-                :disabled="activating"
-                @click="activate"
-                class="flex-none rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-bright disabled:opacity-50"
-            >
+            <Button size="sm" type="button" :disabled="activating" @click="activate" class="flex-none">
                 Activează
-            </button>
+            </Button>
         </div>
 
         <!-- Reactions -->
@@ -198,9 +194,9 @@ const savePrice = () => {
             >
                 <IconChats class="h-5 w-5" /> {{ listing.conversations_count ?? 0 }}
             </Link>
-            <Link :href="route('provider.listings.edit', listing.id)" class="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-primary transition-colors duration-150 hover:bg-primary/10">
+            <Button variant="soft" size="sm" :href="route('provider.listings.edit', listing.id)" class="ml-auto">
                 <IconPencilSimple class="h-4 w-4" /> Editează
-            </Link>
+            </Button>
         </div>
 
         <!-- Caption -->
@@ -217,9 +213,9 @@ const savePrice = () => {
                     </template>
                 </div>
                 <div class="flex gap-2">
-                    <button type="button" :disabled="savingPrice" class="rounded-full bg-brand px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:brightness-110 hover:shadow-glow-blue disabled:opacity-50" @click="savePrice">
+                    <Button size="sm" type="button" :disabled="savingPrice" @click="savePrice">
                         Salvează
-                    </button>
+                    </Button>
                     <button type="button" class="rounded-full px-3.5 py-1.5 text-xs font-medium text-ivt-ink-soft hover:bg-white" @click="editingPrice = false">
                         Anulează
                     </button>

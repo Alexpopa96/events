@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { IconStarFilled, IconChatText, IconArrowSquareOut } from '@/icons';
@@ -158,23 +159,15 @@ const confirmDelete = () => {
                         <span class="text-xs text-ivt-ink-soft">{{ form.reply.length }}/1000</span>
                         <div class="flex gap-2">
                             <button type="button" class="rounded-xl px-4 py-2 text-sm font-medium text-ivt-ink-soft transition-colors hover:bg-ivt-paper" @click="cancelReply">Anulează</button>
-                            <button
-                                type="submit"
-                                :disabled="form.processing || !form.reply.trim()"
-                                class="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:brightness-110 hover:shadow-glow-blue disabled:cursor-not-allowed disabled:opacity-50"
-                            >Publică răspunsul</button>
+                            <Button type="submit" :disabled="form.processing || !form.reply.trim()">Publică răspunsul</Button>
                         </div>
                     </div>
                 </form>
 
                 <div v-else-if="!review.provider_reply" class="mt-4 flex flex-wrap items-center gap-3">
-                    <button
-                        type="button"
-                        class="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-colors hover:brightness-110 hover:shadow-glow-blue"
-                        @click="startReply(review)"
-                    >
+                    <Button type="button" @click="startReply(review)">
                         <IconChatText class="h-4 w-4" /> Răspunde
-                    </button>
+                    </Button>
                 </div>
 
                 <Link

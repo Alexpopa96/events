@@ -123,7 +123,7 @@ const invoiceStatusMeta = {
     <ProviderLayout title="Abonament & facturi">
         <div class="space-y-8">
             <!-- Waiting for the transfer -->
-            <section v-if="pendingRequest" class="rounded-3xl border border-primary/30 bg-primary/5 p-5 sm:p-6">
+            <section v-if="pendingRequest" class="rounded-2xl border border-primary/30 bg-primary/5 p-5 sm:p-6">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-widest text-primary">Cerere în așteptare</p>
@@ -217,7 +217,7 @@ const invoiceStatusMeta = {
                     <article
                         v-for="plan in plans"
                         :key="plan.id"
-                        class="relative flex flex-col rounded-3xl border bg-white p-6 transition-all duration-200"
+                        class="relative flex flex-col rounded-2xl border bg-white p-6 transition-all duration-200"
                         :class="isCurrent(plan)
                             ? 'border-primary ring-4 ring-primary/10'
                             : plan.is_highlighted
@@ -283,7 +283,7 @@ const invoiceStatusMeta = {
             </section>
 
             <!-- Invoices -->
-            <section class="overflow-hidden rounded-3xl border border-ivt-line bg-white shadow-ivt-soft">
+            <section class="overflow-hidden rounded-2xl border border-ivt-line bg-white shadow-sm shadow-ivt-ink/5">
                 <div class="flex items-center justify-between gap-3 border-b border-ivt-line px-5 py-4 sm:px-6">
                     <h3 class="font-display text-lg text-ivt-ink">Facturi</h3>
                     <span class="text-[13px] tabular-nums text-ivt-ink-faint">{{ count(invoices.length, 'factură', 'facturi') }}</span>

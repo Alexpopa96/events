@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import {
@@ -190,9 +191,9 @@ const priceInput = 'rounded-lg border-ivt-line py-1.5 text-sm text-ivt-ink place
 
         <div v-if="hidden" class="mt-2 flex items-center justify-between gap-3 rounded-xl bg-warning-50 px-3 py-2">
             <p class="text-xs text-warning-700">Nu este vizibil clienților: depășește limita planului.</p>
-            <button type="button" :disabled="activating" class="flex-none rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary-bright disabled:opacity-50" @click="activate">
+            <Button size="sm" type="button" :disabled="activating" class="flex-none" @click="activate">
                 Activează
-            </button>
+            </Button>
         </div>
 
         <form v-if="editingPrice" class="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-ivt-paper-2 p-3" @submit.prevent="savePrice">
@@ -203,7 +204,7 @@ const priceInput = 'rounded-lg border-ivt-line py-1.5 text-sm text-ivt-ink place
                 <input v-model.number="priceForm.price_from" type="number" min="0" placeholder="Preț" aria-label="Preț" class="w-28" :class="priceInput" />
                 <input v-if="priceForm.price_type === 'fixed'" v-model.number="priceForm.price_to" type="number" min="0" placeholder="până la" aria-label="Preț până la" class="w-28" :class="priceInput" />
             </template>
-            <button type="submit" :disabled="savingPrice" class="rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white hover:bg-primary-bright disabled:opacity-50">Salvează</button>
+            <Button size="sm" type="submit" :disabled="savingPrice">Salvează</Button>
             <button type="button" class="rounded-full px-3 py-1.5 text-xs font-medium text-ivt-ink-soft hover:bg-white" @click="editingPrice = false">Anulează</button>
         </form>
     </li>

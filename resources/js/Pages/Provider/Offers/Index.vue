@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { Link, router } from '@inertiajs/vue3';
 import { IconCurrency, IconCheckCircle, IconXCircle, IconClock, IconPhone, IconEnvelope } from '@/icons';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
@@ -55,9 +56,9 @@ const statusMeta = {
             </span>
             <p class="mt-3 text-sm font-medium text-ivt-ink">Nicio ofertă aici</p>
             <p class="mt-1 max-w-sm text-sm text-ivt-ink-soft">Trimite oferte direct din „Cereri clienți”, la cererea care te interesează.</p>
-            <Link :href="route('provider.leads.index')" class="mt-4 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 hover:brightness-110 hover:shadow-glow-blue">
+            <Button :href="route('provider.leads.index')" class="mt-4">
                 Vezi cererile clienților
-            </Link>
+            </Button>
         </div>
 
         <ul v-else class="space-y-4">

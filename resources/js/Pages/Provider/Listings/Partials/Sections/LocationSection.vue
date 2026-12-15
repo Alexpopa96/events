@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { IconMapPin, IconPlus, IconX, IconLock } from '@/icons';
@@ -94,15 +95,10 @@ watch(() => props.form.county_id, (id) => removeCounty(id));
                         </button>
                     </span>
 
-                    <button
-                        type="button"
-                        :disabled="limitReached"
-                        class="inline-flex items-center gap-1.5 rounded-full border border-dashed border-ivt-line px-3 py-1.5 text-sm font-medium text-primary transition-colors hover:border-primary/40 disabled:cursor-not-allowed disabled:text-ivt-ink-soft/60 disabled:hover:border-ivt-line"
-                        @click="pickerOpen = true"
-                    >
+                    <Button variant="outline" type="button" class="!border-dashed !text-primary" :disabled="limitReached" @click="pickerOpen = true">
                         <IconPlus class="h-4 w-4" />
                         Adaugă județ
-                    </button>
+                    </Button>
                 </div>
 
                 <p v-if="limited" class="mt-2 text-xs" :class="limitReached ? 'text-ivt-ink' : 'text-ivt-ink-soft'">

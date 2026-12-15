@@ -16,6 +16,7 @@ class Edit extends Controller
 
         return Inertia::render('Provider/Profile/Edit', [
             'profile' => [
+                'slug' => $profile->slug,
                 'company_name' => $profile->company_name,
                 'cui' => $profile->cui,
                 'reg_com' => $profile->reg_com,

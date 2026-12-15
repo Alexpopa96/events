@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Messages\Store as MessagesStore;
+use App\Http\Controllers\Provider\Availability\BulkDestroy as AvailabilityBulkDestroy;
 use App\Http\Controllers\Provider\Availability\Destroy as AvailabilityDestroy;
 use App\Http\Controllers\Provider\Listings\Activate as ListingsActivate;
 use App\Http\Controllers\Provider\Availability\Index as AvailabilityIndex;
@@ -109,6 +110,7 @@ Route::middleware(['auth', 'can:view provider dashboard'])
             Route::prefix('calendar')->as('availability.')->group(function () {
                 Route::get('', AvailabilityIndex::class)->name('index');
                 Route::post('', AvailabilityStore::class)->name('store');
+                Route::delete('', AvailabilityBulkDestroy::class)->name('bulk-destroy');
                 Route::delete('{availabilityBlock}', AvailabilityDestroy::class)->name('destroy');
             });
         });

@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
@@ -95,7 +96,7 @@ const fields = [
             </div>
 
             <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
-                <section v-if="manual" class="rounded-3xl border border-ivt-line bg-white p-6 shadow-ivt-soft sm:p-8">
+                <section v-if="manual" class="rounded-2xl border border-ivt-line bg-white p-6 shadow-sm shadow-ivt-ink/5 sm:p-8">
                     <h2 class="font-display text-xl text-ivt-ink">Plată prin transfer bancar</h2>
                     <p class="mt-2 text-sm leading-relaxed text-ivt-ink-soft">
                         Trimite cererea, apoi fă transferul cu referința primită. Planul pornește imediat ce vedem banii în cont, iar factura apare în pagina de abonament.
@@ -120,22 +121,16 @@ const fields = [
                         Cererea este trimisă. Așteptăm transferul cu referința <b>{{ pendingRequest.reference }}</b>.
                     </p>
 
-                    <button
-                        v-if="!pendingRequest"
-                        type="button"
-                        :disabled="requesting || !canTransfer"
-                        class="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-bright disabled:opacity-60"
-                        @click="requestPlan"
-                    >
+                    <Button size="lg" block v-if="!pendingRequest" type="button" :disabled="requesting || !canTransfer" class="mt-6" @click="requestPlan">
                         <IconCircleNotch v-if="requesting" class="h-4 w-4 animate-spin" />
                         Trimite cererea pentru planul {{ plan.name }}{{ plan.billing_period === 'yearly' ? ' (anual)' : '' }}
-                    </button>
-                    <Link v-else :href="route('provider.subscription.index')" class="mt-6 inline-flex w-full items-center justify-center rounded-full border border-ivt-line px-4 py-3.5 text-sm font-semibold text-ivt-ink hover:border-primary/40 hover:text-primary">
+                    </Button>
+                    <Button variant="outline" size="lg" block v-else :href="route('provider.subscription.index')" class="mt-6">
                         Vezi starea cererii
-                    </Link>
+                    </Button>
                 </section>
 
-                <form v-else class="rounded-3xl border border-ivt-line bg-white p-6 shadow-ivt-soft sm:p-8" novalidate @submit.prevent="pay">
+                <form v-else class="rounded-2xl border border-ivt-line bg-white p-6 shadow-sm shadow-ivt-ink/5 sm:p-8" novalidate @submit.prevent="pay">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <h2 class="font-display text-xl text-ivt-ink">Date de plată</h2>
                         <button type="button" class="text-xs font-semibold text-primary hover:underline" :disabled="processing" @click="fillTestCard">
@@ -160,17 +155,13 @@ const fields = [
                         </label>
                     </div>
 
-                    <button
-                        type="submit"
-                        :disabled="processing"
-                        class="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-primary-bright disabled:opacity-60"
-                    >
+                    <Button size="lg" block type="submit" :disabled="processing" class="mt-6">
                         <IconCircleNotch v-if="processing" class="h-4 w-4 animate-spin" />
                         {{ processing ? 'Se procesează plata…' : `Plătește ${money(plan.price)}` }}
-                    </button>
+                    </Button>
                 </form>
 
-                <aside class="rounded-3xl border border-ivt-line bg-white p-6 shadow-ivt-soft">
+                <aside class="rounded-2xl border border-ivt-line bg-white p-6 shadow-sm shadow-ivt-ink/5">
                     <p class="text-xs font-semibold uppercase tracking-widest text-ivt-ink-faint">Comanda ta</p>
                     <h3 class="mt-2 font-display text-2xl text-ivt-ink">Plan {{ plan.name }}<span v-if="plan.billing_period === 'yearly'" class="text-ivt-ink-soft"> · anual</span></h3>
                     <p class="text-[13px] text-ivt-ink-soft">Înlocuiește planul {{ currentPlanName }} imediat după {{ manual ? 'confirmarea plății' : 'plată' }}.</p>

@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, ref } from 'vue';
 import { IconCurrency, IconInfo, IconPlus, IconX } from '@/icons';
 import { fieldClass, fieldErrorClass } from '@/Composables/useFieldClasses';
@@ -126,14 +127,9 @@ const iconWrapClass = 'w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex ite
                         @blur="addBenefit"
                         class="min-w-[9rem] flex-1 border-0 bg-transparent px-1.5 py-0.5 text-sm text-ivt-ink placeholder:text-ivt-ink-soft/50 focus:outline-none focus:ring-0"
                     />
-                    <button
-                        v-if="draft.trim()"
-                        type="button"
-                        @mousedown.prevent="addBenefit"
-                        class="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-white"
-                    >
+                    <Button size="sm" v-if="draft.trim()" type="button" @mousedown.prevent="addBenefit">
                         <IconPlus class="h-3.5 w-3.5" /> Adaugă
-                    </button>
+                    </Button>
                 </div>
             </Field>
         </div>

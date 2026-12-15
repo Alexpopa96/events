@@ -1,4 +1,6 @@
 <script setup>
+import Card from '@/Components/Provider/Ui/Card.vue';
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, ref } from 'vue';
 import { router, Link } from '@inertiajs/vue3';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
@@ -112,45 +114,37 @@ const confirmDestroy = () => {
 <template>
     <ProviderLayout title="Anunțurile mele">
         <div class="space-y-6">
-        <!-- Hero -->
-        <header class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ivt-ink-2 via-ivt-ink to-primary-night p-6 text-ivt-on-dark sm:p-8">
-            <div class="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-ivt-violet/30 blur-3xl"></div>
-            <div class="relative">
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div class="min-w-0">
-                        <h2 class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">Anunțurile tale</h2>
-                        <p class="mt-1 text-sm text-ivt-on-dark-dim">Administrează-le și vezi cum performează.</p>
-                    </div>
-                    <Link :href="route('provider.listings.create')" class="inline-flex flex-none items-center justify-center gap-1.5 rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white shadow-glow-primary transition-colors hover:bg-primary-bright">
-                        <IconPlus class="h-4 w-4" /> Anunț nou
-                    </Link>
+        <!-- Summary -->
+        <Card as="header" padded>
+            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-sm text-ivt-ink-soft">Administrează anunțurile și vezi cum performează.</p>
+                <Button :href="route('provider.listings.create')" class="flex-none"><IconPlus class="h-4 w-4" /> Anunț nou</Button>
+            </div>
+
+            <dl class="mt-5 grid grid-cols-3 gap-3">
+                <div v-for="total in totals" :key="total.label" class="min-w-0 rounded-xl bg-ivt-paper-2/60 px-4 py-3">
+                    <dt class="flex items-center gap-1.5 text-xs text-ivt-ink-soft">
+                        <component :is="total.icon" class="h-3.5 w-3.5 flex-none" /> <span class="truncate">{{ total.label }}</span>
+                    </dt>
+                    <dd class="mt-1 font-display text-2xl font-semibold tabular-nums text-ivt-ink">{{ total.value.toLocaleString('ro-RO') }}</dd>
                 </div>
+            </dl>
 
-                <dl class="mt-6 grid grid-cols-3 gap-3">
-                    <div v-for="total in totals" :key="total.label" class="min-w-0 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur">
-                        <dt class="flex items-center gap-1.5 text-xs text-ivt-on-dark-dim">
-                            <component :is="total.icon" class="h-3.5 w-3.5 flex-none" /> <span class="truncate">{{ total.label }}</span>
-                        </dt>
-                        <dd class="mt-1 font-display text-2xl font-semibold tabular-nums text-white">{{ total.value.toLocaleString('ro-RO') }}</dd>
-                    </div>
-                </dl>
-
-                <div v-if="quota.max !== null" class="mt-5">
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span class="text-ivt-on-dark-dim">
-                            <span class="font-semibold tabular-nums text-white">{{ quota.used }} / {{ quota.max }}</span> anunțuri din planul {{ quota.plan_name }}
-                        </span>
-                        <Link v-if="quotaReached" :href="route('provider.subscription.index')" class="font-semibold text-white underline">Mărește planul</Link>
-                    </div>
-                    <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-                        <div class="h-full rounded-full transition-all duration-500" :class="quotaReached ? 'bg-warning-400' : 'bg-primary-bright'" :style="{ width: quotaShare + '%' }"></div>
-                    </div>
+            <div v-if="quota.max !== null" class="mt-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="text-ivt-ink-soft">
+                        <span class="font-semibold tabular-nums text-ivt-ink">{{ quota.used }} / {{ quota.max }}</span> anunțuri din planul {{ quota.plan_name }}
+                    </span>
+                    <Link v-if="quotaReached" :href="route('provider.subscription.index')" class="font-semibold text-primary underline">Mărește planul</Link>
+                </div>
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-ivt-paper-2">
+                    <div class="h-full rounded-full transition-all duration-500" :class="quotaReached ? 'bg-warning-400' : 'bg-primary'" :style="{ width: quotaShare + '%' }"></div>
                 </div>
             </div>
-        </header>
+        </Card>
 
         <!-- Performance -->
-        <section v-if="listings.length" class="overflow-hidden rounded-3xl border border-ivt-line/70 bg-white shadow-ivt-soft">
+        <section v-if="listings.length" class="overflow-hidden rounded-2xl border border-ivt-line bg-white shadow-sm shadow-ivt-ink/5">
             <button type="button" class="flex w-full items-center justify-between gap-3 px-5 py-4 text-left sm:px-7" :aria-expanded="showPerformance" @click="showPerformance = !showPerformance">
                 <span class="flex items-center gap-3">
                     <span class="flex h-10 w-10 flex-none items-center justify-center rounded-2xl bg-primary/10 text-primary"><IconChartBar class="h-5 w-5" /></span>
@@ -239,19 +233,16 @@ const confirmDestroy = () => {
             </div>
             <p class="text-sm font-medium text-ivt-ink mb-1">Nu ai încă nicio postare.</p>
             <p class="text-sm text-ivt-ink-soft mb-5">Creează primul tău anunț ca să apari în fața clienților.</p>
-            <Link
-                :href="route('provider.listings.create')"
-                class="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:shadow-md hover:shadow-primary/30"
-            >
+            <Button :href="route('provider.listings.create')">
                 <IconPlus class="w-4 h-4" /> Creează primul tău anunț
-            </Link>
+            </Button>
         </div>
 
         <div v-else-if="!filteredListings.length" class="bg-white border border-ivt-line rounded-2xl py-14 text-center shadow-sm shadow-ivt-ink/5">
             <p class="text-sm text-ivt-ink-soft">{{ search.trim() ? 'Niciun anunț nu se potrivește căutării.' : 'Niciun anunț în această categorie.' }}</p>
         </div>
 
-        <ul v-else class="divide-y divide-ivt-line rounded-2xl border border-ivt-line bg-white shadow-ivt-soft">
+        <ul v-else class="divide-y divide-ivt-line rounded-2xl border border-ivt-line bg-white shadow-sm shadow-ivt-ink/5">
             <ListingRow
                 v-for="listing in filteredListings"
                 :key="listing.id"

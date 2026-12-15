@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import RichContent from '@/Components/RichContent.vue';
 import DatePickerModal from '@/Components/DatePickerModal.vue';
 import { computed, onBeforeUnmount, ref, watch, onMounted } from 'vue';
@@ -633,13 +634,9 @@ const markContacted = (lead) => {
                                     </div>
 
                                     <div class="mt-5 flex flex-wrap items-center gap-3">
-                                        <button
-                                            type="submit"
-                                            :disabled="offerForm.processing"
-                                            class="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
+                                        <Button type="submit" :disabled="offerForm.processing">
                                             <IconCurrency class="h-4 w-4" /> {{ current.offer ? 'Actualizează oferta' : 'Trimite oferta' }}
-                                        </button>
+                                        </Button>
                                         <button
                                             v-if="current.offer && current.offer.editable"
                                             type="button"

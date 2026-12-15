@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
@@ -33,7 +34,7 @@ const props = defineProps({
 const page = usePage();
 const firstName = computed(() => page.props.auth.user.name.split(' ')[0]);
 
-const card = 'rounded-3xl border border-ivt-line bg-white p-5 sm:p-6 shadow-sm shadow-ivt-ink/5';
+const card = 'rounded-2xl border border-ivt-line bg-white p-5 sm:p-6 shadow-sm shadow-ivt-ink/5';
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
@@ -173,7 +174,7 @@ const ring = 2 * Math.PI * 42;
                         </div>
                     </div>
 
-                    <div class="overflow-hidden rounded-3xl bg-white/10 ring-1 ring-white/20 backdrop-blur-md">
+                    <div class="overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-md">
                         <Link :href="route('provider.subscription.index')" class="group block p-5 transition hover:bg-white/10">
                             <div class="flex items-center justify-between gap-3">
                                 <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/65">Abonament</p>
@@ -213,7 +214,7 @@ const ring = 2 * Math.PI * 42;
                 <div
                     v-for="stat in statCards"
                     :key="stat.key"
-                    class="group flex flex-col rounded-3xl border border-ivt-line bg-white p-4 sm:p-5 shadow-sm shadow-ivt-ink/5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-ivt-ink/10"
+                    class="group flex flex-col rounded-2xl border border-ivt-line bg-white p-4 sm:p-5 shadow-sm shadow-ivt-ink/5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-ivt-ink/10"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <p class="text-xs font-medium text-ivt-ink-soft">{{ stat.label }}</p>
@@ -271,10 +272,10 @@ const ring = 2 * Math.PI * 42;
                     </div>
 
                     <div class="mt-auto pt-5">
-                        <Link :href="route('provider.profile.edit')" class="flex items-center justify-center gap-1.5 rounded-full bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white">
+                        <Button variant="soft" block :href="route('provider.profile.edit')">
                             {{ profile.missing_fields.length ? 'Completează profilul' : 'Editează profilul' }}
                             <IconArrowRight class="h-4 w-4" />
-                        </Link>
+                        </Button>
                     </div>
                 </section>
             </div>

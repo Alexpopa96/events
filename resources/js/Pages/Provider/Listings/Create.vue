@@ -1,4 +1,5 @@
 <script setup>
+import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, ref } from 'vue';
 import { useForm, Link } from '@inertiajs/vue3';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
@@ -87,17 +88,13 @@ const previewListing = computed(() => ({
 
                 <!-- Sticky action bar -->
                 <div class="sticky bottom-[4.5rem] lg:bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-ivt-line bg-white/90 px-5 py-3.5 shadow-[0_8px_30px_-10px_rgba(11,16,32,0.2)] backdrop-blur-xl">
-                    <button
-                        type="submit"
-                        :disabled="form.processing || quotaReached"
-                        class="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:shadow-glow-primary active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none"
-                    >
+                    <Button type="submit" :disabled="form.processing || quotaReached">
                         <IconCircleNotch v-if="form.processing" class="h-4 w-4 animate-spin" />
                         Salvează ca ciornă
-                    </button>
-                    <Link :href="route('provider.listings.index')" class="rounded-full px-4 py-2.5 text-sm font-medium text-ivt-ink-soft transition-colors duration-150 hover:bg-ivt-paper-2 hover:text-ivt-ink">
+                    </Button>
+                    <Button variant="ghost" :href="route('provider.listings.index')">
                         Anulează
-                    </Link>
+                    </Button>
                 </div>
             </form>
 

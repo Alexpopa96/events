@@ -128,6 +128,36 @@ class AvailabilityTest extends TestCase
         $this->assertSame(0, AvailabilityBlock::count());
     }
 
+    public function test_provider_unblocks_several_manual_days_at_once(): void
+    {
+        $provider = $this->makeProvider();
+        $other = $this->makeProvider('Alt SRL', 'alt-srl');
+        $profileId = $provider->providerProfile->id;
+
+        $manual = collect([3, 4])->map(fn ($d) => AvailabilityBlock::create([
+            'provider_profile_id' => $profileId,
+            'date' => now()->addDays($d)->toDateString(),
+            'source' => AvailabilityBlock::MANUAL,
+        ]));
+        $booked = AvailabilityBlock::create([
+            'provider_profile_id' => $profileId,
+            'date' => now()->addDays(5)->toDateString(),
+            'source' => AvailabilityBlock::OFFER,
+        ]);
+        $foreign = AvailabilityBlock::create([
+            'provider_profile_id' => $other->providerProfile->id,
+            'date' => now()->addDays(3)->toDateString(),
+            'source' => AvailabilityBlock::MANUAL,
+        ]);
+
+        $this->actingAs($provider)
+            ->delete(route('provider.availability.bulk-destroy'), ['ids' => [...$manual->pluck('id'), $booked->id, $foreign->id]])
+            ->assertRedirect();
+
+        // Only the provider's own manual days go; the booking and the other provider's day stay.
+        $this->assertSame([$booked->id, $foreign->id], AvailabilityBlock::orderBy('id')->pluck('id')->all());
+    }
+
     public function test_provider_cannot_unblock_someone_elses_day(): void
     {
         $provider = $this->makeProvider();
