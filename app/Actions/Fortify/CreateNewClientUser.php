@@ -18,17 +18,16 @@ class CreateNewClientUser
      */
     public function create(array $input): User
     {
-        if (filled($input['phone'] ?? null)) {
-            $input['phone'] = User::normalizePhone($input['phone']) ?? $input['phone'];
-        } else {
-            $input['phone'] = null;
-        }
+        // Compare in the stored (E.164) form, so "0722…" and "+40722…" count as the same number.
+        $input['phone'] = User::normalizePhone($input['phone'] ?? null) ?? ($input['phone'] ?? null);
 
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
-            'phone' => ['nullable', 'string', new RomanianPhone, 'unique:users,phone'],
+            'phone' => ['required', 'string', 'max:30', new RomanianPhone, 'unique:users,phone'],
             'password' => $this->passwordRules(),
+        ], [
+            'phone.unique' => 'Există deja un cont cu acest număr de telefon.',
         ])->validate();
 
         $user = User::create([

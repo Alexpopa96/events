@@ -39,6 +39,12 @@ class Index extends Controller
                 'phone' => $quoteRequest->phone,
                 'city' => $quoteRequest->city,
                 'county' => $quoteRequest->county,
+                'event_date' => $quoteRequest->event_date?->format('d.m.Y'),
+                'days_until_event' => $quoteRequest->event_date
+                    ? (int) now()->startOfDay()->diffInDays($quoteRequest->event_date->copy()->startOfDay(), false)
+                    : null,
+                'guest_count' => $quoteRequest->guest_count,
+                'budget_range' => $quoteRequest->budget_range,
                 'created_at' => $quoteRequest->created_at->format('d.m.Y H:i'),
             ]);
 

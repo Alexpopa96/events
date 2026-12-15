@@ -2,17 +2,25 @@
 import { onBeforeUnmount, watch } from 'vue';
 import { useEditor, EditorContent } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
 import TextAlign from '@tiptap/extension-text-align';
 import Placeholder from '@tiptap/extension-placeholder';
 import {
-    Bold, Italic, Underline as UnderlineIcon, List, ListOrdered,
-    AlignLeft, AlignCenter, AlignRight, RemoveFormatting,
-} from '@lucide/vue';
+    IconTextBold,
+    IconTextItalic,
+    IconTextUnderline,
+    IconListBullets,
+    IconListNumbers,
+    IconAlignLeft,
+    IconAlignCenter,
+    IconAlignRight,
+    IconClearFormat,
+} from '@/icons';
 
 const props = defineProps({
     modelValue: { type: String, default: '' },
     placeholder: { type: String, default: '' },
+    // Only bold, italic, underline and lists (client-facing forms).
+    compact: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -21,7 +29,6 @@ const editor = useEditor({
     content: props.modelValue || '',
     extensions: [
         StarterKit,
-        Underline,
         TextAlign.configure({ types: ['paragraph'] }),
         Placeholder.configure({ placeholder: props.placeholder }),
     ],
@@ -36,11 +43,11 @@ const editor = useEditor({
     },
 });
 
-// Reset content if the form is reset externally (e.g. after a successful create redirect).
+// Follow changes made outside the editor (form reset, restored draft).
 watch(() => props.modelValue, (value) => {
-    if (editor.value && value === '' && !editor.value.isEmpty) {
-        editor.value.commands.clearContent();
-    }
+    if (!editor.value) return;
+    const current = editor.value.isEmpty ? '' : editor.value.getHTML();
+    if (value !== current) editor.value.commands.setContent(value || '', { emitUpdate: false });
 });
 
 onBeforeUnmount(() => {
@@ -48,23 +55,24 @@ onBeforeUnmount(() => {
 });
 
 const buttons = [
-    { key: 'bold', icon: Bold, title: 'Bold', run: (e) => e.chain().focus().toggleBold().run(), active: (e) => e.isActive('bold') },
-    { key: 'italic', icon: Italic, title: 'Italic', run: (e) => e.chain().focus().toggleItalic().run(), active: (e) => e.isActive('italic') },
-    { key: 'underline', icon: UnderlineIcon, title: 'Subliniat', run: (e) => e.chain().focus().toggleUnderline().run(), active: (e) => e.isActive('underline') },
-    { key: 'bulletList', icon: List, title: 'Listă cu puncte', run: (e) => e.chain().focus().toggleBulletList().run(), active: (e) => e.isActive('bulletList') },
-    { key: 'orderedList', icon: ListOrdered, title: 'Listă numerotată', run: (e) => e.chain().focus().toggleOrderedList().run(), active: (e) => e.isActive('orderedList') },
-    { key: 'alignLeft', icon: AlignLeft, title: 'Aliniere stânga', run: (e) => e.chain().focus().setTextAlign('left').run(), active: (e) => e.isActive({ textAlign: 'left' }) },
-    { key: 'alignCenter', icon: AlignCenter, title: 'Aliniere centru', run: (e) => e.chain().focus().setTextAlign('center').run(), active: (e) => e.isActive({ textAlign: 'center' }) },
-    { key: 'alignRight', icon: AlignRight, title: 'Aliniere dreapta', run: (e) => e.chain().focus().setTextAlign('right').run(), active: (e) => e.isActive({ textAlign: 'right' }) },
-    { key: 'clear', icon: RemoveFormatting, title: 'Șterge formatarea', run: (e) => e.chain().focus().clearNodes().unsetAllMarks().run(), active: () => false },
+    { key: 'bold', icon: IconTextBold, title: 'Bold', run: (e) => e.chain().focus().toggleBold().run(), active: (e) => e.isActive('bold') },
+    { key: 'italic', icon: IconTextItalic, title: 'Italic', run: (e) => e.chain().focus().toggleItalic().run(), active: (e) => e.isActive('italic') },
+    { key: 'underline', icon: IconTextUnderline, title: 'Subliniat', run: (e) => e.chain().focus().toggleUnderline().run(), active: (e) => e.isActive('underline') },
+    { key: 'bulletList', icon: IconListBullets, title: 'Listă cu puncte', run: (e) => e.chain().focus().toggleBulletList().run(), active: (e) => e.isActive('bulletList') },
+    { key: 'orderedList', icon: IconListNumbers, title: 'Listă numerotată', run: (e) => e.chain().focus().toggleOrderedList().run(), active: (e) => e.isActive('orderedList') },
+    { key: 'alignLeft', icon: IconAlignLeft, title: 'Aliniere stânga', run: (e) => e.chain().focus().setTextAlign('left').run(), active: (e) => e.isActive({ textAlign: 'left' }) },
+    { key: 'alignCenter', icon: IconAlignCenter, title: 'Aliniere centru', run: (e) => e.chain().focus().setTextAlign('center').run(), active: (e) => e.isActive({ textAlign: 'center' }) },
+    { key: 'alignRight', icon: IconAlignRight, title: 'Aliniere dreapta', run: (e) => e.chain().focus().setTextAlign('right').run(), active: (e) => e.isActive({ textAlign: 'right' }) },
+    { key: 'clear', icon: IconClearFormat, title: 'Șterge formatarea', run: (e) => e.chain().focus().clearNodes().unsetAllMarks().run(), active: () => false },
 ];
+const visibleButtons = props.compact ? buttons.filter((b) => !b.key.startsWith('align') && b.key !== 'clear') : buttons;
 </script>
 
 <template>
-    <div class="overflow-hidden rounded-xl border-2 border-transparent bg-ivt-paper-2 transition-[background-color,border-color,box-shadow] duration-150 hover:bg-ivt-paper-3/70 focus-within:border-primary focus-within:bg-white focus-within:ring-4 focus-within:ring-primary/10">
-        <div v-if="editor" class="flex flex-wrap items-center gap-0.5 border-b border-ivt-ink/5 px-2 py-1.5">
+    <div class="overflow-hidden rounded-xl border border-ivt-line bg-white shadow-sm shadow-ivt-ink/5 transition-[border-color,box-shadow] duration-150 hover:border-primary/40 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10">
+        <div v-if="editor" class="flex flex-wrap items-center gap-0.5 border-b border-ivt-line px-2 py-1.5">
             <button
-                v-for="button in buttons"
+                v-for="button in visibleButtons"
                 :key="button.key"
                 type="button"
                 :title="button.title"
@@ -85,7 +93,7 @@ const buttons = [
     float: left;
     height: 0;
     pointer-events: none;
-    color: rgba(75, 92, 79, 0.6);
+    color: rgba(138, 143, 168, 0.9);
 }
 
 .tiptap ul {

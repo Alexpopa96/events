@@ -7,9 +7,9 @@ use App\Models\Listing;
 use App\Models\Review;
 use App\Models\User;
 use App\Notifications\NewReviewPendingApproval;
+use App\Support\Moderators;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Notification;
 
 /**
  * A client who talked with the provider leaves a rating. It stays hidden until an admin approves it.
@@ -18,7 +18,7 @@ class Store extends Controller
 {
     public function __invoke(Request $request, Listing $listing): RedirectResponse
     {
-        abort_unless($listing->status === 'published', 404);
+        abort_unless($listing->isPubliclyVisible(), 404);
 
         /** @var User $user */
         $user = $request->user();
@@ -43,8 +43,7 @@ class Store extends Controller
             'status' => 'pending',
         ]);
 
-        Notification::route('mail', config('mail.support_address'))
-            ->notify(new NewReviewPendingApproval($review->load(['user', 'listing'])));
+        Moderators::notify(new NewReviewPendingApproval($review->load(['user', 'listing'])));
 
         return back()->with('success', ['message' => 'Mulțumim! Recenzia ta va fi publicată după verificare.']);
     }

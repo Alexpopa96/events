@@ -123,6 +123,6 @@ return [
     |
     */
 
-    'support_address' => env('MAIL_SUPPORT_ADDRESS', 'suport@eventhub.ro'),
+    'support_address' => env('MAIL_SUPPORT_ADDRESS'),
 
 ];

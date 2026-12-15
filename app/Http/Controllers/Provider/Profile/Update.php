@@ -15,15 +15,11 @@ class Update extends Controller
         $profile = $request->user()->providerProfile;
 
         $data = $request->validate([
-            'company_name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'phone' => ['nullable', 'string', 'max:30', new RomanianPhone],
             'whatsapp' => ['nullable', 'string', 'max:30', new RomanianPhone],
             'email' => ['nullable', 'email', 'max:255'],
             'website' => ['nullable', 'url', 'max:255'],
-            'address' => ['nullable', 'string', 'max:255'],
-            'county_id' => ['nullable', 'integer', 'exists:counties,id'],
-            'locality_id' => ['nullable', 'integer', 'exists:localities,id'],
             'facebook' => ['nullable', 'url', 'max:255'],
             'instagram' => ['nullable', 'url', 'max:255'],
             'tiktok' => ['nullable', 'url', 'max:255'],
@@ -32,15 +28,11 @@ class Update extends Controller
         ]);
 
         $updates = [
-            'company_name' => $data['company_name'],
-            'description' => $data['description'] ?? null,
+            'description' => filled($data['description'] ?? null) ? clean($data['description'], 'listing_description') : null,
             'phone' => $data['phone'] ?? null,
             'whatsapp' => $data['whatsapp'] ?? null,
             'email' => $data['email'] ?? null,
             'website' => $data['website'] ?? null,
-            'address' => $data['address'] ?? null,
-            'county_id' => $data['county_id'] ?? null,
-            'locality_id' => $data['locality_id'] ?? null,
             'social_links' => array_filter([
                 'facebook' => $data['facebook'] ?? null,
                 'instagram' => $data['instagram'] ?? null,

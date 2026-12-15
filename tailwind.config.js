@@ -13,10 +13,10 @@ export default {
     ],
     theme: {
         fontFamily: {
-            sans: ['"Plus Jakarta Sans"', ...defaultTheme.fontFamily.sans],
+            sans: ['"Outfit"', ...defaultTheme.fontFamily.sans],
             // Headings, prices, big numbers — an expressive grotesque.
-            display: ['"Bricolage Grotesque"', '"Plus Jakarta Sans"', ...defaultTheme.fontFamily.sans],
-            invita: ['"Plus Jakarta Sans"', ...defaultTheme.fontFamily.sans],
+            display: ['"Outfit"', ...defaultTheme.fontFamily.sans],
+            invita: ['"Outfit"', ...defaultTheme.fontFamily.sans],
         },
         extend: {
             // Every colour utility comes from resources/js/palette.js — the app's only palette.
@@ -29,16 +29,16 @@ export default {
                 danger,
             },
             boxShadow: {
-                'glow-primary': '0 10px 30px -10px rgba(225,29,99,0.55)',
-                'glow-violet': '0 10px 30px -10px rgba(124,58,237,0.55)',
+                'glow-primary': '0 10px 30px -10px rgba(90,24,214,0.55)',
+                'glow-blue': '0 10px 30px -10px rgba(21,99,214,0.55)',
                 'glow-success': '0 8px 30px -8px rgba(16,185,129,0.35)',
                 'glow-accent': '0 10px 30px -10px rgba(251,191,36,0.55)',
-                'ivt-soft': '0 24px 48px -30px rgba(26,20,51,0.30)',
-                'ivt-deep': '0 30px 60px -25px rgba(26,20,51,0.40)',
+                'ivt-soft': '0 24px 48px -30px rgba(11,16,32,0.30)',
+                'ivt-deep': '0 30px 60px -25px rgba(11,16,32,0.40)',
             },
             backgroundImage: {
-                brand: `linear-gradient(120deg, ${primary.DEFAULT} 0%, ${ivt.violet} 100%)`,
-                'brand-soft': `linear-gradient(120deg, ${ivt.sand} 0%, ${ivt['violet-soft']} 100%)`,
+                brand: `linear-gradient(120deg, ${primary.DEFAULT} 0%, ${ivt.blue} 100%)`,
+                'brand-soft': `linear-gradient(120deg, ${ivt.sand} 0%, ${ivt['blue-soft']} 100%)`,
             },
             keyframes: {
                 marquee: {

@@ -1,4 +1,4 @@
-// Invita service worker: minimal offline fallback + web push handling.
+// EventsHub service worker: minimal offline fallback + web push handling.
 // Deliberately does NOT cache the app shell/JS bundles — this is a fast-moving
 // Inertia SPA, and caching hashed build assets aggressively risks serving a
 // stale bundle after a deploy. It only caches the tiny offline fallback itself.
@@ -39,10 +39,10 @@ self.addEventListener('push', (event) => {
     try {
         payload = event.data.json();
     } catch {
-        payload = { title: 'Invita', body: event.data.text() };
+        payload = { title: 'EventsHub', body: event.data.text() };
     }
 
-    const title = payload.title ?? 'Invita';
+    const title = payload.title ?? 'EventsHub';
     const options = {
         body: payload.body,
         icon: payload.icon ?? '/icons/icon-192.png',

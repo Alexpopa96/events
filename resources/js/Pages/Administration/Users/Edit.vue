@@ -88,7 +88,6 @@ export default {
                 inline: 'default',
                 onStart: () => this.sending = true,
                 onSuccess: () => {
-                    this.$toast.success(this.$page.props.toast.success.message);
                     this.sending = false;
                 },
             });

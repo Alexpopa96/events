@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Provider;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\ProviderProfile;
 use App\Models\QuoteRequest;
@@ -33,10 +34,11 @@ class DashboardController extends Controller
                 'completion_score' => $profile->calculateProfileCompletionScore(),
                 'missing_fields' => $profile->missingProfileFields(),
             ],
-            'subscription' => $profile->currentSubscription ? [
-                'plan_name' => $profile->currentSubscription->plan->name,
-                'status' => $profile->currentSubscription->status,
-                'ends_at' => optional($profile->currentSubscription->ends_at)->format('d.m.Y'),
+            // Without a running subscription the provider is on the free plan.
+            'subscription' => ($plan = $profile->activePlan()) ? [
+                'plan_name' => $plan->name,
+                'status' => $profile->currentSubscription?->status ?? 'active',
+                'ends_at' => $profile->currentSubscription?->ends_at?->format('d.m.Y'),
             ] : null,
             'lastInvoice' => $lastInvoice ? [
                 'number' => $lastInvoice->number,
@@ -152,14 +154,11 @@ class DashboardController extends Controller
 
     private function recentLeads(ProviderProfile $profile): Collection
     {
-        $categoryIds = $profile->listings()->distinct()->pluck('category_id');
-
         $contactedIds = $profile->events()
             ->where('type', 'quote_request_view')
             ->pluck('quote_request_id');
 
-        return QuoteRequest::whereIn('category_id', $categoryIds)
-            ->where('status', 'open')
+        return QuoteRequest::visibleTo($profile)
             ->with('category')
             ->latest()
             ->limit(5)
@@ -169,7 +168,7 @@ class DashboardController extends Controller
                 'name' => $lead->name,
                 'category' => $lead->category->name,
                 'city' => $lead->city,
-                'message' => $lead->message,
+                'message' => RichText::plain($lead->message),
                 'created_at' => $lead->created_at->diffForHumans(),
                 'contacted' => $contactedIds->contains($lead->id),
             ]);

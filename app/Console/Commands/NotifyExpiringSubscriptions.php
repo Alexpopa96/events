@@ -7,14 +7,14 @@ use App\Notifications\SubscriptionExpiringSoon;
 use Illuminate\Console\Command;
 
 /**
- * Daily heads-up to providers whose subscription renews within the next 3 days,
+ * Daily heads-up to providers whose paid subscription ends within the next 3 days,
  * sent once per subscription (reminder_sent_at guards against repeats).
  */
 class NotifyExpiringSubscriptions extends Command
 {
     protected $signature = 'subscriptions:notify-expiring';
 
-    protected $description = 'Email providers whose subscription is about to renew and has not been reminded yet';
+    protected $description = 'Email providers whose paid subscription is about to expire and has not been reminded yet';
 
     public function handle(): int
     {
@@ -23,6 +23,7 @@ class NotifyExpiringSubscriptions extends Command
             ->whereNotNull('ends_at')
             ->whereBetween('ends_at', [now(), now()->addDays(3)])
             ->whereNull('reminder_sent_at')
+            ->whereHas('plan', fn ($plan) => $plan->where('price', '>', 0))
             ->with(['plan', 'providerProfile.user'])
             ->get();
 
@@ -37,7 +38,7 @@ class NotifyExpiringSubscriptions extends Command
             $subscription->update(['reminder_sent_at' => now()]);
         }
 
-        $this->info("Sent {$subscriptions->count()} renewal reminder(s).");
+        $this->info("Sent {$subscriptions->count()} expiry reminder(s).");
 
         return self::SUCCESS;
     }

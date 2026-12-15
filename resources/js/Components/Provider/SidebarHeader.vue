@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { PlusIcon, BuildingStorefrontIcon } from '@heroicons/vue/24/outline';
+import { IconPlus, IconStorefront } from '@/icons';
 
 defineEmits(['navigate']);
 
@@ -24,7 +24,7 @@ const active = computed(() => nav.value?.plan_status === 'active');
         >
             <span class="w-11 h-11 rounded-xl bg-white border border-ivt-line flex items-center justify-center overflow-hidden flex-none shadow-sm shadow-ivt-ink/5 text-primary">
                 <img v-if="nav.logo_url" :src="nav.logo_url" alt="" class="w-full h-full object-cover" />
-                <BuildingStorefrontIcon v-else class="w-5 h-5" />
+                <IconStorefront v-else class="w-5 h-5" />
             </span>
             <span class="min-w-0 flex-1">
                 <span class="block text-sm font-semibold text-ivt-ink truncate">{{ nav.company_name }}</span>
@@ -38,9 +38,9 @@ const active = computed(() => nav.value?.plan_status === 'active');
         <Link
             :href="route('provider.listings.create')"
             @click="$emit('navigate')"
-            class="flex items-center justify-center gap-2 w-full rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-glow-primary transition-all duration-200 hover:brightness-110 hover:shadow-glow-violet hover:-translate-y-0.5 active:translate-y-0"
+            class="flex items-center justify-center gap-2 w-full rounded-full bg-brand px-4 py-3 text-sm font-semibold text-white shadow-glow-primary transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:-translate-y-0.5 active:translate-y-0"
         >
-            <PlusIcon class="w-4 h-4" /> Anunț nou
+            <IconPlus class="w-4 h-4" /> Anunț nou
         </Link>
     </div>
 </template>

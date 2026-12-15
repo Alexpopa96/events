@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\QuoteRequests;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -33,7 +34,7 @@ class Index extends Controller
                 'county' => $quoteRequest->county,
                 'guest_count' => $quoteRequest->guest_count,
                 'budget_range' => $quoteRequest->budget_range,
-                'message' => $quoteRequest->message,
+                'message' => RichText::plain($quoteRequest->message),
                 'notes' => $quoteRequest->notes,
                 'status' => $quoteRequest->status,
                 'offers_count' => $quoteRequest->offers_count,

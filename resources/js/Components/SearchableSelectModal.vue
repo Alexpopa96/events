@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { CheckIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { IconCheck, IconMagnifyingGlass, IconX } from '@/icons';
 
 const props = defineProps({
     show: { type: Boolean, default: false },
@@ -25,22 +25,22 @@ const themes = {
         ink: 'text-ivt-ink',
         soft: 'text-ivt-ink-soft',
         close: 'bg-ivt-paper-2 text-ivt-ink-soft hover:bg-ivt-paper-3 hover:text-ivt-ink',
-        input: 'bg-ivt-paper-2 text-ivt-ink placeholder:text-ivt-ink-faint focus:bg-white focus:ring-ivt-violet/50',
+        input: 'border-ivt-line bg-white text-ivt-ink placeholder:text-ivt-ink-faint focus:border-ivt-blue focus:ring-ivt-blue/20',
         active: 'bg-ivt-paper-2',
         mark: 'bg-ivt-accent-bright/25 text-ivt-ink',
-        check: 'bg-ivt-violet text-white',
-        footer: 'border-ivt-line bg-ivt-paper-2/60 text-ivt-ink-soft',
+        check: 'bg-ivt-blue text-white',
+
     },
     brand: {
         backdrop: 'bg-ivt-ink/40',
         ink: 'text-ivt-ink',
         soft: 'text-ivt-ink-soft',
         close: 'bg-ivt-paper-2 text-ivt-ink-soft hover:bg-ivt-paper-3 hover:text-ivt-ink',
-        input: 'bg-ivt-paper-2/80 text-ivt-ink placeholder:text-ivt-ink-soft/70 focus:bg-white focus:ring-primary/60',
+        input: 'border-ivt-line bg-white text-ivt-ink placeholder:text-ivt-ink-soft/70 focus:border-primary focus:ring-primary/20',
         active: 'bg-ivt-paper-2',
         mark: 'bg-primary/10 text-primary',
         check: 'bg-primary text-white',
-        footer: 'border-ivt-line bg-ivt-paper-2/70 text-ivt-ink-soft',
+
     },
 };
 
@@ -168,20 +168,20 @@ onBeforeUnmount(() => {
                     :aria-label="title"
                     ref="panel"
                     tabindex="-1"
-                    class="modal-pop relative w-full max-w-md overflow-hidden rounded-3xl outline-none bg-white shadow-[0_40px_90px_-30px_rgba(26,20,51,0.55),0_0_0_1px_rgba(26,20,51,0.06)]"
+                    class="modal-pop relative w-full max-w-md overflow-hidden rounded-3xl outline-none bg-white shadow-[0_40px_90px_-30px_rgba(11,16,32,0.55),0_0_0_1px_rgba(11,16,32,0.06)]"
                 >
                     <div class="flex items-center gap-3 px-5 pt-5" :class="searchable ? '' : 'pb-3'">
                         <div class="min-w-0 flex-1">
                             <h2 class="truncate text-[17px] font-semibold tracking-tight" :class="t.ink">{{ title }}</h2>
                         </div>
                         <button type="button" class="grid h-8 w-8 place-items-center rounded-full transition-colors" :class="t.close" aria-label="Închide" @click="emit('close')">
-                            <XMarkIcon class="h-4 w-4" stroke-width="2" />
+                            <IconX class="h-4 w-4" stroke-width="2" />
                         </button>
                     </div>
 
                     <div v-if="searchable" class="px-5 pb-3 pt-3.5">
                         <div class="relative">
-                            <MagnifyingGlassIcon class="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2" :class="t.soft" />
+                            <IconMagnifyingGlass class="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2" :class="t.soft" />
                             <input
                                 ref="searchInput"
                                 v-model="query"
@@ -189,7 +189,7 @@ onBeforeUnmount(() => {
                                 autocomplete="off"
                                 spellcheck="false"
                                 :placeholder="searchPlaceholder"
-                                class="w-full rounded-2xl border-0 py-3 pl-11 pr-4 text-[15px] outline-none ring-1 ring-transparent transition-all focus:ring-2"
+                                class="w-full rounded-2xl border py-3 pl-11 pr-4 text-[15px] outline-none transition-all focus:ring-4"
                                 :class="t.input"
                             />
                         </div>
@@ -216,14 +216,22 @@ onBeforeUnmount(() => {
                                 @mousemove="activeIndex = index"
                                 @click="choose(option)"
                             >
-                                <span class="truncate">
-                                    <template v-for="(part, partIndex) in highlight(option.name)" :key="partIndex">
-                                        <span v-if="part.match" class="rounded-sm" :class="t.mark">{{ part.text }}</span>
-                                        <template v-else>{{ part.text }}</template>
-                                    </template>
+                                <span class="flex min-w-0 flex-1 items-center gap-3">
+                                    <span v-if="option.icon" class="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ivt-paper-3/60 text-primary">
+                                        <component :is="option.icon" class="h-4 w-4" stroke-width="1.6" />
+                                    </span>
+                                    <span class="min-w-0">
+                                        <span class="block truncate">
+                                            <template v-for="(part, partIndex) in highlight(option.name)" :key="partIndex">
+                                                <span v-if="part.match" class="rounded-sm" :class="t.mark">{{ part.text }}</span>
+                                                <template v-else>{{ part.text }}</template>
+                                            </template>
+                                        </span>
+                                        <span v-if="option.meta" class="block text-[11.5px] font-normal" :class="t.soft">{{ option.meta }}</span>
+                                    </span>
                                 </span>
                                 <span v-if="option.id === modelValue" class="grid h-5 w-5 shrink-0 place-items-center rounded-full" :class="t.check">
-                                    <CheckIcon class="h-3 w-3" stroke-width="3" />
+                                    <IconCheck class="h-3 w-3" stroke-width="3" />
                                 </span>
                             </li>
                             <li v-if="filtered.length > MAX_VISIBLE" class="px-4 py-3 text-center text-xs" :class="t.soft">
@@ -231,14 +239,6 @@ onBeforeUnmount(() => {
                             </li>
                         </template>
                     </ul>
-
-                    <div class="hidden items-center justify-between border-t px-5 py-2.5 text-[11.5px] sm:flex" :class="t.footer">
-                        <span class="flex items-center gap-3">
-                            <span class="flex items-center gap-1"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> navighează</span>
-                            <span class="flex items-center gap-1"><kbd class="kbd">↵</kbd> alege</span>
-                        </span>
-                        <span class="flex items-center gap-1"><kbd class="kbd">esc</kbd> închide</span>
-                    </div>
                 </div>
             </div>
         </Transition>
@@ -259,17 +259,5 @@ onBeforeUnmount(() => {
         opacity: 1;
         transform: translateY(0) scale(1);
     }
-}
-
-.kbd {
-    min-width: 1.25rem;
-    padding: 0.05rem 0.35rem;
-    border-radius: 0.375rem;
-    background: white;
-    box-shadow: 0 0 0 1px rgba(26,20,51,0.12), 0 1px 0 rgba(26,20,51,0.08);
-    text-align: center;
-    font-family: inherit;
-    font-size: 11px;
-    line-height: 1.4;
 }
 </style>

@@ -24,6 +24,7 @@ class OfferData
             'listing_id' => ['required', 'integer', Rule::exists('listings', 'id')
                 ->where('provider_profile_id', $profile->id)
                 ->where('status', 'published')
+                ->where('hidden_by_plan', 0)
                 ->where('category_id', $lead->category_id)],
             'price' => ['required', 'integer', 'min:1', 'max:10000000'],
             'valid_until' => ['required', 'date', 'after_or_equal:today'],
@@ -62,7 +63,7 @@ class OfferData
     public static function listingsFor(ProviderProfile $profile, QuoteRequest $lead)
     {
         return $profile->listings()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->where('category_id', $lead->category_id)
             ->get(['id', 'title']);
     }

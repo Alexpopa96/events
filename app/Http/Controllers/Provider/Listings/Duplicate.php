@@ -43,8 +43,13 @@ class Duplicate extends Controller
             'event_types' => $listing->event_types,
             'county_id' => $listing->county_id,
             'locality_id' => $listing->locality_id,
+            'serves_nationwide' => $listing->serves_nationwide,
+            'shows_availability' => $listing->shows_availability,
+            'availability_note' => $listing->availability_note,
             'status' => 'draft',
         ]);
+
+        $copy->servedCounties()->sync($listing->servedCounties()->pluck('counties.id'));
 
         foreach ($listing->media as $media) {
             $newPath = null;

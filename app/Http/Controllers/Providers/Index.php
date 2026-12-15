@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers\Providers;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
+use App\Models\County;
 use App\Models\Listing;
+use App\Support\Listings\CountyCounts;
 use App\Models\ProviderProfile;
 use App\Support\Search\FuzzySearch;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,41 +43,42 @@ class Index extends Controller
             ->with([
                 'county:id,name',
                 'locality:id,name',
-                'listings' => fn ($query) => $query->where('status', 'published')->with('category:id,name,slug'),
+                'listings' => fn ($query) => $query->publiclyVisible()->with('category:id,name,slug'),
             ])
             ->withAvg(['reviews as reviews_avg_rating' => fn ($query) => $query->where('status', 'approved')], 'rating')
             ->withCount(['reviews as reviews_count' => fn ($query) => $query->where('status', 'approved')])
-            ->withMin(['listings as min_price' => fn ($query) => $query->where('status', 'published')->where('price_type', '!=', 'on_request')->whereNotNull('price_from')], 'price_from')
+            ->withMin(['listings as min_price' => fn ($query) => $query->publiclyVisible()->where('price_type', '!=', 'on_request')->whereNotNull('price_from')], 'price_from')
             ->addSelect(['has_featured_listing' => Listing::selectRaw('count(*) > 0')
                 ->whereColumn('listings.provider_profile_id', 'provider_profiles.id')
-                ->where('status', 'published')
+                ->publiclyVisible()
                 ->where('is_featured', true),
             ])
             ->when(($filters['sort'] ?? null) === 'price_asc', fn ($query) => $query->orderByRaw('min_price IS NULL, min_price asc'))
             ->when(($filters['sort'] ?? null) === 'price_desc', fn ($query) => $query->orderByRaw('min_price IS NULL, min_price desc'))
             ->when(($filters['sort'] ?? null) === 'rating', fn ($query) => $query->orderByDesc('reviews_avg_rating'))
             ->when(($filters['sort'] ?? null) === 'newest', fn ($query) => $query->orderByDesc('approved_at'))
-            ->when(! isset($filters['sort']) || $filters['sort'] === 'recommended', fn ($query) => $query->orderByDesc('has_featured_listing')->orderByDesc('reviews_avg_rating'))
+            ->when(! isset($filters['sort']) || $filters['sort'] === 'recommended', fn ($query) => $query->orderByDesc('has_featured_listing')->orderByPlanPriority()->orderByDesc('reviews_avg_rating'))
             ->paginate(12)
             ->withQueryString()
             ->through(fn (ProviderProfile $provider) => $this->present($provider));
 
         $recommendedQuery = fn () => ProviderProfile::query()
             ->where('status', 'active')
-            ->with(['county:id,name', 'locality:id,name', 'listings' => fn ($query) => $query->where('status', 'published')->with('category:id,name,slug')])
+            ->with(['county:id,name', 'locality:id,name', 'listings' => fn ($query) => $query->publiclyVisible()->with('category:id,name,slug')])
             ->withAvg(['reviews as reviews_avg_rating' => fn ($query) => $query->where('status', 'approved')], 'rating')
             ->withCount(['reviews as reviews_count' => fn ($query) => $query->where('status', 'approved')])
-            ->withMin(['listings as min_price' => fn ($query) => $query->where('status', 'published')->where('price_type', '!=', 'on_request')->whereNotNull('price_from')], 'price_from')
+            ->withMin(['listings as min_price' => fn ($query) => $query->publiclyVisible()->where('price_type', '!=', 'on_request')->whereNotNull('price_from')], 'price_from')
             ->addSelect(['has_featured_listing' => Listing::selectRaw('count(*) > 0')
                 ->whereColumn('listings.provider_profile_id', 'provider_profiles.id')
-                ->where('status', 'published')
+                ->publiclyVisible()
                 ->where('is_featured', true),
             ])
+            ->orderByPlanPriority()
             ->orderByDesc('reviews_avg_rating')
             ->take(3);
 
         $recommended = $recommendedQuery()
-            ->whereHas('listings', fn ($query) => $query->where('status', 'published')->where('is_featured', true))
+            ->whereHas('listings', fn ($query) => $query->publiclyVisible()->where('is_featured', true))
             ->get();
 
         if ($recommended->isEmpty()) {
@@ -95,12 +99,12 @@ class Index extends Controller
 
         $providerIdsExcludingFeatured = $this->filteredQuery($filters, excluding: ['featured'])->pluck('id');
         $featuredFacet = ProviderProfile::whereIn('id', $providerIdsExcludingFeatured)
-            ->whereHas('listings', fn ($query) => $query->where('status', 'published')->where('is_featured', true))
+            ->whereHas('listings', fn ($query) => $query->publiclyVisible()->where('is_featured', true))
             ->count();
 
         $providerIdsExcludingPrice = $this->filteredQuery($filters, excluding: ['price'])->pluck('id');
         $priceBoundsRow = Listing::query()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->whereIn('provider_profile_id', $providerIdsExcludingPrice)
             ->selectRaw('min(price_from) as min, max(price_from) as max')
             ->first();
@@ -111,7 +115,7 @@ class Index extends Controller
 
         $categories = Listing::query()
             ->selectRaw('category_id, count(distinct provider_profile_id) as total')
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->whereIn('provider_profile_id', $providerIdsExcludingCategory)
             ->groupBy('category_id')
             ->orderByDesc('total')
@@ -126,24 +130,20 @@ class Index extends Controller
             ])
             ->values();
 
-        $counties = $this->filteredQuery($filters, excluding: ['county'])
-            ->selectRaw('county_id, count(*) as total')
-            ->whereNotNull('county_id')
-            ->groupBy('county_id')
-            ->orderByDesc('total')
-            ->with('county:id,name')
-            ->take(8)
-            ->get()
-            ->filter(fn ($row) => $row->county !== null)
-            ->map(fn ($row) => [
-                'id' => $row->county->id,
-                'name' => $row->county->name,
-                'count' => $row->total,
-            ])
+        // Providers, once per county they serve; the picked counties stay listed even when nothing matches.
+        $countyCounts = CountyCounts::of(
+            Listing::query()->publiclyVisible()->whereIn('provider_profile_id', $this->filteredQuery($filters, excluding: ['county'])->select('provider_profiles.id')),
+            'listings.provider_profile_id',
+        );
+
+        $counties = County::whereIn('id', $countyCounts->sortDesc()->keys()->take(8)->merge($filters['county_ids'] ?? [])->unique())
+            ->get(['id', 'name'])
+            ->map(fn (County $county) => ['id' => $county->id, 'name' => $county->name, 'count' => $countyCounts->get($county->id, 0)])
+            ->sortByDesc('count')
             ->values();
 
         $totalProvidersCount = ProviderProfile::query()->where('status', 'active')->count();
-        $totalCategoriesCount = Listing::query()->where('status', 'published')->distinct()->count('category_id');
+        $totalCategoriesCount = Listing::query()->publiclyVisible()->distinct()->count('category_id');
 
         $reviewStats = ProviderProfile::query()
             ->where('status', 'active')
@@ -202,21 +202,24 @@ class Index extends Controller
             ->when($filters['q'] ?? null, fn ($query, $q) => FuzzySearch::apply($query, $q, ['company_name', 'description', 'locality.name']))
             ->when(! in_array('category', $excluding) && ! empty($filters['category_ids']), fn ($query) => $query->whereHas(
                 'listings',
-                fn ($query) => $query->where('status', 'published')->whereIn('category_id', $filters['category_ids'])
+                fn ($query) => $query->publiclyVisible()->whereIn('category_id', $filters['category_ids'])
             ))
-            ->when(! in_array('county', $excluding) && ! empty($filters['county_ids']), fn ($query) => $query->whereIn('county_id', $filters['county_ids']))
+            ->when(! in_array('county', $excluding) && ! empty($filters['county_ids']), fn ($query) => $query->whereHas(
+                'listings',
+                fn ($query) => $query->publiclyVisible()->servingCounties($filters['county_ids'])
+            ))
             ->when(isset($filters['price_min']), fn ($query) => $query->whereHas(
                 'listings',
-                fn ($query) => $query->where('status', 'published')->where('price_from', '>=', $filters['price_min'])
+                fn ($query) => $query->publiclyVisible()->where('price_from', '>=', $filters['price_min'])
             ))
             ->when(isset($filters['price_max']), fn ($query) => $query->whereHas(
                 'listings',
-                fn ($query) => $query->where('status', 'published')->where('price_from', '<=', $filters['price_max'])
+                fn ($query) => $query->publiclyVisible()->where('price_from', '<=', $filters['price_max'])
             ))
             ->when(isset($filters['rating']), fn ($query) => $this->ratingAtLeast($query, (float) $filters['rating']))
             ->when($filters['featured'] ?? null, fn ($query) => $query->whereHas(
                 'listings',
-                fn ($query) => $query->where('status', 'published')->where('is_featured', true)
+                fn ($query) => $query->publiclyVisible()->where('is_featured', true)
             ));
     }
 
@@ -242,7 +245,7 @@ class Index extends Controller
             'id' => $provider->id,
             'slug' => $provider->slug,
             'company_name' => $provider->company_name,
-            'description' => $provider->description,
+            'description' => RichText::plain($provider->description),
             'logo_url' => $provider->logoUrl(),
             'cover_url' => $provider->coverUrl(),
             'county' => $provider->county?->name,
@@ -254,6 +257,7 @@ class Index extends Controller
             'price_from' => $provider->min_price,
             'price_type' => $provider->min_price !== null ? 'starting_from' : 'on_request',
             'is_featured' => (bool) $provider->has_featured_listing,
+            'is_promoted' => (bool) $provider->is_promoted,
             'is_verified' => $provider->isAnafVerified(),
             'rating' => $provider->reviews_avg_rating ? round((float) $provider->reviews_avg_rating, 1) : null,
             'reviews_count' => $provider->reviews_count ?? 0,

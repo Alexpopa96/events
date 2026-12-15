@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline';
+import { IconEye, IconEyeOff } from '@/icons';
 import InputError from '@/Components/InputError.vue';
 
 const props = defineProps({
@@ -13,6 +13,7 @@ const props = defineProps({
     inputmode: { type: String, default: undefined },
     error: { type: String, default: '' },
     readonly: { type: Boolean, default: false },
+    glass: { type: Boolean, default: false },
 });
 
 const modelValue = defineModel({ type: String, default: '' });
@@ -31,7 +32,7 @@ const resolvedType = computed(() => {
 <template>
     <div>
         <div class="relative">
-            <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-ivt-ink-faint">
+            <span class="pointer-events-none absolute inset-y-0 left-4 flex max-sm:left-4 items-center text-ivt-ink-faint">
                 <component :is="icon" class="h-5 w-5" />
             </span>
 
@@ -45,10 +46,11 @@ const resolvedType = computed(() => {
                 :inputmode="inputmode"
                 :readonly="readonly"
                 :tabindex="readonly ? -1 : undefined"
-                class="w-full rounded-full border border-ivt-line bg-white py-3 pl-11 pr-4 text-sm text-ivt-ink placeholder:text-ivt-ink-faint transition-all duration-150 focus:border-ivt-violet focus:outline-none focus:ring-2 focus:ring-ivt-violet/20"
+                class="w-full rounded-full border border-ivt-line bg-white py-3 pl-11 pr-4 text-sm max-sm:h-14 max-sm:rounded-2xl max-sm:border-ivt-line/70 max-sm:shadow-sm max-sm:pl-12 max-sm:text-base text-ivt-ink placeholder:text-ivt-ink-faint transition-all duration-150 focus:border-ivt-blue focus:outline-none focus:ring-2 focus:ring-ivt-blue/20"
                 :class="[
                     type === 'password' ? 'pr-11' : 'pr-4',
                     { 'border-danger-400 focus:border-danger-400 focus:ring-danger-400/20': error },
+                    { 'max-sm:!border-transparent max-sm:!bg-white max-sm:!text-ivt-ink max-sm:placeholder:!text-ivt-ink-faint max-sm:!shadow-[0_10px_30px_-12px_rgba(20,0,80,0.5)] max-sm:focus:!ring-4 max-sm:focus:!ring-white/30': glass },
                     { 'cursor-default bg-ivt-paper-2 text-ivt-ink-soft focus:bg-ivt-paper-2 focus:ring-0': readonly },
                 ]"
             />
@@ -56,14 +58,15 @@ const resolvedType = computed(() => {
             <button
                 v-if="type === 'password'"
                 type="button"
-                class="absolute inset-y-0 right-4 flex items-center text-ivt-ink-faint transition-colors duration-150 hover:text-ivt-ink"
+                class="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-ivt-ink-faint transition-colors duration-150 hover:text-ivt-ink"
+                :class="{ 'max-sm:!text-primary/70': glass }"
                 tabindex="-1"
                 @click="showPassword = !showPassword"
             >
-                <EyeSlashIcon v-if="showPassword" class="h-5 w-5" />
-                <EyeIcon v-else class="h-5 w-5" />
+                <IconEyeOff v-if="showPassword" class="h-5 w-5" />
+                <IconEye v-else class="h-5 w-5" />
             </button>
         </div>
-        <InputError class="mt-1.5 px-4" :message="error" />
+        <InputError class="mt-1.5 px-4" :class="{ 'max-sm:rounded-lg max-sm:bg-white/90 max-sm:px-3 max-sm:py-1': glass }" :message="error" />
     </div>
 </template>

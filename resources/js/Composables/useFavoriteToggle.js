@@ -1,9 +1,10 @@
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
+import { useFavoriteState } from '@/Composables/useFavoriteState';
 import { useFavoriteFly } from '@/Composables/useFavoriteFly';
 
 export function useFavoriteToggle(listingSlug, initial, onToggled, imageUrl = null) {
-    const isFavorited = ref(initial);
+    const isFavorited = useFavoriteState('listing', listingSlug, initial);
     const toggling = ref(false);
     const { fly } = useFavoriteFly();
 

@@ -80,7 +80,7 @@ const resend = () => {
                     autofocus
                     placeholder="••••••"
                     aria-label="Cod de autentificare"
-                    class="w-full rounded-2xl border border-ivt-line bg-white py-4 text-center font-mono text-3xl font-semibold tracking-[0.5em] text-primary placeholder:text-ivt-line focus:border-ivt-violet focus:outline-none focus:ring-2 focus:ring-ivt-violet/20"
+                    class="w-full rounded-2xl border border-ivt-line bg-white py-4 text-center font-mono text-3xl font-semibold tracking-[0.5em] text-primary placeholder:text-ivt-line focus:border-ivt-blue focus:outline-none focus:ring-2 focus:ring-ivt-blue/20"
                     :class="{ 'border-danger-400 focus:border-danger-400 focus:ring-danger-400/20': form.errors.code }"
                 />
                 <InputError class="mt-1.5 px-1 text-center" :message="form.errors.code" />
@@ -89,7 +89,7 @@ const resend = () => {
             <button
                 type="submit"
                 :disabled="form.processing || form.code.length !== 6"
-                class="w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(225,29,99,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                class="w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
             >
                 Conectează-mă
             </button>

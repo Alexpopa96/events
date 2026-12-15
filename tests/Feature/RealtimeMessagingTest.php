@@ -14,8 +14,10 @@ use App\Models\User;
 use Database\Seeders\PermmisionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Broadcasting\BroadcastEvent;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Exceptions;
 use Tests\TestCase;
 
 class RealtimeMessagingTest extends TestCase
@@ -128,6 +130,27 @@ class RealtimeMessagingTest extends TestCase
         $this->conversation->markReadBy(Conversation::SIDE_PROVIDER);
 
         Bus::assertNotDispatched(BroadcastEvent::class);
+    }
+
+    public function test_an_unreachable_websocket_server_does_not_fail_messaging(): void
+    {
+        Exceptions::fake();
+        config([
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'key',
+            'broadcasting.connections.reverb.secret' => 'secret',
+            'broadcasting.connections.reverb.app_id' => 'app',
+            'broadcasting.connections.reverb.options.host' => '127.0.0.1',
+            'broadcasting.connections.reverb.options.port' => 1,
+            'broadcasting.connections.reverb.options.scheme' => 'http',
+            'broadcasting.connections.reverb.options.useTLS' => false,
+        ]);
+
+        $message = $this->conversation->addMessage($this->client, 'Salut!', Conversation::SIDE_CLIENT);
+        $this->conversation->markReadBy(Conversation::SIDE_PROVIDER);
+
+        $this->assertModelExists($message);
+        Exceptions::assertReported(BroadcastException::class);
     }
 
     public function test_participants_are_authorized_on_the_conversation_channel(): void

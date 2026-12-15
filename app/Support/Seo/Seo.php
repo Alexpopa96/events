@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
  */
 class Seo
 {
-    public const BRAND = 'Invita';
+    public const BRAND = 'EventsHub';
 
     private array $jsonLd = [];
 

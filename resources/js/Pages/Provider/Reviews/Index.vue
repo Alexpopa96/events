@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router, useForm } from '@inertiajs/vue3';
-import { StarIcon, ChatBubbleLeftEllipsisIcon, ArrowTopRightOnSquareIcon } from '@heroicons/vue/24/solid';
+import { IconStarFilled, IconChatText, IconArrowSquareOut } from '@/icons';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
@@ -22,6 +22,7 @@ const setFilter = (filter) => router.get(route('provider.reviews.index'), { filt
 
 const initials = (name) => (name || '')
     .split(' ')
+    .filter((part) => /^[\p{L}\p{N}]/u.test(part))
     .map((part) => part[0])
     .slice(0, 2)
     .join('')
@@ -98,7 +99,7 @@ const confirmDelete = () => {
 
         <div v-if="!reviews.data.length" class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-ivt-line bg-white px-5 py-14 text-center">
             <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <StarIcon class="h-6 w-6" />
+                <IconStarFilled class="h-6 w-6" />
             </span>
             <p class="mt-3 text-sm font-medium text-ivt-ink">
                 {{ filter === 'unanswered' ? 'Ai răspuns la toate recenziile' : 'Nicio recenzie încă' }}
@@ -122,7 +123,7 @@ const confirmDelete = () => {
                         </p>
                     </div>
                     <span class="flex flex-none items-center gap-1 rounded-full bg-primary/5 px-2.5 py-1 text-xs font-semibold text-ivt-ink">
-                        <StarIcon class="h-3.5 w-3.5 text-primary" /> {{ review.rating }}
+                        <IconStarFilled class="h-3.5 w-3.5 text-primary" /> {{ review.rating }}
                     </span>
                 </div>
 
@@ -160,7 +161,7 @@ const confirmDelete = () => {
                             <button
                                 type="submit"
                                 :disabled="form.processing || !form.reply.trim()"
-                                class="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:brightness-110 hover:shadow-glow-violet disabled:cursor-not-allowed disabled:opacity-50"
+                                class="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition-colors hover:brightness-110 hover:shadow-glow-blue disabled:cursor-not-allowed disabled:opacity-50"
                             >Publică răspunsul</button>
                         </div>
                     </div>
@@ -169,10 +170,10 @@ const confirmDelete = () => {
                 <div v-else-if="!review.provider_reply" class="mt-4 flex flex-wrap items-center gap-3">
                     <button
                         type="button"
-                        class="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-colors hover:brightness-110 hover:shadow-glow-violet"
+                        class="inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-colors hover:brightness-110 hover:shadow-glow-blue"
                         @click="startReply(review)"
                     >
-                        <ChatBubbleLeftEllipsisIcon class="h-4 w-4" /> Răspunde
+                        <IconChatText class="h-4 w-4" /> Răspunde
                     </button>
                 </div>
 
@@ -181,7 +182,7 @@ const confirmDelete = () => {
                     :href="route('listings.show', review.listing_slug)"
                     class="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-ivt-ink-soft hover:text-primary"
                 >
-                    Vezi anunțul <ArrowTopRightOnSquareIcon class="h-3.5 w-3.5" />
+                    Vezi anunțul <IconArrowSquareOut class="h-3.5 w-3.5" />
                 </Link>
             </li>
         </ul>

@@ -166,8 +166,22 @@ class User extends Authenticatable
         return $this->hasMany(SavedSearch::class);
     }
 
+    /** The event the client is currently organising. */
+    public function clientEvent(): HasOne
+    {
+        return $this->hasOne(ClientEvent::class)->latestOfMany();
+    }
+
     public function isProvider(): bool
     {
         return $this->hasRole('furnizor');
+    }
+
+    /**
+     * Admin panel accounts (admin, supervisor).
+     */
+    public function isStaff(): bool
+    {
+        return $this->can('view administration');
     }
 }

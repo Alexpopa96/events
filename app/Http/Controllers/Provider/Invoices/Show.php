@@ -22,7 +22,7 @@ class Show extends Controller
             return redirect()->away($invoice->pdf_url);
         }
 
-        $invoice->load(['providerProfile', 'subscription.plan']);
+        $invoice->load(['providerProfile.county', 'providerProfile.locality']);
 
         return view('invoices.show', ['invoice' => $invoice]);
     }

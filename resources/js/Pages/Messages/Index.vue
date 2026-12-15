@@ -1,7 +1,5 @@
 <script setup>
-import { computed } from 'vue';
-import { Link } from '@inertiajs/vue3';
-import { ArrowRightIcon } from '@heroicons/vue/24/outline';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import ClientAccountLayout from '@/Layouts/ClientAccountLayout.vue';
 import Inbox from '@/Components/Messages/Inbox.vue';
 
@@ -12,19 +10,37 @@ const props = defineProps({
     listings: Array,
 });
 
+// Desktop: the chat fills exactly what is left of the viewport under the heading,
+// so the page itself never needs to scroll.
+const wrapper = ref(null);
+const chatHeight = ref(null);
+const fit = () => {
+    if (!wrapper.value || !window.matchMedia('(min-width: 1024px)').matches) {
+        chatHeight.value = null;
+        return;
+    }
+    const top = wrapper.value.getBoundingClientRect().top + window.scrollY;
+    chatHeight.value = `${Math.max(448, Math.floor(window.innerHeight - top - 32))}px`;
+};
+onMounted(() => {
+    nextTick(fit);
+    window.addEventListener('resize', fit);
+});
+onBeforeUnmount(() => window.removeEventListener('resize', fit));
+
 const total = computed(() => props.conversations?.length ?? 0);
 const unread = computed(() => (props.conversations ?? []).filter((conversation) => conversation.unread).length);
 </script>
 
 <template>
-    <ClientAccountLayout title="Mesajele mele" active="messages" top-menu>
+    <ClientAccountLayout title="Mesajele mele" active="messages" top-menu :mobile-hero="false">
         <template #heading>
             <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 py-1 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
                 <span class="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">{{ unread }}</span>
                 {{ unread === 1 ? 'conversație necitită' : 'conversații necitite' }} · {{ total }} în total
             </p>
 
-            <h1 class="mt-6 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+            <h1 class="mt-4 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[40px]">
                 Vorbește direct cu furnizorii,
                 <span class="relative whitespace-nowrap">
                     <span class="text-gradient">fără intermediari.</span>
@@ -33,24 +49,16 @@ const unread = computed(() => (props.conversations ?? []).filter((conversation) 
                     </svg>
                 </span>
             </h1>
-
-            <p class="mt-6 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
-                Toate conversațiile cu furnizorii, într-un singur loc — clarifică detalii, negociază și stabilește totul pentru eveniment.
-            </p>
-
-            <Link :href="route('providers.index')" class="btn-brand mt-9 inline-flex rounded-2xl px-7 py-3.5 text-sm font-bold">
-                Găsește furnizori
-                <ArrowRightIcon class="h-4 w-4" stroke-width="2.5" />
-            </Link>
         </template>
 
-        <div id="mesaje" class="scroll-mt-28">
+        <div id="mesaje" ref="wrapper" class="scroll-mt-28 lg:scroll-mt-36">
             <Inbox
                 side="client"
                 :conversations="conversations"
                 :active="active"
                 :listings="listings"
-                height-class="h-[calc(100dvh-8rem)] max-h-[680px] min-h-[28rem]"
+                :style="chatHeight ? { height: chatHeight, maxHeight: 'none' } : undefined"
+                height-class="h-[calc(100dvh-12rem)] lg:h-[calc(100dvh-9rem)] max-h-[720px] min-h-[28rem]"
             />
         </div>
     </ClientAccountLayout>

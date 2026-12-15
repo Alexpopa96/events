@@ -1,12 +1,12 @@
 {
-    "name": "Invita",
-    "short_name": "Invita",
+    "name": "EventsHub",
+    "short_name": "EventsHub",
     "description": "Găsește furnizori verificați pentru evenimentul tău.",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#F7F5FC",
+    "background_color": "#F6F6FD",
     "theme_color": "#FFFFFF",
     "lang": "ro",
     "icons": [

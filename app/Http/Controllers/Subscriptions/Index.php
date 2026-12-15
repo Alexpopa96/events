@@ -16,7 +16,7 @@ class Index extends Controller
         return Inertia::render('Subscriptions/Index', [
             'seo' => Seo::make(
                 'Abonamente pentru furnizori de evenimente',
-                'Listează-ți serviciile pe Invita și primește cereri de ofertă de la clienți din zona ta. Vezi planurile și prețurile pentru furnizori.',
+                'Listează-ți serviciile pe EventsHub și primește cereri de ofertă de la clienți din zona ta. Vezi planurile și prețurile pentru furnizori.',
                 route('subscriptions.index'),
             )->toArray(),
             'plans' => SubscriptionPlan::where('is_active', true)

@@ -33,7 +33,7 @@ class PasswordResetCode extends Notification
                 'validMinutes' => $this->validMinutes,
                 'footnotes' => [
                     ['title' => 'Nu ai cerut resetarea?', 'text' => 'Poți ignora acest email — parola ta rămâne neschimbată.'],
-                    'Din motive de securitate, nu împărtăși codul cu nimeni. Echipa EventHub nu ți-l va cere niciodată.',
+                    'Din motive de securitate, nu împărtăși codul cu nimeni. Echipa EventsHub nu ți-l va cere niciodată.',
                 ],
             ]);
     }

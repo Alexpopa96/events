@@ -11,6 +11,12 @@ class Reactivate extends Controller
 {
     public function __invoke(ProviderProfile $provider): RedirectResponse
     {
+        // Only undoes the owner's own closing: an account blocked from "Utilizatori" stays blocked.
+        if ($provider->suspension_reason === ProviderProfile::CLOSED_BY_OWNER) {
+            $provider->user->forceFill(['status' => true])->save();
+            $provider->suspension_reason = null;
+        }
+
         $provider->update([
             'status' => 'active',
             'approved_at' => now(),

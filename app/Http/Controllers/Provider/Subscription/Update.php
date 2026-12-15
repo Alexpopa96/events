@@ -6,35 +6,26 @@ use App\Http\Controllers\Controller;
 use App\Models\SubscriptionPlan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class Update extends Controller
 {
-    /**
-     * Switches the provider's plan directly. There is no payment processor
-     * wired up yet (see project proposal — Stripe/Cashier integration is a
-     * separate follow-up), so this simulates what a successful checkout
-     * would leave behind: an active subscription row against the chosen plan.
-     */
+    /** Only the free plan is switched to directly; a paid one goes through the payment page first. */
     public function __invoke(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'subscription_plan_id' => ['required', 'exists:subscription_plans,id'],
+            'subscription_plan_id' => ['required', Rule::exists('subscription_plans', 'id')->where('is_active', true)],
         ]);
 
         $plan = SubscriptionPlan::findOrFail($data['subscription_plan_id']);
-        $profile = $request->user()->providerProfile;
 
-        $profile->subscriptions()->where('status', 'active')->update(['status' => 'canceled']);
+        if (! $plan->isFree()) {
+            return redirect()->route('provider.subscription.checkout', $plan);
+        }
 
-        $profile->subscriptions()->create([
-            'subscription_plan_id' => $plan->id,
-            'status' => 'active',
-            'starts_at' => now(),
-            'ends_at' => $plan->billing_period === 'yearly' ? now()->addYear() : now()->addMonth(),
-        ]);
+        $switched = $request->user()->providerProfile->switchToPlan($plan);
+        $response = redirect()->route('provider.subscription.index');
 
-        return redirect()
-            ->route('provider.subscription.index')
-            ->with('success', ['message' => "Ai trecut pe planul {$plan->name}."]);
+        return $switched ? $response->with('success', ['message' => "Ai trecut pe planul {$plan->name}."]) : $response;
     }
 }

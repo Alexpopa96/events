@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use App\Support\EventTypes;
+use App\Support\Listings\CategoryChoice;
+use App\Support\Listings\EventTypeChoice;
+use App\Support\Listings\ServiceArea;
 use Illuminate\Validation\Rule;
 
 class Store extends Controller
@@ -26,18 +28,33 @@ class Store extends Controller
 
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'category_id' => ['required', 'exists:categories,id'],
+            ...CategoryChoice::rules($profile),
             'description' => ['nullable', 'string'],
             'price_type' => ['required', Rule::in(['fixed', 'starting_from', 'per_hour', 'on_request'])],
             'price_from' => ['nullable', 'numeric', 'min:0'],
             'price_to' => ['nullable', 'numeric', 'min:0', 'gte:price_from'],
             'benefits' => ['nullable', 'array'],
             'benefits.*' => ['string', 'max:120'],
-            'event_types' => ['nullable', 'array'],
-            'event_types.*' => ['string', Rule::in(EventTypes::values())],
+            ...EventTypeChoice::rules($profile),
             'county_id' => ['nullable', 'integer', 'exists:counties,id'],
-            'locality_id' => ['nullable', 'integer', 'exists:localities,id'],
+            'locality_id' => ['nullable', 'integer', Rule::exists('localities', 'id')->where('county_id', $request->input('county_id'))],
+            ...ServiceArea::rules(),
+            'shows_availability' => ['boolean'],
+            'availability_note' => ['nullable', 'string', 'max:300'],
+            'photos' => ['nullable', 'array', ...($plan?->max_photos_per_listing !== null ? ['max:'.$plan->max_photos_per_listing] : [])],
+            'photos.*' => ['image', 'max:5120'],
+        ], [
+            'photos.max' => 'Planul tău permite maximum :max fotografii pe anunț.',
+            'photos.*.image' => 'Poți încărca doar fotografii.',
+            'photos.*.max' => 'O fotografie poate avea cel mult 5 MB.',
         ]);
+
+        $photos = $data['photos'] ?? [];
+        unset($data['photos']);
+
+        $data = CategoryChoice::apply($data, $profile);
+        $data = EventTypeChoice::apply($data, $profile);
+        [$data, $extraCounties] = ServiceArea::extract($data, $profile);
 
         $data['benefits'] = collect($data['benefits'] ?? [])
             ->map(fn ($benefit) => trim($benefit))
@@ -56,6 +73,17 @@ class Store extends Controller
             'slug' => $slug,
             'status' => 'draft',
         ]);
+
+        $listing->servedCounties()->sync($extraCounties);
+
+        foreach (array_values($photos) as $position => $photo) {
+            $listing->media()->create([
+                'type' => 'photo',
+                'path' => $photo->store('listings/media', 'public'),
+                'is_cover' => $position === 0,
+                'position' => $position + 1,
+            ]);
+        }
 
         return redirect()
             ->route('provider.listings.edit', $listing)

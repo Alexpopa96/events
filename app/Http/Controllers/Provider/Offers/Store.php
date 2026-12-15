@@ -20,8 +20,13 @@ class Store extends Controller
         $profile = $request->user()->providerProfile;
 
         abort_unless($lead->status === 'open', 404);
+        // A request sent to one provider is nobody else's to answer.
+        abort_if($lead->provider_profile_id && $lead->provider_profile_id !== $profile->id, 404);
 
         $existing = Offer::where('quote_request_id', $lead->id)->where('provider_profile_id', $profile->id)->first();
+
+        // Only requests in the provider's category and area; one already answered stays editable.
+        abort_unless($existing || QuoteRequest::visibleTo($profile)->whereKey($lead->id)->exists(), 404);
         abort_if($existing && ! in_array($existing->status, Offer::OPEN_STATUSES, true), 403, 'Această ofertă nu mai poate fi modificată.');
 
         $data = OfferData::validate($request, $lead, $profile);

@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ChevronsUpDown, CircleUserRound, LogOut, ArrowLeftToLine } from '@lucide/vue';
+import { IconCaretUpDown, IconUserCircle, IconSignOut, IconArrowLineLeft } from '@/icons';
 
 const page = usePage();
 const open = ref(false);
@@ -18,7 +18,7 @@ const exitImpersonate = () => router.post('/exitimpersonate');
             @click="exitImpersonate"
             class="w-full flex items-center justify-center gap-2 mb-3 px-3 py-2 rounded-2xl text-xs font-semibold text-white bg-brand hover:brightness-110 shadow-sm shadow-primary/30 transition-colors"
         >
-            <ArrowLeftToLine class="w-4 h-4" /> Ieși din impersonare
+            <IconArrowLineLeft class="w-4 h-4" /> Ieși din impersonare
         </button>
 
         <div class="relative border-t border-ivt-line pt-4">
@@ -36,7 +36,7 @@ const exitImpersonate = () => router.post('/exitimpersonate');
                     <span class="block text-sm font-medium text-ivt-ink truncate">{{ page.props.auth.user.name }}</span>
                     <span class="block text-xs text-ivt-ink-soft truncate">{{ page.props.auth.user.email }}</span>
                 </span>
-                <ChevronsUpDown class="w-4 h-4 text-ivt-ink-soft flex-none" />
+                <IconCaretUpDown class="w-4 h-4 text-ivt-ink-soft flex-none" />
             </button>
 
             <div v-if="open" class="fixed inset-0 z-30" @click="open = false"></div>
@@ -58,14 +58,14 @@ const exitImpersonate = () => router.post('/exitimpersonate');
                         class="flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-ivt-ink-soft hover:bg-ivt-paper-2 hover:text-primary transition"
                         @click="open = false"
                     >
-                        <CircleUserRound class="w-4 h-4" /> Profil
+                        <IconUserCircle class="w-4 h-4" /> Profil
                     </Link>
                     <button
                         type="button"
                         @click="logout"
                         class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm text-danger-600 hover:bg-danger-50 transition"
                     >
-                        <LogOut class="w-4 h-4" /> Deconectare
+                        <IconSignOut class="w-4 h-4" /> Deconectare
                     </button>
                 </div>
             </transition>

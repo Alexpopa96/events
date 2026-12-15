@@ -8,23 +8,23 @@
                     class="group inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider transition-colors focus:outline-none"
                     :class="selected ? 'text-primary' : 'text-ivt-ink-soft/70 hover:text-ivt-ink'">
                 <span><slot></slot></span>
-                <ArrowUp v-if="selected && direction === 'asc'" class="h-3.5 w-3.5" />
-                <ArrowDown v-else-if="selected && direction === 'desc'" class="h-3.5 w-3.5" />
-                <ArrowUpDown v-else class="h-3.5 w-3.5 opacity-50 group-hover:opacity-100" />
+                <IconArrowUp v-if="selected && direction === 'asc'" class="h-3.5 w-3.5" />
+                <IconArrowDown v-else-if="selected && direction === 'desc'" class="h-3.5 w-3.5" />
+                <IconArrowsDownUp v-else class="h-3.5 w-3.5 opacity-50 group-hover:opacity-100" />
             </button>
             <button v-if="selected" type="button" @click="$emit('removeSort')"
                     class="text-ivt-ink-soft/50 transition-colors hover:text-danger-600" title="Elimină sortarea">
-                <X class="h-3.5 w-3.5" />
+                <IconX class="h-3.5 w-3.5" />
             </button>
         </div>
     </th>
 </template>
 
 <script>
-import { ArrowUp, ArrowDown, ArrowUpDown, X } from '@lucide/vue';
+import { IconArrowUp, IconArrowDown, IconArrowsDownUp, IconX } from '@/icons';
 
 export default {
-    components: { ArrowUp, ArrowDown, ArrowUpDown, X },
+    components: { IconArrowUp, IconArrowDown, IconArrowsDownUp, IconX },
     props: {
         sortable: null,
         direction: null,

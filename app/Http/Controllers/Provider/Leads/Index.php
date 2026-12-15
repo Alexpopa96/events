@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Provider\Leads;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\Conversation;
 use App\Models\Offer;
@@ -17,11 +18,11 @@ class Index extends Controller
     public function __invoke(Request $request): Response
     {
         $profile = $request->user()->providerProfile;
-        $categoryIds = $profile->listings()->distinct()->pluck('category_id');
+        $categoryIds = $profile->listings()->publiclyVisible()->distinct()->pluck('category_id');
 
         // Resolved before the conversation summaries below, so opening the chat tab
         // (which marks the thread read) is already reflected in the unread counts.
-        $chat = $this->chat($request, $profile, $categoryIds);
+        $chat = $this->chat($request, $profile);
 
         $contactedIds = $profile->events()
             ->where('type', 'quote_request_view')
@@ -29,12 +30,11 @@ class Index extends Controller
 
         // Published listings the provider can start a thread from, grouped by category.
         $listingsByCategory = $profile->listings()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->get(['id', 'title', 'category_id'])
             ->groupBy('category_id');
 
-        $open = QuoteRequest::whereIn('category_id', $categoryIds)
-            ->where('status', 'open')
+        $open = QuoteRequest::visibleTo($profile)
             ->with('category')
             ->latest()
             ->get();
@@ -57,15 +57,19 @@ class Index extends Controller
                 'offer_listings' => $listingsByCategory->get($lead->category_id, collect())->map(fn ($l) => ['id' => $l->id, 'title' => $l->title])->values(),
                 'offer' => $this->offerFor($offers->get($lead->id)),
                 'name' => $lead->name,
-                'email' => $lead->email,
-                'phone' => $lead->phone,
+                'direct' => (bool) $lead->provider_profile_id,
+                // A client who asked to be contacted through the platform keeps these private.
+                'platform_only' => (bool) $lead->platform_only,
+                'email' => $lead->platform_only ? null : $lead->email,
+                'phone' => $lead->platform_only ? null : $lead->phone,
                 'category' => $lead->category->name,
                 'event_date' => optional($lead->event_date)->format('d.m.Y'),
                 'event_date_iso' => optional($lead->event_date)->toDateString(),
                 'city' => $lead->city,
                 'county' => $lead->county,
                 'budget_range' => $lead->budget_range,
-                'message' => $lead->message,
+                'message' => RichText::plain($lead->message),
+                'message_html' => RichText::html($lead->message),
                 'created_at' => $lead->created_at->diffForHumans(),
                 // Contacted by phone/email (marked), or by having written to them in the app.
                 'contacted' => $contactedIds->contains($lead->id) || ($threads->get($lead->user_id)['replied'] ?? false),
@@ -135,7 +139,7 @@ class Index extends Controller
     /**
      * The provider's latest conversation with the client behind a lead, marked as read.
      */
-    private function chat(Request $request, $profile, $categoryIds): ?array
+    private function chat(Request $request, $profile): ?array
     {
         $leadId = $request->integer('cerere');
 
@@ -143,8 +147,7 @@ class Index extends Controller
             return null;
         }
 
-        $lead = QuoteRequest::whereIn('category_id', $categoryIds)
-            ->where('status', 'open')
+        $lead = QuoteRequest::visibleTo($profile)
             ->whereNotNull('user_id')
             ->find($leadId);
 

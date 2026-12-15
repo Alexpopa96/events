@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted } from 'vue';
-import { BellIcon, BellSlashIcon } from '@heroicons/vue/24/outline';
+import { IconBell, IconBellOff } from '@/icons';
 import { usePushNotifications } from '@/Composables/usePushNotifications';
 
 // Compact ("icon only, for a nav rail") or full ("icon + label", for a menu/settings list).
@@ -29,10 +29,10 @@ const toggle = () => (status.value === 'subscribed' ? unsubscribe() : subscribe(
                 v-if="!compact"
                 class="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-ivt-paper-2 text-ivt-ink-soft transition-colors duration-150 group-hover:bg-white group-hover:text-primary"
             >
-                <BellIcon v-if="status !== 'subscribed'" class="h-5 w-5" />
-                <BellSlashIcon v-else class="h-5 w-5" />
+                <IconBell v-if="status !== 'subscribed'" class="h-5 w-5" />
+                <IconBellOff v-else class="h-5 w-5" />
             </span>
-            <component v-else :is="status === 'subscribed' ? BellIcon : BellSlashIcon" class="h-5 w-5" />
+            <component v-else :is="status === 'subscribed' ? IconBell : IconBellOff" class="h-5 w-5" />
             <span v-if="!compact">{{ status === 'subscribed' ? 'Dezactivează notificările push' : 'Activează notificările push' }}</span>
         </button>
         <p v-else-if="!compact" class="px-2.5 py-2 text-xs text-ivt-ink-soft">

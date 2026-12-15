@@ -13,6 +13,8 @@ class MarkContacted extends Controller
     {
         $profile = $request->user()->providerProfile;
 
+        abort_unless(QuoteRequest::visibleTo($profile)->whereKey($lead->id)->exists(), 404);
+
         $profile->events()->firstOrCreate([
             'quote_request_id' => $lead->id,
             'type' => 'quote_request_view',

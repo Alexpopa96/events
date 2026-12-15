@@ -1,24 +1,28 @@
 <script setup>
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
-import { HomeIcon, RectangleStackIcon, InboxArrowDownIcon, ChatBubbleLeftRightIcon, PlusIcon } from '@heroicons/vue/24/outline';
 import {
-    HomeIcon as HomeSolid,
-    RectangleStackIcon as RectangleStackSolid,
-    InboxArrowDownIcon as InboxSolid,
-    ChatBubbleLeftRightIcon as ChatSolid,
-} from '@heroicons/vue/24/solid';
+    IconHome,
+    IconStack,
+    IconInboxArrowDown,
+    IconChats,
+    IconPlus,
+    IconHomeActive,
+    IconStackActive,
+    IconInboxArrowDownActive,
+    IconChatsActive,
+} from '@/icons';
 
 const page = usePage();
 const newLeads = computed(() => page.props.providerNav?.new_leads ?? 0);
 const unreadMessages = computed(() => page.props.unreadMessages ?? 0);
 
 const items = computed(() => [
-    { label: 'Acasă', icon: HomeIcon, active: HomeSolid, href: route('provider.dashboard'), current: route().current('provider.dashboard') },
-    { label: 'Anunțuri', icon: RectangleStackIcon, active: RectangleStackSolid, href: route('provider.listings.index'), current: route().current('provider.listings.index') },
+    { label: 'Acasă', icon: IconHome, active: IconHomeActive, href: route('provider.dashboard'), current: route().current('provider.dashboard') },
+    { label: 'Anunțuri', icon: IconStack, active: IconStackActive, href: route('provider.listings.index'), current: route().current('provider.listings.index') },
     { create: true },
-    { label: 'Cereri', icon: InboxArrowDownIcon, active: InboxSolid, href: route('provider.leads.index'), current: route().current('provider.leads.*'), badge: newLeads.value },
-    { label: 'Mesaje', icon: ChatBubbleLeftRightIcon, active: ChatSolid, href: route('provider.messages.index'), current: route().current('provider.messages.*'), badge: unreadMessages.value },
+    { label: 'Cereri', icon: IconInboxArrowDown, active: IconInboxArrowDownActive, href: route('provider.leads.index'), current: route().current('provider.leads.*'), badge: newLeads.value },
+    { label: 'Mesaje', icon: IconChats, active: IconChatsActive, href: route('provider.messages.index'), current: route().current('provider.messages.*'), badge: unreadMessages.value },
 ]);
 </script>
 
@@ -32,7 +36,7 @@ const items = computed(() => [
                         class="flex h-12 w-12 -mt-5 items-center justify-center rounded-full bg-primary text-white shadow-glow-primary ring-4 ring-white transition-transform duration-150 active:scale-95"
                         aria-label="Anunț nou"
                     >
-                        <PlusIcon class="h-6 w-6" />
+                        <IconPlus class="h-6 w-6" />
                     </Link>
                 </div>
                 <Link

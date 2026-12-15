@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowRightIcon, CheckIcon, ChevronDownIcon, MinusIcon } from '@heroicons/vue/24/outline';
+import { IconArrowRight, IconCheck, IconCaretDown, IconMinus } from '@/icons';
 import SiteHeader from '@/Components/SiteHeader.vue';
 import SiteFooter from '@/Components/SiteFooter.vue';
 import SectionHeading from '@/Components/Home/SectionHeading.vue';
@@ -58,20 +58,31 @@ const faqs = [
 </script>
 
 <template>
-    <Head :title="$page.props.seo?.full_title ?? 'Abonamente — Invita'" />
+    <Head :title="$page.props.seo?.full_title ?? 'Abonamente — EventsHub'" />
 
     <div class="overflow-x-clip bg-ivt-paper font-invita text-ivt-ink antialiased">
         <SiteHeader />
 
         <main>
             <!-- PAGE HERO -->
-            <section class="relative pb-8 pt-8 lg:pb-12 lg:pt-10">
+            <header class="px-5 pb-2 pt-6 sm:px-8 lg:hidden">
+                <div class="mx-auto max-w-3xl">
+                    <h1 class="font-display text-[34px] !font-extrabold leading-[1.05] tracking-tight text-ivt-ink">Abonamente</h1>
+                    <p class="mt-2 text-[15px] leading-snug text-ivt-ink-soft">Alege planul potrivit și primești cereri direct de la clienți.</p>
+                    <div class="mt-4 flex flex-wrap gap-2">
+                        <span class="rounded-full bg-ivt-accent-bright px-3 py-1.5 text-[12.5px] font-bold text-ivt-accent-ink">0% comision</span>
+                        <span class="rounded-full bg-white px-3 py-1.5 text-[12.5px] font-semibold text-ivt-ink-soft ring-1 ring-ivt-line">Începi gratuit</span>
+                        <span v-if="stats.providers > 0" class="rounded-full bg-white px-3 py-1.5 text-[12.5px] font-semibold text-ivt-ink-soft ring-1 ring-ivt-line">{{ stats.providers.toLocaleString('ro-RO') }} furnizori activi</span>
+                    </div>
+                </div>
+            </header>
+
+            <section class="hidden lg:block relative pb-8 pt-8 lg:pb-12 lg:pt-10">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
-                    <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
-                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-violet/15 blur-3xl animate-float-slower" />
+                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
                     <div
                         class="absolute inset-0 opacity-[0.35]"
-                        style="background-image: radial-gradient(rgba(26,20,51,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
+                        style="background-image: radial-gradient(rgba(11,16,32,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
                     />
                 </div>
 
@@ -102,10 +113,10 @@ const faqs = [
             </section>
 
             <!-- PLANS -->
-            <section v-if="plans.length" class="pb-16 pt-8 lg:pb-24 lg:pt-12">
-                <div class="mx-auto max-w-[1600px] px-6 lg:px-8">
+            <section v-if="plans.length" class="pb-12 pt-6 lg:pb-24 lg:pt-12">
+                <div class="mx-auto max-w-[1600px] px-3 sm:px-6 lg:px-8">
                     <PlanCards :plans="plans" />
-                    <p class="mt-10 text-center text-[13px] text-ivt-ink-faint">Prețurile sunt în lei, pe lună. Poți schimba sau anula planul oricând.</p>
+                    <p class="mt-8 text-center text-[13px] text-ivt-ink-faint">Prețurile sunt în lei, pe lună. Poți schimba sau anula planul oricând.</p>
                 </div>
             </section>
 
@@ -114,11 +125,11 @@ const faqs = [
                 <div class="mx-auto max-w-[1100px] px-6 lg:px-8">
                     <SectionHeading v-reveal eyebrow="Comparație" title="Ce primești în fiecare plan." />
 
-                    <div v-reveal class="mt-12 overflow-x-auto rounded-[22px] border border-ivt-line bg-white">
+                    <div v-reveal class="mt-8 overflow-x-auto rounded-[28px] bg-white shadow-ivt-soft ring-1 ring-ivt-line lg:mt-12">
                         <table class="w-full min-w-[560px] text-left text-sm">
                             <thead>
                                 <tr class="border-b border-ivt-line">
-                                    <th class="px-6 py-5 font-semibold text-ivt-ink-faint">Funcționalitate</th>
+                                    <th class="sticky left-0 bg-white px-6 py-5 font-semibold text-ivt-ink-faint">Funcționalitate</th>
                                     <th v-for="plan in plans" :key="plan.slug" class="px-6 py-5 text-center font-display text-base font-medium text-ivt-ink">
                                         {{ plan.name }}
                                     </th>
@@ -126,16 +137,16 @@ const faqs = [
                             </thead>
                             <tbody>
                                 <tr v-for="row in comparisonRows" :key="row.label" class="border-b border-ivt-line last:border-0">
-                                    <td class="px-6 py-4 text-ivt-ink-soft">{{ row.label }}</td>
+                                    <td class="sticky left-0 bg-white px-6 py-4 text-ivt-ink-soft">{{ row.label }}</td>
                                     <td v-for="plan in plans" :key="plan.slug" class="px-6 py-4 text-center">
                                         <template v-if="row.value(plan) === true">
-                                            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                                <CheckIcon class="h-3 w-3" stroke-width="3" />
+                                            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-success-50 text-success-600">
+                                                <IconCheck class="h-3 w-3" stroke-width="3" />
                                                 <span class="sr-only">Inclus</span>
                                             </span>
                                         </template>
                                         <template v-else-if="row.value(plan) === false">
-                                            <MinusIcon class="mx-auto h-4 w-4 text-ivt-ink-faint" />
+                                            <IconMinus class="mx-auto h-4 w-4 text-ivt-ink-faint" />
                                             <span class="sr-only">Nu este inclus</span>
                                         </template>
                                         <span v-else class="font-semibold text-ivt-ink">{{ row.value(plan) }}</span>
@@ -152,11 +163,11 @@ const faqs = [
                 <div class="mx-auto max-w-3xl px-6 lg:px-8">
                     <SectionHeading v-reveal eyebrow="Întrebări frecvente" title="Ce întreabă furnizorii înainte să aleagă." />
 
-                    <div class="mt-12 divide-y divide-ivt-line rounded-[22px] border border-ivt-line bg-white">
+                    <div class="mt-8 divide-y divide-ivt-line rounded-[28px] bg-white shadow-ivt-soft ring-1 ring-ivt-line lg:mt-12">
                         <details v-for="faq in faqs" :key="faq.question" class="group px-6 py-5">
                             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-ivt-ink [&::-webkit-details-marker]:hidden">
                                 {{ faq.question }}
-                                <ChevronDownIcon class="h-4 w-4 flex-none text-ivt-ink-faint transition-transform group-open:rotate-180" />
+                                <IconCaretDown class="h-4 w-4 flex-none text-ivt-ink-faint transition-transform group-open:rotate-180" />
                             </summary>
                             <p class="mt-3 text-[14.5px] leading-relaxed text-ivt-ink-soft">{{ faq.answer }}</p>
                         </details>
@@ -167,8 +178,8 @@ const faqs = [
             <!-- CTA -->
             <section class="mx-auto max-w-[1600px] px-6 pb-20 lg:px-8">
                 <div v-reveal class="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-ivt-ink-2 to-ivt-ink px-8 py-14 text-center sm:px-14 sm:py-20">
-                    <div class="pointer-events-none absolute -right-[120px] -top-[160px] h-[420px] w-[420px] rounded-full animate-float-slow" style="background: radial-gradient(circle, rgba(124,58,237,0.28), transparent 70%);" />
-                    <div class="pointer-events-none absolute -bottom-[180px] -left-[120px] h-[380px] w-[380px] rounded-full animate-float-slower" style="background: radial-gradient(circle, rgba(225,29,99,0.35), transparent 70%);" />
+                    <div class="pointer-events-none absolute -right-[120px] -top-[160px] h-[420px] w-[420px] rounded-full animate-float-slow" style="background: radial-gradient(circle, rgba(21,99,214,0.28), transparent 70%);" />
+                    <div class="pointer-events-none absolute -bottom-[180px] -left-[120px] h-[380px] w-[380px] rounded-full animate-float-slower" style="background: radial-gradient(circle, rgba(90,24,214,0.35), transparent 70%);" />
                     <h2 class="relative mx-auto max-w-2xl text-balance font-display text-[clamp(30px,3.8vw,50px)] leading-[1.08] tracking-tight text-ivt-on-dark">
                         Începe gratuit, crești când ești pregătit.
                     </h2>
@@ -178,7 +189,7 @@ const faqs = [
                     <div class="relative mt-9 flex justify-center">
                         <Link :href="ctaHref" class="btn-brand px-7 py-3.5 text-sm">
                             {{ page.props.auth.isProvider ? 'Gestionează abonamentul' : 'Creează cont furnizor' }}
-                            <ArrowRightIcon class="h-4 w-4" />
+                            <IconArrowRight class="h-4 w-4" />
                         </Link>
                     </div>
                 </div>

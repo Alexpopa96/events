@@ -6,6 +6,7 @@ use App\Http\Controllers\Categories\Show as CategoriesShow;
 use App\Http\Controllers\Favorites\Index as FavoritesIndex;
 use App\Http\Controllers\Listings\Index as ListingsIndex;
 use App\Http\Controllers\Listings\Map as ListingsMap;
+use App\Http\Controllers\Listings\MapCounty as ListingsMapCounty;
 use App\Http\Controllers\Listings\RequestQuote as ListingsRequestQuote;
 use App\Http\Controllers\Listings\Reviews\Store as ListingsReviewsStore;
 use App\Http\Controllers\Listings\Show as ListingsShow;
@@ -19,6 +20,8 @@ use App\Http\Controllers\Notifications\Index as NotificationsIndex;
 use App\Http\Controllers\Notifications\Read as NotificationsRead;
 use App\Http\Controllers\Notifications\ReadAll as NotificationsReadAll;
 use App\Http\Controllers\Providers\Index as ProvidersIndex;
+use App\Http\Controllers\Providers\Map as ProvidersMap;
+use App\Http\Controllers\Providers\MapCounty as ProvidersMapCounty;
 use App\Http\Controllers\Providers\Show as ProvidersShow;
 use App\Http\Controllers\Providers\ToggleFavorite as ProvidersToggleFavorite;
 use App\Http\Controllers\QuoteRequests\Browse as QuoteRequestsBrowse;
@@ -57,6 +60,8 @@ Route::get('abonamente', SubscriptionsIndex::class)->name('subscriptions.index')
 Route::get('cereri-de-oferta', QuoteRequestsBrowse::class)->name('quote-requests.browse');
 
 Route::get('furnizori', ProvidersIndex::class)->name('providers.index');
+Route::get('furnizori/harta', ProvidersMap::class)->name('providers.map');
+Route::get('furnizori/harta/{county}', ProvidersMapCounty::class)->name('providers.map.county');
 Route::get('furnizori/{providerProfile:slug}', ProvidersShow::class)->name('providers.show');
 
 Route::middleware(['auth', 'can:manage own favorites'])->group(function () {
@@ -66,17 +71,18 @@ Route::middleware(['auth', 'can:manage own favorites'])->group(function () {
 Route::prefix('anunturi')->as('listings.')->group(function () {
     Route::get('', ListingsIndex::class)->name('index');
     Route::get('harta', ListingsMap::class)->name('map');
+    Route::get('harta/{county}', ListingsMapCounty::class)->name('map.county');
     Route::get('{listing:slug}', ListingsShow::class)->name('show');
     Route::post('{listing:slug}/eveniment', TrackEvent::class)->name('event');
 
     Route::middleware(['auth', 'can:submit quote request'])->group(function () {
-        Route::post('{listing:slug}/cere-oferta', ListingsRequestQuote::class)->name('request-quote');
-        Route::get('{listing:slug}/mesaje', MessagesOpen::class)->name('messages.open');
-        Route::post('{listing:slug}/mesaje', MessagesStart::class)->middleware('throttle:20,1')->name('messages.start');
+        Route::post('{listing:slug}/cere-oferta', ListingsRequestQuote::class)->name('request-quote')->middleware(['throttle:10,1', 'email.verified']);
+        Route::get('{listing:slug}/mesaje', MessagesOpen::class)->name('messages.open')->middleware('email.verified');
+        Route::post('{listing:slug}/mesaje', MessagesStart::class)->middleware('throttle:20,1')->name('messages.start')->middleware('email.verified');
     });
 
     Route::middleware(['auth', 'can:submit review'])->group(function () {
-        Route::post('{listing:slug}/recenzii', ListingsReviewsStore::class)->middleware('throttle:10,1')->name('reviews.store');
+        Route::post('{listing:slug}/recenzii', ListingsReviewsStore::class)->middleware('throttle:10,1')->name('reviews.store')->middleware('email.verified');
     });
 
     Route::middleware(['auth', 'can:manage own favorites'])->group(function () {
@@ -86,15 +92,15 @@ Route::prefix('anunturi')->as('listings.')->group(function () {
 
 Route::middleware(['auth', 'can:submit quote request'])->group(function () {
     Route::prefix('cere-oferta')->as('quote-requests.')->group(function () {
-        Route::get('', QuoteRequestsCreate::class)->name('create');
-        Route::post('', QuoteRequestsStore::class)->name('store');
+        Route::get('', QuoteRequestsCreate::class)->name('create')->middleware('email.verified');
+        Route::post('', QuoteRequestsStore::class)->name('store')->middleware('email.verified');
         Route::get('{quoteRequest}/succes', QuoteRequestsSuccess::class)->name('success');
     });
 
     Route::get('contul-meu/cererile-mele', QuoteRequestsIndex::class)->name('quote-requests.index');
     Route::get('contul-meu/cererile-mele/{quoteRequest}', QuoteRequestsShow::class)->name('quote-requests.show');
-    Route::put('contul-meu/cererile-mele/{quoteRequest}', QuoteRequestsUpdate::class)->name('quote-requests.update');
-    Route::post('contul-meu/oferte/{offer}/accepta', OffersAccept::class)->name('offers.accept');
+    Route::put('contul-meu/cererile-mele/{quoteRequest}', QuoteRequestsUpdate::class)->name('quote-requests.update')->middleware('email.verified');
+    Route::post('contul-meu/oferte/{offer}/accepta', OffersAccept::class)->name('offers.accept')->middleware('email.verified');
     Route::post('contul-meu/oferte/{offer}/refuza', OffersDecline::class)->name('offers.decline');
 });
 
@@ -110,7 +116,7 @@ Route::middleware(['auth', 'can:save search'])->prefix('contul-meu/cautari-salva
 
 Route::middleware(['auth', 'can:submit quote request'])->prefix('contul-meu/mesaje')->as('messages.')->group(function () {
     Route::get('{conversation?}', MessagesIndex::class)->name('index');
-    Route::post('{conversation}', MessagesStore::class)->middleware('throttle:60,1')->name('store');
+    Route::post('{conversation}', MessagesStore::class)->middleware('throttle:60,1')->name('store')->middleware('email.verified');
 });
 
 Route::middleware('auth')->prefix('contul-meu/notificari')->as('notifications.')->group(function () {

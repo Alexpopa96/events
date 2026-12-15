@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\SavedSearches;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
+use App\Models\County;
 use App\Models\SavedSearch;
+use App\Support\EventTypes;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -13,49 +17,74 @@ class Index extends Controller
     public function __invoke(Request $request): Response
     {
         $searches = $request->user()->savedSearches()->latest()->get();
+        $categories = Category::pluck('name', 'slug');
+        $counties = County::pluck('name', 'id');
 
         return Inertia::render('SavedSearches/Index', [
-            'savedSearches' => $searches->map(fn (SavedSearch $search) => [
-                'id' => $search->id,
-                'name' => $search->name,
-                'summary' => $this->summarize($search->filters),
-                'query' => $search->queryParams(),
-                'created_at' => $search->created_at->diffForHumans(),
-            ]),
+            'savedSearches' => $searches->map(function (SavedSearch $search) use ($categories, $counties) {
+                $chips = $this->chips($search->filters, $categories, $counties);
+
+                return [
+                    'id' => $search->id,
+                    'name' => $search->name,
+                    'chips' => $chips,
+                    'summary' => $chips ? implode(' · ', array_column($chips, 'label')) : 'Toate anunțurile',
+                    'category_slug' => $search->filters['categories'][0] ?? null,
+                    'query' => $search->queryParams(),
+                    'created_at' => $search->created_at->diffForHumans(),
+                ];
+            }),
         ]);
     }
 
     /**
-     * A short, human-readable recap of what the search filters for
-     * ("Fotografie · Cluj · sub 1.500 lei"), so the list doesn't need to
-     * show raw filter keys.
+     * What the search filters for, one readable tag each, so the list doesn't
+     * need to show raw filter keys.
+     *
+     * @return list<array{kind: string, label: string}>
      */
-    private function summarize(array $filters): string
+    private function chips(array $filters, Collection $categories, Collection $counties): array
     {
-        $parts = [];
+        $chips = [];
+        $add = function (string $kind, string $label) use (&$chips) {
+            $chips[] = ['kind' => $kind, 'label' => $label];
+        };
+        $lei = fn ($value) => number_format((float) $value, 0, ',', '.');
 
         if (! empty($filters['q'])) {
-            $parts[] = '"'.$filters['q'].'"';
+            $add('q', '"'.$filters['q'].'"');
         }
 
-        if (! empty($filters['categories'])) {
-            $parts[] = implode(', ', $filters['categories']);
+        foreach ($filters['categories'] ?? [] as $slug) {
+            $add('category', $categories[$slug] ?? $slug);
         }
 
-        if (! empty($filters['price_max'])) {
-            $parts[] = 'sub '.number_format((float) $filters['price_max'], 0, ',', '.').' lei';
+        foreach ($filters['event_types'] ?? [] as $type) {
+            $add('event', EventTypes::label($type));
+        }
+
+        foreach ($filters['county_ids'] ?? [] as $id) {
+            if (isset($counties[$id])) {
+                $add('county', $counties[$id]);
+            }
+        }
+
+        if (! empty($filters['price_min']) && ! empty($filters['price_max'])) {
+            $add('price', $lei($filters['price_min']).' – '.$lei($filters['price_max']).' lei');
+        } elseif (! empty($filters['price_max'])) {
+            $add('price', 'sub '.$lei($filters['price_max']).' lei');
         } elseif (! empty($filters['price_min'])) {
-            $parts[] = 'de la '.number_format((float) $filters['price_min'], 0, ',', '.').' lei';
+            $add('price', 'de la '.$lei($filters['price_min']).' lei');
         }
 
         if (! empty($filters['rating'])) {
-            $parts[] = $filters['rating'].'+ stele';
+            $add('rating', $filters['rating'].'+ stele');
         }
 
         if (! empty($filters['featured'])) {
-            $parts[] = 'doar premium';
+            $add('featured', 'doar premium');
         }
 
-        return $parts ? implode(' · ', $parts) : 'Toate anunțurile';
+        return $chips;
     }
 }

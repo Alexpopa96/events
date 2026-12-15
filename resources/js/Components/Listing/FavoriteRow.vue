@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { HeartIcon as HeartIconSolid } from '@heroicons/vue/24/solid';
+import { IconArrowRight, IconHeartFilled } from '@/icons';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
 import { useFavoriteToggle } from '@/Composables/useFavoriteToggle';
@@ -23,41 +23,47 @@ const imageLoaded = ref(false);
 </script>
 
 <template>
-    <div class="flex overflow-hidden rounded-[18px] border border-ivt-line bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-ivt-soft">
-        <Link :href="route('listings.show', listing.slug)" class="relative block w-[150px] flex-none overflow-hidden bg-gradient-to-br from-ivt-paper-2 to-ivt-paper-3">
-            <div v-if="listing.cover_url && !imageLoaded" class="absolute inset-0 animate-pulse bg-ivt-line/60" />
-            <img
-                v-if="listing.cover_url"
-                :src="listing.cover_url"
-                :alt="listing.title"
-                class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                :class="{ 'opacity-0': !imageLoaded }"
-                @load="imageLoaded = true"
-                @error="imageLoaded = true"
-            />
-            <div v-else class="flex h-full w-full items-center justify-center">
-                <component :is="categoryIcon(listing.category_slug)" class="h-9 w-9 text-primary/25" />
-            </div>
-        </Link>
-
-        <div class="flex flex-1 flex-col p-[18px]">
-            <p class="text-[10.5px] font-bold uppercase tracking-[0.08em] text-primary">{{ listing.category }}</p>
-            <Link :href="route('listings.show', listing.slug)" class="mt-1.5 font-display text-[17px] font-medium leading-snug text-ivt-ink transition-colors hover:text-primary">
-                {{ listing.title }}
+    <div class="flex min-w-0 flex-col rounded-[28px] bg-white p-4 lg:p-5">
+        <div class="flex items-center gap-3">
+            <Link :href="route('listings.show', listing.slug)" class="relative flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-2xl bg-ivt-accent-bright text-ivt-accent-ink">
+                <img
+                    v-if="listing.cover_url"
+                    :src="listing.cover_url"
+                    :alt="listing.title"
+                    class="h-full w-full object-cover"
+                    @load="imageLoaded = true"
+                />
+                <component v-else :is="categoryIcon(listing.category_slug)" class="h-6 w-6" stroke-width="1.5" />
             </Link>
-            <p v-if="listing.provider?.company_name" class="mt-1 text-xs text-ivt-ink-faint">{{ listing.provider.company_name }}</p>
-
-            <div class="mt-auto flex items-center justify-between border-t border-ivt-line pt-3.5">
-                <span class="text-[13.5px] font-semibold text-ivt-ink">{{ formatListingPrice(listing) }}</span>
-                <button
-                    type="button"
-                    @click="toggleFavorite"
-                    class="text-primary transition-colors duration-150 hover:text-primary-bright"
-                    aria-label="Elimină de la favorite"
-                >
-                    <HeartIconSolid class="h-4 w-4" />
-                </button>
+            <div class="min-w-0 flex-1">
+                <Link :href="route('listings.show', listing.slug)" class="line-clamp-2 break-words font-display text-[18px] !font-extrabold leading-tight text-ivt-ink transition-colors hover:text-primary">{{ listing.title }}</Link>
+                <p v-if="listing.provider?.company_name" class="mt-0.5 truncate text-[12px] text-ivt-ink-faint">{{ listing.provider.company_name }}</p>
             </div>
+            <button
+                type="button"
+                class="flex h-11 w-11 flex-none items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10"
+                aria-label="Elimină de la favorite"
+                title="Elimină"
+                @click="toggleFavorite"
+            >
+                <IconHeartFilled class="h-[18px] w-[18px]" />
+            </button>
         </div>
+
+        <ul class="mb-4 mt-4 flex flex-wrap gap-1.5">
+            <li class="inline-flex max-w-full items-center rounded-full bg-ivt-paper-2 px-3 py-1.5 text-[12.5px] font-semibold text-ivt-ink">
+                <span class="truncate">{{ listing.category }}</span>
+            </li>
+            <li class="inline-flex max-w-full items-center rounded-full bg-ivt-paper-2 px-3 py-1.5 text-[12.5px] font-semibold text-primary">
+                <span class="truncate">{{ formatListingPrice(listing) }}</span>
+            </li>
+        </ul>
+
+        <Link
+            :href="route('listings.show', listing.slug)"
+            class="pressable mt-auto flex h-12 items-center justify-center gap-2 rounded-[18px] bg-primary text-[14px] font-bold text-white transition-shadow hover:shadow-glow-primary"
+        >
+            Vezi anunțul <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
+        </Link>
     </div>
 </template>

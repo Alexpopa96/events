@@ -22,20 +22,20 @@ class SubscriptionExpiringSoon extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $daysLeft = now()->diffInDays($this->subscription->ends_at, false);
-        $subject = 'Abonamentul tău se reînnoiește curând';
+        $daysLeft = max(0, (int) today()->diffInDays($this->subscription->ends_at->copy()->startOfDay(), false));
+        $subject = 'Abonamentul tău expiră curând';
 
         return (new MailMessage)
             ->subject($subject)
             ->view('emails.notification', [
                 'subject' => $subject,
                 'tone' => 'info',
-                'badge' => 'Reînnoire abonament',
+                'badge' => 'Abonament pe final',
                 'greeting' => 'Salut, '.$notifiable->name.'!',
                 'lines' => [
-                    'Planul "'.$this->subscription->plan->name.'" se reînnoiește pe '.$this->subscription->ends_at->format('d.m.Y')
-                        .' ('.max(0, $daysLeft).' '.($daysLeft === 1 ? 'zi' : 'zile').' rămase).',
-                    'Nu trebuie să faci nimic dacă vrei să continui pe acest plan. Dacă vrei să-l schimbi, o poți face oricând din contul tău.',
+                    'Planul "'.$this->subscription->plan->name.'" expiră pe '.$this->subscription->ends_at->format('d.m.Y')
+                        .' ('.$daysLeft.' '.($daysLeft === 1 ? 'zi' : 'zile').' rămase).',
+                    'După această dată contul trece pe planul gratuit. Planul nu se reînnoiește automat.',
                 ],
                 'actionText' => 'Vezi abonamentul',
                 'actionUrl' => route('provider.subscription.index'),

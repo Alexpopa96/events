@@ -2,35 +2,35 @@
 // utility from this file, and code that needs a raw value (SVG fills, charts,
 // inline styles) imports it from here — never hard-code a hex in a component.
 //
-//   primary  raspberry — actions, links, active states, focus rings
+//   primary  logo violet — actions, links, active states, focus rings
 //   ivt      neutrals  — midnight-indigo ink on soft lavender paper, plus
-//                        violet (gradients), amber accent (ratings, highlights)
+//                        blue (gradients), amber accent (ratings, highlights)
 //                        and teal (secondary series)
 //   success / warning / danger — status only (badges, alerts, validation)
 //
-// The signature look is the `primary → violet` gradient (see .bg-brand /
+// The signature look is the `primary → blue` gradient (see .bg-brand /
 // .text-gradient in app.css).
 
 export const primary = {
-    DEFAULT: '#E11D63',
-    bright: '#F0306F',
-    deep: '#4C0D2E', // dark end of raspberry gradients
-    night: '#14091F', // near-black for dark hero surfaces
+    DEFAULT: '#5A18D6',
+    bright: '#7A14F5',
+    deep: '#2A0A66', // dark end of violet gradients
+    night: '#0A0A24', // near-black for dark hero surfaces
 };
 
 export const ivt = {
     paper: '#FFFFFF',
-    'paper-2': '#F7F5FC',
-    'paper-3': '#EEEAF8',
-    sand: '#FDE7EF', // blush tint
-    ink: '#1A1433',
-    'ink-2': '#2A2150',
-    'ink-deep': '#0E0A1F',
-    'ink-soft': '#585370',
-    'ink-faint': '#8F8AA6',
-    violet: '#7C3AED',
-    'violet-bright': '#A78BFA',
-    'violet-soft': '#F1ECFF',
+    'paper-2': '#F6F6FD',
+    'paper-3': '#EBEBFA',
+    sand: '#EEE8FF', // lavender tint
+    ink: '#0B1020',
+    'ink-2': '#1B2150',
+    'ink-deep': '#070A18',
+    'ink-soft': '#535873',
+    'ink-faint': '#8A8FA8',
+    blue: '#1563D6',
+    'blue-bright': '#7FB0FF',
+    'blue-soft': '#E8F1FF',
     accent: '#B45309', // amber, dark enough for text on white
     'accent-bright': '#FBBF24', // stars and highlights on dark surfaces
     'accent-light': '#FCD38A',
@@ -38,7 +38,7 @@ export const ivt = {
     'accent-ink': '#2A1600', // text on accent fills
     teal: '#0D9488',
     'teal-light': '#5EEAD4',
-    line: 'rgba(26,20,51,0.09)',
+    line: 'rgba(11,16,32,0.09)',
     'on-dark': '#F7F4FF',
     'on-dark-dim': '#BDB6DA',
 };
@@ -83,7 +83,7 @@ export const danger = {
 };
 
 // Categorical series for charts, in the order they should be assigned.
-export const chart = [primary.DEFAULT, ivt.violet, ivt.teal, ivt['accent-bright'], ivt['ink-2'], ivt['violet-bright']];
+export const chart = [primary.DEFAULT, ivt.blue, ivt.teal, ivt['accent-bright'], ivt['ink-2'], ivt['blue-bright']];
 
 // Fixed meaning for statuses drawn in charts.
 export const statusColors = {

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import axios from 'axios';
 import { router, usePage } from '@inertiajs/vue3';
 import { useToast } from 'vue-toastification';
-import { CheckCircleIcon, EnvelopeIcon, ShieldCheckIcon } from '@heroicons/vue/24/outline';
+import { IconCheckCircle, IconEnvelope, IconShieldCheck } from '@/icons';
 import DangerButton from '@/Components/DangerButton.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -119,9 +119,9 @@ const onCodeInput = (value) => {
         <!-- Enabled -->
         <div v-if="enabled && step === 'idle'">
             <div class="flex items-start gap-3 rounded-2xl bg-success-50 px-4 py-4">
-                <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white text-success-600 shadow-sm"><ShieldCheckIcon class="h-5 w-5" /></span>
+                <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white text-success-600 shadow-sm"><IconShieldCheck class="h-5 w-5" /></span>
                 <div class="min-w-0">
-                    <p class="flex items-center gap-1.5 text-sm font-semibold text-success-800"><CheckCircleIcon class="h-4 w-4" /> Autentificarea în 2 pași este activă</p>
+                    <p class="flex items-center gap-1.5 text-sm font-semibold text-success-800"><IconCheckCircle class="h-4 w-4" /> Autentificarea în 2 pași este activă</p>
                     <p class="mt-0.5 break-all text-sm text-success-700/90">Codurile ajung pe emailul contului: {{ state.email }}.</p>
                 </div>
             </div>
@@ -138,7 +138,7 @@ const onCodeInput = (value) => {
         <!-- Not enabled -->
         <div v-else-if="step === 'idle'" class="max-w-xl">
             <div class="flex items-start gap-3 rounded-2xl bg-ivt-paper-2 px-4 py-4">
-                <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white text-primary shadow-sm"><EnvelopeIcon class="h-5 w-5" /></span>
+                <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white text-primary shadow-sm"><IconEnvelope class="h-5 w-5" /></span>
                 <div class="min-w-0">
                     <p class="text-sm font-semibold text-ivt-ink">Autentificarea în 2 pași nu este activă</p>
                     <p class="mt-0.5 text-sm text-ivt-ink-soft">
@@ -173,7 +173,7 @@ const onCodeInput = (value) => {
                     placeholder="••••••"
                     aria-label="Cod de 6 cifre"
                     autofocus
-                    class="w-full rounded-2xl border-2 border-transparent bg-ivt-paper-2 py-4 text-center font-mono text-3xl font-semibold tracking-[0.5em] text-primary placeholder:text-ivt-ink-soft/30 focus:border-primary focus:bg-white focus:outline-none focus:ring-4 focus:ring-primary/10"
+                    class="w-full rounded-2xl border border-ivt-line bg-white shadow-sm shadow-ivt-ink/5 hover:border-primary/40 py-4 text-center font-mono text-3xl font-semibold tracking-[0.5em] text-primary placeholder:text-ivt-ink-soft/30 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
                     :class="{ '!border-danger-400 !bg-danger-50/60': errors.code }"
                 />
                 <InputError class="mt-2" :message="errors.code" />

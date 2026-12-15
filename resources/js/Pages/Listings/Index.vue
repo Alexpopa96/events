@@ -1,9 +1,18 @@
 <script setup>
+import AppSearch from '@/Components/App/AppSearch.vue';
 import { computed, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { useToast } from 'vue-toastification';
 import debounce from 'lodash/debounce';
-import { MagnifyingGlassIcon, FaceFrownIcon, AdjustmentsHorizontalIcon, XMarkIcon, BookmarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline';
+import {
+    IconMagnifyingGlass,
+    IconFaceSad,
+    IconSliders,
+    IconX,
+    IconBookmark,
+    IconCaretDown,
+    IconArrowsDownUp,
+    IconCheck,
+} from '@/icons';
 import ClientLayout from '@/Layouts/ClientLayout.vue';
 import ListingCard from '@/Components/Listing/Card.vue';
 import CategoryFilterPanel from '@/Components/Categories/CategoryFilterPanel.vue';
@@ -11,13 +20,13 @@ import Modal from '@/Components/Modal.vue';
 import DateField from '@/Components/DateField.vue';
 import Pagination from '@/Components/Pagination.vue';
 
-const toast = useToast();
 const page = usePage();
 
 const props = defineProps({
     listings: { type: Object, required: true },
     favoriteListingIds: { type: Array, default: () => [] },
     filters: { type: Object, required: true },
+    defaultSort: { type: String, default: 'newest' },
     categories: { type: Array, default: () => [] },
     counties: { type: Array, default: () => [] },
     eventTypes: { type: Array, default: () => [] },
@@ -51,7 +60,10 @@ const activeFilterCount = computed(() => [
 ].filter(Boolean).length);
 
 const sortOptions = [
-    { value: 'newest', label: 'Cele mai noi' },
+    // Clients who described their event get their own ranking as the default.
+    ...(props.defaultSort === 'recommended'
+        ? [{ value: 'recommended', label: 'Recomandate pentru tine' }, { value: 'newest', label: 'Cele mai noi' }]
+        : [{ value: 'newest', label: 'Recomandate' }]),
     { value: 'rating', label: 'Cele mai bine cotate' },
     { value: 'price_asc', label: 'Preț crescător' },
     { value: 'price_desc', label: 'Preț descrescător' },
@@ -68,7 +80,7 @@ const applyFilters = (overrides = {}) => {
         rating: rating.value && Number(rating.value) !== 0 ? rating.value : undefined,
         featured: featuredOnly.value || undefined,
         available_on: availableOn.value || undefined,
-        sort: props.filters.sort !== 'newest' ? props.filters.sort : undefined,
+        sort: props.filters.sort !== props.defaultSort ? props.filters.sort : undefined,
         ...overrides,
     }, {
         preserveState: true,
@@ -81,6 +93,11 @@ const applyFilters = (overrides = {}) => {
 };
 
 const loading = ref(false);
+
+const pickCategory = (slug) => {
+    selectedCategories.value = slug && !selectedCategories.value.includes(slug) ? [slug] : [];
+    applyFilters();
+};
 
 const goToPage = (url) => {
     if (!url) return;
@@ -97,7 +114,14 @@ const goToPage = (url) => {
 
 watch(search, debounce(() => applyFilters({ q: search.value || undefined }), 350));
 
-const setSort = (event) => applyFilters({ sort: event.target.value !== 'newest' ? event.target.value : undefined });
+const applySort = (value) => applyFilters({ sort: value !== props.defaultSort ? value : undefined });
+const setSort = (event) => applySort(event.target.value);
+
+const showSort = ref(false);
+const pickSort = (value) => {
+    showSort.value = false;
+    if (value !== props.filters.sort) applySort(value);
+};
 
 /* ---------- hero context + active filter pills ---------- */
 const countyName = (id) => props.counties.find((county) => county.id === id)?.name;
@@ -198,7 +222,7 @@ const submitSaveSearch = () => {
     }, {
         preserveScroll: true,
         preserveState: true,
-        onSuccess: () => { showSaveSearch.value = false; toast.success('Căutarea a fost salvată.'); },
+        onSuccess: () => { showSaveSearch.value = false; },
         onFinish: () => { savingSearch.value = false; },
     });
 };
@@ -208,15 +232,46 @@ const submitSaveSearch = () => {
 <template>
     <ClientLayout :title="$page.props.seo?.full_title ?? 'Anunțuri'" full-bleed>
         <div class="overflow-x-clip bg-ivt-paper font-invita text-ivt-ink antialiased">
-            <!-- Hero + search -->
-            <section class="relative z-30 pb-4 pt-8 sm:pb-8 lg:pb-10 lg:pt-10">
+            <!-- Phones: title, then search, filters and sort that stay under the app bar while scrolling. -->
+            <header class="px-3 pb-3 pt-5 sm:px-6 lg:hidden">
+                <div class="mx-auto max-w-3xl">
+                    <h1 class="px-1 font-display text-[30px] !font-extrabold leading-[1.05] tracking-tight text-ivt-ink">Anunțuri furnizori</h1>
+                    <p class="mt-1.5 px-1 text-[14px] text-ivt-ink-soft">{{ listings.total }} {{ listings.total === 1 ? 'anunț găsit' : 'anunțuri găsite' }}</p>
+                </div>
+            </header>
+
+            <div class="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-30 border-b border-ivt-line bg-ivt-paper/90 px-3 pb-2.5 pt-2 shadow-[0_8px_16px_-14px_rgba(11,16,32,0.35)] backdrop-blur-xl sm:px-6 lg:hidden">
+                <div class="mx-auto max-w-3xl">
+                    <AppSearch v-model="search" compact bordered placeholder="Fotograf, DJ…" filters :filter-count="activeFilterCount" @filters="showMobileFilters = true">
+                        <button type="button" class="pressable flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-ivt-accent-bright text-ivt-accent-ink shadow-glow-accent" aria-label="Sortare" aria-haspopup="dialog" @click="showSort = true">
+                            <IconArrowsDownUp class="h-6 w-6" />
+                        </button>
+                    </AppSearch>
+                    <div v-if="categories.length" class="scroll-row mt-3 !gap-2 !pb-1">
+                        <button type="button" class="pressable flex-none snap-start whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition-colors" :class="selectedCategories.length ? 'bg-white text-ivt-ink-soft ring-1 ring-ivt-line' : 'bg-ivt-ink text-white'" @click="pickCategory(null)">Toate</button>
+                        <button
+                            v-for="category in categories"
+                            :key="category.slug"
+                            type="button"
+                            class="pressable flex-none snap-start whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-semibold transition-colors"
+                            :class="selectedCategories.includes(category.slug) ? 'bg-ivt-ink text-white' : 'bg-white text-ivt-ink-soft ring-1 ring-ivt-line'"
+                            :aria-pressed="selectedCategories.includes(category.slug)"
+                            @click="pickCategory(category.slug)"
+                        >
+                            {{ category.name }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <section class="hidden lg:block relative z-30 pb-4 pt-8 sm:pb-8 lg:pb-10 lg:pt-10">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                     <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
-                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-violet/15 blur-3xl animate-float-slower" />
+                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
                     <div class="absolute bottom-0 left-1/3 h-[320px] w-[320px] rounded-full bg-ivt-accent-bright/15 blur-3xl animate-float-slower" />
                     <div
                         class="absolute inset-0 opacity-[0.35]"
-                        style="background-image: radial-gradient(rgba(26,20,51,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
+                        style="background-image: radial-gradient(rgba(11,16,32,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
                     />
                 </div>
 
@@ -254,8 +309,8 @@ const submitSaveSearch = () => {
 
                         <div class="ring-gradient relative z-20 mt-9 grid max-w-[640px] gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
                             <label class="group flex cursor-text items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors hover:bg-ivt-paper-2">
-                                <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 text-ivt-violet transition-colors group-focus-within:bg-brand group-focus-within:text-white group-hover:bg-white">
-                                    <MagnifyingGlassIcon class="h-[18px] w-[18px]" />
+                                <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 text-ivt-blue transition-colors group-focus-within:bg-brand group-focus-within:text-white group-hover:bg-white">
+                                    <IconMagnifyingGlass class="h-[18px] w-[18px]" />
                                 </span>
                                 <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                                     <span class="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-faint">Caută</span>
@@ -273,7 +328,7 @@ const submitSaveSearch = () => {
                                     aria-label="Șterge căutarea"
                                     @click.prevent="search = ''"
                                 >
-                                    <XMarkIcon class="h-3.5 w-3.5" />
+                                    <IconX class="h-3.5 w-3.5" />
                                 </button>
                             </label>
 
@@ -289,9 +344,9 @@ const submitSaveSearch = () => {
                 </div>
             </section>
 
-            <div id="rezultate" class="mx-auto grid max-w-[1600px] scroll-mt-28 grid-cols-1 gap-8 px-4 pb-8 pt-3 sm:px-6 sm:py-8 lg:grid-cols-[272px_1fr] lg:px-8 lg:py-10">
+            <div id="rezultate" class="mx-auto grid max-w-[1600px] scroll-mt-28 lg:scroll-mt-36 grid-cols-1 gap-8 px-4 pb-8 pt-3 sm:px-6 sm:py-8 lg:grid-cols-[272px_1fr] lg:px-8 lg:py-10">
                 <!-- FILTERS -->
-                <aside class="hidden self-start rounded-[24px] border border-ivt-line bg-white p-6 shadow-ivt-soft lg:sticky lg:top-[105px] lg:block lg:max-h-[calc(100vh-125px)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
+                <aside class="hidden self-start rounded-[24px] border border-ivt-line bg-white p-6 shadow-ivt-soft lg:sticky lg:top-[130px] lg:block lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
                     <div class="mb-5 flex items-center justify-between">
                         <h2 class="flex items-center gap-2 font-display text-[19px] tracking-tight">
                             Filtre
@@ -327,10 +382,10 @@ const submitSaveSearch = () => {
                         <div class="flex flex-wrap items-center gap-2">
                             <button
                                 type="button"
-                                class="inline-flex items-center gap-1.5 rounded-full border border-ivt-line bg-white px-4 py-2 text-[13px] font-semibold text-ivt-ink transition-colors hover:border-primary/30 hover:text-primary lg:hidden"
+                                class="inline-flex items-center gap-1.5 rounded-full border border-ivt-line bg-white px-4 py-2 text-[13px] font-semibold text-ivt-ink transition-colors hover:border-primary/30 hover:text-primary hidden"
                                 @click="showMobileFilters = true"
                             >
-                                <AdjustmentsHorizontalIcon class="h-4 w-4 text-ivt-violet" />
+                                <IconSliders class="h-4 w-4 text-ivt-blue" />
                                 Filtre
                                 <span v-if="activeFilterCount" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold text-white">{{ activeFilterCount }}</span>
                             </button>
@@ -340,9 +395,9 @@ const submitSaveSearch = () => {
                                 class="inline-flex items-center gap-1.5 rounded-full border border-ivt-line bg-white px-4 py-2 text-[13px] font-semibold text-ivt-ink transition-colors hover:border-primary/30 hover:text-primary"
                                 @click="openSaveSearch"
                             >
-                                <BookmarkIcon class="h-4 w-4 text-ivt-violet" /> Salvează<span class="hidden sm:inline"> căutarea</span>
+                                <IconBookmark class="h-4 w-4 text-ivt-blue" /> Salvează<span class="hidden sm:inline"> căutarea</span>
                             </button>
-                            <div class="relative">
+                            <div class="relative max-lg:hidden">
                                 <select
                                     :value="filters.sort"
                                     class="appearance-none rounded-full border border-ivt-line bg-white bg-none py-2 pl-4 pr-9 text-[13px] font-semibold text-ivt-ink transition-colors hover:border-primary/30 focus:border-primary focus:ring-2 focus:ring-primary/20"
@@ -351,7 +406,7 @@ const submitSaveSearch = () => {
                                 >
                                     <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
-                                <ChevronDownIcon class="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ivt-ink-faint" stroke-width="2.5" />
+                                <IconCaretDown class="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ivt-ink-faint" stroke-width="2.5" />
                             </div>
                         </div>
                     </div>
@@ -367,7 +422,7 @@ const submitSaveSearch = () => {
                         >
                             {{ pill.label }}
                             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-white/70 transition-colors group-hover:bg-white">
-                                <XMarkIcon class="h-3 w-3" stroke-width="2.5" />
+                                <IconX class="h-3 w-3" stroke-width="2.5" />
                             </span>
                         </button>
                         <button type="button" class="ml-1 text-[12.5px] font-semibold text-ivt-ink-faint underline-offset-4 transition-colors hover:text-ivt-ink hover:underline" @click="resetFilters">
@@ -389,17 +444,23 @@ const submitSaveSearch = () => {
                                 :favorited="favoriteListingIds.includes(listing.id)"
                             />
                         </div>
-                        <div v-else class="flex flex-col items-center justify-center rounded-[24px] border border-dashed border-ivt-line bg-ivt-paper-2/50 px-5 py-20 text-center">
-                            <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-ivt-violet shadow-ivt-soft">
-                                <FaceFrownIcon class="h-6 w-6" />
+                        <div v-else class="flex flex-col items-center justify-center px-5 py-12 text-center max-lg:pb-8 max-lg:pt-4 lg:rounded-[24px] lg:border lg:border-dashed lg:border-ivt-line lg:bg-ivt-paper-2/50 lg:pb-20 lg:pt-8">
+                            <div class="relative mb-2 flex h-32 w-32 items-center justify-center lg:hidden" aria-hidden="true">
+                                <span class="absolute inset-0 rounded-full bg-gradient-to-br from-primary/20 to-ivt-blue/20 blur-xl" />
+                                <span class="absolute inset-3 rounded-full border border-primary/15 bg-white/60" />
+                                <span class="absolute inset-7 rounded-full bg-gradient-to-br from-primary-bright to-primary shadow-glow-primary" />
+                                <IconMagnifyingGlass class="relative h-9 w-9 text-white" />
+                            </div>
+                            <span class="hidden h-14 w-14 items-center justify-center rounded-2xl bg-white text-ivt-blue shadow-ivt-soft lg:flex">
+                                <IconFaceSad class="h-6 w-6" />
                             </span>
-                            <p class="mt-4 font-display text-[20px]">Niciun anunț găsit</p>
-                            <p class="mt-1 max-w-sm text-[13.5px] text-ivt-ink-soft">Încearcă alți termeni de căutare sau renunță la câteva filtre.</p>
-                            <div class="mt-5 flex flex-wrap justify-center gap-2">
-                                <button v-if="activeFilterCount || search" type="button" class="rounded-full bg-ivt-ink px-5 py-2.5 text-[13px] font-bold text-ivt-paper transition-colors hover:bg-primary" @click="resetFilters">
+                            <p class="mt-3 font-display text-[24px] !font-bold lg:mt-4 lg:text-[20px] lg:!font-medium">Niciun anunț găsit</p>
+                            <p class="mt-2 max-w-[18rem] text-[14.5px] leading-relaxed text-ivt-ink-soft lg:mt-1 lg:max-w-sm lg:text-[13.5px]">Încearcă alți termeni de căutare sau renunță la câteva filtre.</p>
+                            <div class="mt-7 flex w-full flex-col items-center gap-2.5 lg:mt-5 lg:w-auto lg:flex-row lg:flex-wrap lg:justify-center lg:gap-2">
+                                <button v-if="activeFilterCount || search" type="button" class="pressable inline-flex items-center justify-center rounded-full bg-gradient-to-b from-primary-bright to-primary px-5 py-2.5 text-[13px] font-bold text-white transition-colors max-lg:h-12 max-lg:w-full max-lg:max-w-xs max-lg:text-[15px] max-lg:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.55)] lg:bg-none lg:bg-ivt-ink lg:text-ivt-paper lg:hover:bg-primary" @click="resetFilters">
                                     Șterge filtrele
                                 </button>
-                                <Link :href="route('listings.map')" class="rounded-full border border-ivt-line bg-white px-5 py-2.5 text-[13px] font-semibold text-ivt-ink transition-colors hover:border-primary/30 hover:text-primary">
+                                <Link :href="route('listings.map')" class="pressable inline-flex items-center justify-center rounded-full border border-ivt-line bg-white px-5 py-2.5 text-[13px] font-semibold text-ivt-ink transition-colors hover:border-primary/30 hover:text-primary max-lg:h-12 max-lg:w-full max-lg:max-w-xs max-lg:text-[15px]">
                                     Vezi harta
                                 </Link>
                             </div>
@@ -423,7 +484,7 @@ const submitSaveSearch = () => {
                         <div class="flex items-center justify-between border-b border-ivt-line px-6 pb-4 pt-3">
                             <h3 class="font-display text-[20px] tracking-tight">Filtre</h3>
                             <button type="button" @click="showMobileFilters = false" class="flex h-8 w-8 items-center justify-center rounded-full text-ivt-ink-faint transition-colors hover:bg-ivt-paper-2 hover:text-ivt-ink">
-                                <XMarkIcon class="h-5 w-5" />
+                                <IconX class="h-5 w-5" />
                             </button>
                         </div>
 
@@ -458,6 +519,31 @@ const submitSaveSearch = () => {
                 </div>
             </Transition>
         </Teleport>
+
+        <Modal :show="showSort" max-width="sm" @close="showSort = false">
+            <div class="p-4 font-invita">
+                <div class="flex items-center justify-between gap-3 px-1">
+                    <h3 class="text-base font-semibold text-ivt-ink">Sortare</h3>
+                    <button type="button" class="flex h-8 w-8 items-center justify-center rounded-full text-ivt-ink-soft hover:bg-ivt-paper-2" aria-label="Închide" @click="showSort = false">
+                        <IconX class="h-4 w-4" />
+                    </button>
+                </div>
+                <ul class="mt-3 space-y-1">
+                    <li v-for="option in sortOptions" :key="option.value">
+                        <button
+                            type="button"
+                            :aria-pressed="filters.sort === option.value"
+                            class="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-[15px] font-semibold transition-colors"
+                            :class="filters.sort === option.value ? 'bg-primary/10 text-primary' : 'text-ivt-ink hover:bg-ivt-paper-2'"
+                            @click="pickSort(option.value)"
+                        >
+                            {{ option.label }}
+                            <IconCheck v-if="filters.sort === option.value" class="h-4 w-4 flex-none" />
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </Modal>
 
         <Modal :show="showSaveSearch" max-width="md" @close="showSaveSearch = false">
             <div class="p-6 font-invita text-ivt-ink">

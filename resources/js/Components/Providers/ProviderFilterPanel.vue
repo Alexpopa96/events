@@ -97,7 +97,7 @@ const ratingCount = (value) => props.facets.rating?.[value] ?? 0;
                     min="0"
                     placeholder="Min"
                     @keyup.enter="emit('apply')"
-                    class="w-full rounded-[10px] border-ivt-line px-2.5 py-2 text-[13.5px] text-ivt-ink focus:border-ivt-violet focus:ring-ivt-violet/30"
+                    class="w-full rounded-[10px] border-ivt-line px-2.5 py-2 text-[13.5px] text-ivt-ink focus:border-ivt-blue focus:ring-ivt-blue/30"
                 />
                 <span class="text-[13px] text-ivt-ink-faint">–</span>
                 <input
@@ -106,7 +106,7 @@ const ratingCount = (value) => props.facets.rating?.[value] ?? 0;
                     min="0"
                     placeholder="Max"
                     @keyup.enter="emit('apply')"
-                    class="w-full rounded-[10px] border-ivt-line px-2.5 py-2 text-[13.5px] text-ivt-ink focus:border-ivt-violet focus:ring-ivt-violet/30"
+                    class="w-full rounded-[10px] border-ivt-line px-2.5 py-2 text-[13.5px] text-ivt-ink focus:border-ivt-blue focus:ring-ivt-blue/30"
                 />
             </div>
             <p v-if="facets.price?.min !== null && facets.price?.max !== null" class="text-[11.5px] text-ivt-ink-faint">
@@ -132,7 +132,7 @@ const ratingCount = (value) => props.facets.rating?.[value] ?? 0;
                     @change="setRating(4)"
                     class="h-[15px] w-[15px] flex-none cursor-pointer text-primary focus:ring-primary/40 disabled:cursor-not-allowed"
                 />
-                <span class="text-[12px] tracking-widest text-ivt-violet">★★★★</span> 4.0+
+                <span class="text-[12px] tracking-widest text-ivt-blue">★★★★</span> 4.0+
                 <span class="ml-auto text-xs text-ivt-ink-faint">{{ ratingCount(4) }}</span>
             </label>
             <label
@@ -147,7 +147,7 @@ const ratingCount = (value) => props.facets.rating?.[value] ?? 0;
                     @change="setRating(4.5)"
                     class="h-[15px] w-[15px] flex-none cursor-pointer text-primary focus:ring-primary/40 disabled:cursor-not-allowed"
                 />
-                <span class="text-[12px] tracking-widest text-ivt-violet">★★★★★</span> 4.5+
+                <span class="text-[12px] tracking-widest text-ivt-blue">★★★★★</span> 4.5+
                 <span class="ml-auto text-xs text-ivt-ink-faint">{{ ratingCount('4.5') }}</span>
             </label>
         </div>

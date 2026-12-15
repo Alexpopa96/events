@@ -59,7 +59,7 @@ class EmailVerificationCodeTest extends TestCase
     {
         $user = $this->client(verified: true);
 
-        $this->actingAs($user)->get('/email/verify')->assertRedirect(route('dashboard', absolute: false));
+        $this->actingAs($user)->get('/email/verify')->assertRedirect(route('home', absolute: false));
     }
 
     public function test_email_can_be_verified_with_the_emailed_code(): void
@@ -71,7 +71,7 @@ class EmailVerificationCodeTest extends TestCase
 
         $this->actingAs($user)
             ->post('/email/verify', ['code' => $code])
-            ->assertRedirect(route('dashboard', absolute: false))
+            ->assertRedirect(route('my-event.edit', absolute: false))
             ->assertSessionHasNoErrors();
 
         $this->assertNotNull($user->fresh()->email_verified_at);

@@ -33,6 +33,7 @@ class Index extends Controller
                 'category' => $listing->category->name,
                 'category_slug' => $listing->category->slug,
                 'status' => $listing->status,
+                'hidden_by_plan' => $listing->hidden_by_plan,
                 'views_count' => $listing->views_count,
                 'price_from' => $listing->price_from,
                 'price_to' => $listing->price_to,

@@ -3,33 +3,38 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
 import {
-    UserCircleIcon,
-    ClipboardDocumentListIcon,
-    HeartIcon,
-    ArrowRightStartOnRectangleIcon,
-    ChatBubbleLeftRightIcon,
-    BellIcon,
-    LockClosedIcon,
-    XMarkIcon,
-    BookmarkIcon,
-    MagnifyingGlassIcon,
-    Squares2X2Icon,
-    BuildingStorefrontIcon,
-    MapIcon,
-    DocumentTextIcon,
-    SparklesIcon,
-    ChevronDownIcon,
-    ChevronRightIcon,
-    PlusIcon,
-    MegaphoneIcon,
-} from '@heroicons/vue/24/outline';
+    IconUserCircle,
+    IconClipboardList,
+    IconHeart,
+    IconSignOut,
+    IconChats,
+    IconBell,
+    IconLock,
+    IconX,
+    IconBookmark,
+    IconMagnifyingGlass,
+    IconSquaresFour,
+    IconStorefront,
+    IconMap,
+    IconFileText,
+    IconSparkle,
+    IconCaretDown,
+    IconCaretRight,
+    IconPlus,
+    IconMegaphone,
+    IconCaretLeft,
+} from '@/icons';
 import Logo from '@/Components/Logo.vue';
 import PushNotificationToggle from '@/Components/PushNotificationToggle.vue';
 import GlobalSearch from '@/Components/GlobalSearch.vue';
+import NotificationsSheet from '@/Components/Notifications/Sheet.vue';
 import { useLiveUnreadBadge } from '@/Composables/useLiveUnreadBadge';
 import { useMobileMenu } from '@/Composables/useMobileMenu';
+import { useAppScreen } from '@/Composables/useAppScreen';
+import { primary } from '@/palette';
 
 useLiveUnreadBadge();
+const { screen, goBack } = useAppScreen();
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
@@ -61,13 +66,13 @@ const closeAccountMenu = () => {
 };
 
 const navLinks = [
-    { label: 'Categorii', icon: Squares2X2Icon, href: () => route('categories.index'), current: () => route().current('categories.*') },
-    { label: 'Anunțuri', icon: MegaphoneIcon, href: () => route('listings.index'), current: () => route().current('listings.*') && !route().current('listings.map') },
-    { label: 'Furnizori', icon: BuildingStorefrontIcon, href: () => route('providers.index'), current: () => route().current('providers.*') },
-    { label: 'Hartă', icon: MapIcon, href: () => route('listings.map'), current: () => route().current('listings.map') },
+    { label: 'Categorii', icon: IconSquaresFour, href: () => route('categories.index'), current: () => route().current('categories.*') },
+    { label: 'Anunțuri', icon: IconMegaphone, href: () => route('listings.index'), current: () => route().current('listings.*') && !route().current('listings.map') },
+    { label: 'Furnizori', icon: IconStorefront, href: () => route('providers.index'), current: () => route().current('providers.*') },
+    { label: 'Hartă', icon: IconMap, href: () => route('listings.map'), current: () => route().current('listings.map') },
     {
         label: 'Cereri de ofertă',
-        icon: DocumentTextIcon,
+        icon: IconFileText,
         href: () => {
             if (page.props.auth.isProvider) return route('provider.leads.index');
             if (can.value.submitQuoteRequest) return route('quote-requests.index');
@@ -75,7 +80,7 @@ const navLinks = [
         },
         current: () => route().current('provider.leads.*') || route().current('quote-requests.*'),
     },
-    { label: 'Abonamente', icon: SparklesIcon, href: () => route('subscriptions.index'), current: () => route().current('subscriptions.*'), hideForClient: true },
+    { label: 'Abonamente', icon: IconSparkle, href: () => route('subscriptions.index'), current: () => route().current('subscriptions.*'), hideForClient: true },
 ];
 
 const isClient = computed(() => !!user.value && !page.props.auth.isProvider);
@@ -87,6 +92,7 @@ const badge = (count) => (count > 99 ? '99+' : count);
 
 const initials = (name) => (name || '')
     .split(' ')
+    .filter((part) => /^[\p{L}\p{N}]/u.test(part))
     .map((part) => part[0])
     .slice(0, 2)
     .join('')
@@ -95,18 +101,13 @@ const initials = (name) => (name || '')
 const logout = () => router.post(route('logout'));
 
 const searchOpen = ref(false);
-const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
+const notificationsOpen = ref(false);
 
-// Compact the bar and lift it with a shadow once the page is scrolled.
-// The bar is sticky (in flow) and shrinks 16px on lg, so the browser's scroll
-// anchoring shifts scrollY by that much on every toggle. A single threshold
-// makes it flip back and forth (jitter) near the top; the hysteresis gap below
-// is wider than the height change so a toggle can't immediately undo itself.
+// Lift the header with a shadow once the page is scrolled. Its height never
+// changes, so sticky offsets on the pages below can rely on it.
 const scrolled = ref(false);
 const onScroll = () => {
-    const y = window.scrollY;
-    if (!scrolled.value && y > 40) scrolled.value = true;
-    else if (scrolled.value && y < 8) scrolled.value = false;
+    scrolled.value = window.scrollY > 8;
 };
 
 const onKeydown = (event) => {
@@ -117,8 +118,15 @@ const onKeydown = (event) => {
     if (event.key === 'Escape') closeAccountMenu();
 };
 
+// Phones tint the status bar to match the app bar; other layouts get theirs back.
+let themeMeta;
+let themeBefore;
+
 let removeNavigateListener;
 onMounted(() => {
+    themeMeta = document.querySelector('meta[name="theme-color"]');
+    themeBefore = themeMeta?.content;
+    if (themeMeta && window.matchMedia('(max-width: 1023px)').matches) themeMeta.content = primary.deep;
     window.addEventListener('keydown', onKeydown);
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -128,6 +136,7 @@ onMounted(() => {
     });
 });
 onUnmounted(() => {
+    if (themeMeta) themeMeta.content = themeBefore;
     window.removeEventListener('keydown', onKeydown);
     window.removeEventListener('scroll', onScroll);
     removeNavigateListener?.();
@@ -135,68 +144,68 @@ onUnmounted(() => {
 </script>
 
 <template>
+    <!-- Below lg this is the app bar; immersive screens draw their own. -->
     <header
-        class="safe-top sticky top-0 z-50 border-b border-ivt-line font-invita transition-[background-color,box-shadow] duration-300"
-        :class="scrolled
-            ? 'bg-white/80 shadow-[0_10px_30px_-18px_rgba(26,20,51,0.25)] backdrop-blur-xl backdrop-saturate-150'
-            : 'bg-white/95 shadow-[0_1px_2px_rgba(26,20,51,0.04)] backdrop-blur-md'"
+        class="safe-top sticky top-0 z-50 font-invita transition-[background-color,box-shadow] duration-300 max-lg:bg-primary-deep lg:border-b lg:border-ivt-line"
+        :class="[
+            scrolled
+                ? 'max-lg:shadow-ivt-soft lg:bg-white/80 lg:shadow-[0_10px_30px_-18px_rgba(11,16,32,0.25)] lg:backdrop-blur-xl lg:backdrop-saturate-150'
+                : 'lg:bg-white/95 lg:shadow-[0_1px_2px_rgba(11,16,32,0.04)] lg:backdrop-blur-md',
+            { 'max-lg:hidden': screen.immersive },
+        ]"
     >
+        <!-- Row 1: logo, search, account actions -->
         <div class="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-8">
-            <div
-                class="flex items-center justify-between gap-4 transition-[height] duration-300"
-                :class="scrolled ? 'h-14 sm:h-16' : 'h-14 sm:h-16 lg:h-20'"
-            >
-                <div class="flex min-w-0 items-center gap-8">
-                    <Link href="/" class="flex-none rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                        <Logo variant="invita" />
-                    </Link>
+            <div class="flex h-16 items-center justify-between gap-4 lg:gap-8">
+                <Link href="/" class="hidden flex-none rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 lg:block">
+                    <Logo />
+                </Link>
 
-                    <nav class="hidden items-center gap-1 rounded-full border border-ivt-line bg-ivt-paper-2/60 p-1 text-[14px] font-medium text-ivt-ink-soft lg:flex">
-                        <template v-for="item in visibleNavLinks" :key="item.label">
-                            <Link
-                                v-if="item.current"
-                                :href="item.href()"
-                                class="rounded-full px-4 py-1.5 transition-all duration-200"
-                                :class="item.current()
-                                    ? 'bg-white text-ivt-ink shadow-sm shadow-ivt-ink/10 ring-1 ring-ivt-line'
-                                    : 'hover:bg-white/70 hover:text-ivt-ink'"
-                                :aria-current="item.current() ? 'page' : undefined"
-                            >
-                                {{ item.label }}
-                            </Link>
-                            <a
-                                v-else
-                                :href="item.href()"
-                                class="rounded-full px-4 py-1.5 transition-all duration-200 hover:bg-white/70 hover:text-ivt-ink"
-                            >{{ item.label }}</a>
-                        </template>
-                    </nav>
+                <div class="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+                    <Link v-if="screen.root && !screen.title" href="/" class="flex-none">
+                        <Logo size="sm" dark />
+                    </Link>
+                    <template v-else>
+                        <button v-if="!screen.root" type="button" class="icon-btn pressable -ml-2 flex flex-none bg-white/10" aria-label="Înapoi" @click="goBack">
+                            <IconCaretLeft class="h-5 w-5" stroke-width="2.5" />
+                        </button>
+                        <p class="truncate font-display text-[20px] font-semibold text-white">{{ screen.title }}</p>
+                    </template>
                 </div>
 
+                <button
+                    type="button"
+                    @click="searchOpen = true"
+                    class="group hidden h-11 min-w-0 max-w-2xl flex-1 items-center gap-2.5 rounded-full border border-ivt-line bg-white px-4 text-sm text-ivt-ink-faint transition-all duration-200 hover:border-primary/30 hover:shadow-sm lg:flex"
+                >
+                    <IconMagnifyingGlass class="h-[18px] w-[18px] flex-none text-ivt-ink-soft transition-colors group-hover:text-primary" />
+                    <span class="flex-1 truncate text-left">Caută furnizori, servicii, orașe…</span>
+                </button>
+
                 <div class="flex flex-none items-center gap-1.5 lg:gap-2">
-                    <!-- Search: field-like pill on desktop, icon on mobile -->
-                    <button
-                        type="button"
-                        @click="searchOpen = true"
-                        class="group hidden h-10 w-56 items-center gap-2.5 rounded-full border border-ivt-line bg-white pl-3.5 pr-1.5 text-sm text-ivt-ink-faint transition-all duration-200 hover:border-primary/30 hover:shadow-sm xl:flex 2xl:w-72"
-                    >
-                        <MagnifyingGlassIcon class="h-[18px] w-[18px] text-ivt-ink-soft transition-colors group-hover:text-primary" />
-                        <span class="flex-1 truncate text-left">Caută furnizori, servicii…</span>
-                        <kbd class="rounded-full border border-ivt-line bg-ivt-paper-2 px-2 py-0.5 font-invita text-[11px] font-medium text-ivt-ink-soft">{{ isMac ? '⌘K' : 'Ctrl K' }}</kbd>
-                    </button>
                     <button
                         type="button"
                         title="Caută"
                         aria-label="Caută"
                         @click="searchOpen = true"
-                        class="icon-btn pressable flex xl:hidden"
+                        class="icon-btn pressable flex md:flex lg:hidden"
                     >
-                        <MagnifyingGlassIcon class="h-[22px] w-[22px]" />
+                        <IconMagnifyingGlass class="h-[22px] w-[22px]" />
                     </button>
 
                     <template v-if="user">
+                        <!-- Always in sight for clients, on phones too. -->
+                        <Link
+                            v-if="isClient && can.submitQuoteRequest"
+                            :href="route('my-event.edit')"
+                            class="btn-brand pressable flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold max-lg:!bg-none max-lg:!bg-ivt-accent-bright max-lg:!text-ivt-accent-ink"
+                        >
+                            <IconSparkle class="h-[18px] w-[18px]" />
+                            <span class="sm:hidden">Eveniment</span>
+                            <span class="hidden sm:inline">Evenimentul meu</span>
+                        </Link>
                         <Link :href="route('favorites.index')" title="Favorite" aria-label="Favorite" class="nav-favorites icon-btn hidden sm:flex">
-                            <HeartIcon class="h-[22px] w-[22px]" />
+                            <IconHeart class="h-[22px] w-[22px]" />
                         </Link>
                         <Link
                             v-if="can.submitQuoteRequest"
@@ -205,7 +214,7 @@ onUnmounted(() => {
                             aria-label="Mesaje"
                             class="icon-btn relative hidden sm:flex"
                         >
-                            <ChatBubbleLeftRightIcon class="h-[22px] w-[22px]" />
+                            <IconChats class="h-[22px] w-[22px]" />
                             <span v-if="unreadMessages" class="badge">{{ badge(unreadMessages) }}</span>
                         </Link>
                         <span
@@ -213,11 +222,16 @@ onUnmounted(() => {
                             title="În curând"
                             class="relative hidden h-10 w-10 cursor-not-allowed items-center justify-center rounded-full text-ivt-ink-soft/40 sm:flex"
                         >
-                            <ChatBubbleLeftRightIcon class="h-[22px] w-[22px]" />
-                            <LockClosedIcon class="absolute right-1.5 top-1.5 h-3 w-3 text-ivt-ink-soft/50" />
+                            <IconChats class="h-[22px] w-[22px]" />
+                            <IconLock class="absolute right-1.5 top-1.5 h-3 w-3 text-ivt-ink-soft/50" />
                         </span>
-                        <Link :href="route('notifications.index')" title="Notificări" aria-label="Notificări" class="icon-btn pressable relative flex">
-                            <BellIcon class="h-[22px] w-[22px]" />
+                        <!-- Phones drop a panel from the top; desktop keeps the page. -->
+                        <button type="button" aria-label="Notificări" aria-haspopup="dialog" class="icon-btn pressable relative flex lg:hidden" @click="notificationsOpen = true">
+                            <IconBell class="h-[22px] w-[22px]" />
+                            <span v-if="unreadNotifications" class="badge">{{ badge(unreadNotifications) }}</span>
+                        </button>
+                        <Link :href="route('notifications.index')" title="Notificări" aria-label="Notificări" class="icon-btn pressable relative !hidden lg:!flex">
+                            <IconBell class="h-[22px] w-[22px]" />
                             <span v-if="unreadNotifications" class="badge">{{ badge(unreadNotifications) }}</span>
                         </Link>
 
@@ -234,7 +248,7 @@ onUnmounted(() => {
                                 <span class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-ivt-ink-2 to-ivt-ink text-xs font-semibold text-ivt-on-dark">
                                     {{ initials(user.name) }}
                                 </span>
-                                <ChevronDownIcon class="h-4 w-4 text-ivt-ink-soft transition-transform duration-200" :class="{ 'rotate-180': accountMenuOpen }" />
+                                <IconCaretDown class="h-4 w-4 text-ivt-ink-soft transition-transform duration-200" :class="{ 'rotate-180': accountMenuOpen }" />
                             </button>
 
                             <div v-if="accountMenuOpen" class="fixed inset-0 z-30" @click="closeAccountMenu" />
@@ -263,36 +277,41 @@ onUnmounted(() => {
 
                                     <nav class="flex flex-col gap-0.5 p-2">
                                         <Link :href="route('profile.show')" class="menu-item group" @click="closeAccountMenu">
-                                            <span class="menu-icon"><UserCircleIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconUserCircle class="h-5 w-5" /></span>
                                             <span class="flex-1">Profil</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
+                                        </Link>
+                                        <Link v-if="can.submitQuoteRequest && !page.props.auth.isProvider" :href="route('my-event.edit')" class="menu-item group" @click="closeAccountMenu">
+                                            <span class="menu-icon"><IconSparkle class="h-5 w-5" /></span>
+                                            <span class="flex-1">Evenimentul meu</span>
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link v-if="can.submitQuoteRequest" :href="route('quote-requests.index')" class="menu-item group" @click="closeAccountMenu">
-                                            <span class="menu-icon"><ClipboardDocumentListIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconClipboardList class="h-5 w-5" /></span>
                                             <span class="flex-1">Cererile mele</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link :href="route('favorites.index')" class="menu-item group" @click="closeAccountMenu">
-                                            <span class="menu-icon"><HeartIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconHeart class="h-5 w-5" /></span>
                                             <span class="flex-1">Favorite</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link v-if="can.submitQuoteRequest" :href="route('messages.index')" class="menu-item group" @click="closeAccountMenu">
-                                            <span class="menu-icon"><ChatBubbleLeftRightIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconChats class="h-5 w-5" /></span>
                                             <span class="flex-1">Mesajele mele</span>
                                             <span v-if="unreadMessages" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold tabular-nums text-white">{{ badge(unreadMessages) }}</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link :href="route('notifications.index')" class="menu-item group" @click="closeAccountMenu">
-                                            <span class="menu-icon"><BellIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconBell class="h-5 w-5" /></span>
                                             <span class="flex-1">Notificări</span>
                                             <span v-if="unreadNotifications" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold tabular-nums text-white">{{ badge(unreadNotifications) }}</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link v-if="can.saveSearch" :href="route('saved-searches.index')" class="menu-item group" @click="closeAccountMenu">
-                                            <span class="menu-icon"><BookmarkIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconBookmark class="h-5 w-5" /></span>
                                             <span class="flex-1">Căutări salvate</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <PushNotificationToggle />
                                     </nav>
@@ -300,7 +319,7 @@ onUnmounted(() => {
                                     <div class="border-t border-ivt-line p-2">
                                         <button type="button" @click="logout" class="group flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-medium text-primary transition-colors duration-150 hover:bg-primary/10">
                                             <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors duration-150 group-hover:bg-primary/15">
-                                                <ArrowRightStartOnRectangleIcon class="h-5 w-5" />
+                                                <IconSignOut class="h-5 w-5" />
                                             </span>
                                             Deconectare
                                         </button>
@@ -312,7 +331,7 @@ onUnmounted(() => {
 
                     <template v-if="!user">
                         <Link href="/login" title="Intră în cont" aria-label="Intră în cont" class="icon-btn pressable flex lg:hidden">
-                            <UserCircleIcon class="h-[24px] w-[24px]" />
+                            <IconUserCircle class="h-[24px] w-[24px]" />
                         </Link>
                         <Link
                             href="/login"
@@ -324,14 +343,40 @@ onUnmounted(() => {
 
                     <Link
                         :href="postAdHref"
-                        class="ml-1 hidden items-center gap-1.5 rounded-full bg-gradient-to-b from-ivt-ink-2 to-ivt-ink py-2.5 pl-3.5 pr-5 text-sm font-semibold text-ivt-paper shadow-[0_8px_20px_-10px_rgba(26,20,51,0.6)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(26,20,51,0.5)] lg:inline-flex"
+                        class="ml-1 hidden items-center gap-1.5 rounded-full bg-gradient-to-b from-ivt-ink-2 to-ivt-ink py-2.5 pl-3.5 pr-5 text-sm font-semibold text-ivt-paper shadow-[0_8px_20px_-10px_rgba(11,16,32,0.6)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(11,16,32,0.5)] lg:inline-flex"
                     >
-                        <PlusIcon class="h-4 w-4 stroke-[2.5]" />
+                        <IconPlus class="h-4 w-4 stroke-[2.5]" />
                         Postează anunț
                     </Link>
 
                 </div>
             </div>
+        </div>
+
+        <!-- Row 2: menu (desktop; mobile uses the bottom sheet) -->
+        <div class="hidden border-t border-ivt-line lg:block">
+            <nav class="mx-auto flex h-11 max-w-[1600px] items-stretch gap-1 px-4 text-[14px] font-medium text-ivt-ink-soft sm:px-6 lg:px-8">
+                <Link
+                    v-for="item in visibleNavLinks"
+                    :key="item.label"
+                    :href="item.href()"
+                    class="relative flex items-center gap-2 px-3 transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:transition-colors"
+                    :class="item.current() ? 'text-primary after:bg-primary' : 'hover:text-ivt-ink hover:after:bg-ivt-line'"
+                    :aria-current="item.current() ? 'page' : undefined"
+                >
+                    <component :is="item.icon" class="h-[18px] w-[18px]" />
+                    {{ item.label }}
+                </Link>
+
+                <Link
+                    v-if="!user"
+                    href="/register"
+                    class="pressable ml-auto flex items-center gap-2 self-center rounded-full bg-primary px-4 py-1.5 text-[13px] font-semibold text-white transition-opacity duration-150 hover:opacity-90"
+                >
+                    <IconStorefront class="h-4 w-4" />
+                    Devino furnizor
+                </Link>
+            </nav>
         </div>
 
         <!-- Mobile menu -->
@@ -366,14 +411,14 @@ onUnmounted(() => {
                                 <div class="mx-auto h-1.5 w-10 rounded-full bg-ivt-paper-3" />
                             </div>
                             <div class="flex flex-none items-center justify-between px-5 pb-3 pt-2">
-                                <Logo variant="invita" />
+                                <Logo />
                                 <button
                                     type="button"
                                     aria-label="Închide meniul"
                                     @click="mobileMenuOpen = false"
                                     class="flex h-10 w-10 items-center justify-center rounded-full bg-ivt-paper-2 text-ivt-ink-soft transition-colors hover:bg-ivt-paper-3 hover:text-ivt-ink"
                                 >
-                                    <XMarkIcon class="h-5 w-5" />
+                                    <IconX class="h-5 w-5" />
                                 </button>
                             </div>
 
@@ -388,26 +433,26 @@ onUnmounted(() => {
                                             <p class="truncate text-sm font-semibold text-white">{{ user.name }}</p>
                                             <p class="truncate text-xs text-ivt-on-dark-dim">{{ user.email }}</p>
                                         </div>
-                                        <ChevronRightIcon class="h-4 w-4 text-ivt-on-dark-dim" />
+                                        <IconCaretRight class="h-4 w-4 text-ivt-on-dark-dim" />
                                     </Link>
 
                                     <div class="mt-4 grid grid-cols-3 gap-2">
                                         <Link :href="route('favorites.index')" class="quick-action">
-                                            <HeartIcon class="h-5 w-5" />
+                                            <IconHeart class="h-5 w-5" />
                                             Favorite
                                         </Link>
                                         <Link v-if="can.submitQuoteRequest" :href="route('messages.index')" class="quick-action relative">
-                                            <ChatBubbleLeftRightIcon class="h-5 w-5" />
+                                            <IconChats class="h-5 w-5" />
                                             Mesaje
                                             <span v-if="unreadMessages" class="badge !ring-ivt-ink">{{ badge(unreadMessages) }}</span>
                                         </Link>
                                         <span v-else class="quick-action relative cursor-not-allowed opacity-50" title="În curând">
-                                            <ChatBubbleLeftRightIcon class="h-5 w-5" />
+                                            <IconChats class="h-5 w-5" />
                                             Mesaje
-                                            <LockClosedIcon class="absolute right-2 top-2 h-3 w-3" />
+                                            <IconLock class="absolute right-2 top-2 h-3 w-3" />
                                         </span>
                                         <Link :href="route('notifications.index')" class="quick-action relative">
-                                            <BellIcon class="h-5 w-5" />
+                                            <IconBell class="h-5 w-5" />
                                             Notificări
                                             <span v-if="unreadNotifications" class="badge !ring-ivt-ink">{{ badge(unreadNotifications) }}</span>
                                         </Link>
@@ -433,7 +478,7 @@ onUnmounted(() => {
                                                     <component :is="item.icon" class="h-5 w-5" />
                                                 </span>
                                                 <span class="flex-1">{{ item.label }}</span>
-                                                <ChevronRightIcon class="h-4 w-4 text-ivt-ink-faint" />
+                                                <IconCaretRight class="h-4 w-4 text-ivt-ink-faint" />
                                             </component>
                                         </template>
                                     </nav>
@@ -443,24 +488,35 @@ onUnmounted(() => {
                                 <div v-if="user">
                                     <p class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivt-ink-faint">Contul meu</p>
                                     <nav class="flex flex-col gap-0.5">
+                                        <Link v-if="can.submitQuoteRequest && !page.props.auth.isProvider" :href="route('my-event.edit')" class="menu-item group">
+                                            <span class="menu-icon"><IconSparkle class="h-5 w-5" /></span>
+                                            <span class="flex-1">Evenimentul meu</span>
+                                            <IconCaretRight class="menu-chevron" />
+                                        </Link>
                                         <Link v-if="can.submitQuoteRequest" :href="route('quote-requests.index')" class="menu-item group">
-                                            <span class="menu-icon"><ClipboardDocumentListIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconClipboardList class="h-5 w-5" /></span>
                                             <span class="flex-1">Cererile mele</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link v-if="can.saveSearch" :href="route('saved-searches.index')" class="menu-item group">
-                                            <span class="menu-icon"><BookmarkIcon class="h-5 w-5" /></span>
+                                            <span class="menu-icon"><IconBookmark class="h-5 w-5" /></span>
                                             <span class="flex-1">Căutări salvate</span>
-                                            <ChevronRightIcon class="menu-chevron" />
+                                            <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <PushNotificationToggle />
                                         <button type="button" @click="logout" class="group mt-1 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left text-sm font-medium text-primary transition-colors duration-150 hover:bg-primary/10">
                                             <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-primary/10">
-                                                <ArrowRightStartOnRectangleIcon class="h-5 w-5" />
+                                                <IconSignOut class="h-5 w-5" />
                                             </span>
                                             Deconectare
                                         </button>
                                     </nav>
+                                </div>
+
+                                <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-ivt-ink-faint">
+                                    <Link :href="route('terms.show')">Termeni și condiții</Link>
+                                    <Link :href="route('policy.show')">Confidențialitate</Link>
+                                    <a href="mailto:contact@eventhub.ro">Contact</a>
                                 </div>
                             </div>
 
@@ -468,18 +524,27 @@ onUnmounted(() => {
                                 <Link
                                     :href="postAdHref"
                                     @click="mobileMenuOpen = false"
-                                    class="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-ivt-ink-2 to-ivt-ink px-4 py-3 text-sm font-semibold text-ivt-paper shadow-[0_8px_20px_-10px_rgba(26,20,51,0.6)]"
+                                    class="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-ivt-ink-2 to-ivt-ink px-4 py-3 text-sm font-semibold text-ivt-paper shadow-[0_8px_20px_-10px_rgba(11,16,32,0.6)]"
                                 >
-                                    <PlusIcon class="h-4 w-4 stroke-[2.5]" />
+                                    <IconPlus class="h-4 w-4 stroke-[2.5]" />
                                     Postează anunț
                                 </Link>
                                 <Link
                                     v-if="!user"
                                     href="/login"
                                     @click="mobileMenuOpen = false"
-                                    class="block w-full rounded-full border border-ivt-line px-4 py-3 text-center text-sm font-semibold text-ivt-ink transition-colors hover:border-ivt-violet hover:text-primary"
+                                    class="block w-full rounded-full border border-ivt-line px-4 py-3 text-center text-sm font-semibold text-ivt-ink transition-colors hover:border-ivt-blue hover:text-primary"
                                 >
                                     Autentificare
+                                </Link>
+                                <Link
+                                    v-if="!user"
+                                    href="/register"
+                                    @click="mobileMenuOpen = false"
+                                    class="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-white"
+                                >
+                                    <IconStorefront class="h-4 w-4" />
+                                    Devino furnizor
                                 </Link>
                             </div>
                         </DialogPanel>
@@ -489,15 +554,16 @@ onUnmounted(() => {
         </TransitionRoot>
 
         <GlobalSearch v-model:show="searchOpen" />
+        <NotificationsSheet v-model:show="notificationsOpen" />
     </header>
 </template>
 
 <style scoped>
 .icon-btn {
-    @apply h-10 w-10 items-center justify-center rounded-full text-ivt-ink-soft transition-colors duration-150 hover:bg-ivt-paper-2 hover:text-primary;
+    @apply h-10 w-10 items-center justify-center rounded-full text-ivt-ink-soft transition-colors duration-150 hover:bg-ivt-paper-2 hover:text-primary max-lg:text-white max-lg:hover:bg-white/10 max-lg:hover:text-white;
 }
 .badge {
-    @apply absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white;
+    @apply absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-white ring-2 ring-white max-lg:bg-ivt-accent-bright max-lg:text-ivt-accent-ink max-lg:ring-primary-deep;
 }
 .menu-item {
     @apply flex items-center gap-3 rounded-2xl px-2.5 py-2 text-sm font-medium text-ivt-ink-soft transition-colors duration-150 hover:bg-ivt-paper-2 hover:text-ivt-ink;

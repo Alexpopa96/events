@@ -20,13 +20,13 @@ const searchCountyId = ref('');
 const submitSearch = () => {
     router.get(route('listings.index'), {
         category: searchCategory.value || undefined,
-        county_id: searchCountyId.value || undefined,
+        county_ids: searchCountyId.value ? [searchCountyId.value] : undefined,
     });
 };
 </script>
 
 <template>
-    <Head :title="$page.props.seo?.full_title ?? 'Invita — găsește furnizorii perfecți pentru evenimentul tău'" />
+    <Head :title="$page.props.seo?.full_title ?? 'EventsHub — găsește furnizorii perfecți pentru evenimentul tău'" />
 
     <div class="bg-ivt-paper text-ivt-ink antialiased">
         <SiteHeader />

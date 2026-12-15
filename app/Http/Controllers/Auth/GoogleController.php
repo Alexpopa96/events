@@ -61,6 +61,6 @@ class GoogleController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        return redirect()->intended(route($user->wasRecentlyCreated ? 'my-event.edit' : 'dashboard', absolute: false));
     }
 }

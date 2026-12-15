@@ -2,14 +2,19 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\DB;
 
 class ProviderProfile extends Model
 {
+    /** Suspension reason of an account disabled by the provider themselves. */
+    public const CLOSED_BY_OWNER = 'Cont dezactivat de furnizor.';
+
     protected $fillable = [
         'user_id',
         'company_name',
@@ -108,11 +113,12 @@ class ProviderProfile extends Model
         return $this->hasMany(ProviderSubscription::class);
     }
 
+    /**
+     * The newest subscription still running: an ended period no longer counts, even before it is marked expired.
+     */
     public function currentSubscription(): HasOne
     {
-        return $this->hasOne(ProviderSubscription::class)
-            ->whereIn('status', ['active', 'past_due'])
-            ->latestOfMany();
+        return $this->hasOne(ProviderSubscription::class)->ofMany(['id' => 'max'], fn ($query) => $query->running());
     }
 
     /**
@@ -124,6 +130,81 @@ class ProviderProfile extends Model
     {
         return $this->currentSubscription?->plan
             ?? SubscriptionPlan::where('slug', 'gratuit')->first();
+    }
+
+    /**
+     * Ends the running subscription, starts one on the given plan and invoices it. Returns false when the
+     * provider is already actively on that plan, so a repeated submit doesn't charge twice.
+     */
+    public function switchToPlan(SubscriptionPlan $plan, ?string $period = null): bool
+    {
+        // Without a period, the plan's own: monthly, or yearly for plans set up that way before.
+        $period ??= $plan->billing_period;
+
+        return DB::transaction(function () use ($plan, $period) {
+            // Locks the profile, so two simultaneous submits can't both pass the check below.
+            self::whereKey($this->id)->lockForUpdate()->first();
+            $current = $this->currentSubscription()->first();
+
+            // The same plan for the same period is already running; the other period is a switch.
+            if ($current?->status === 'active' && $current->subscription_plan_id === $plan->id && $current->billing_period === $period) {
+                return false;
+            }
+
+            $this->subscriptions()->whereIn('status', ['active', 'past_due'])->update(['status' => 'canceled']);
+
+            Invoice::issueFor($this->subscriptions()->create([
+                'subscription_plan_id' => $plan->id,
+                'status' => 'active',
+                'billing_period' => $plan->isFree() ? 'monthly' : $period,
+                'starts_at' => now(),
+                // The free plan never runs out.
+                'ends_at' => match (true) {
+                    $plan->isFree() => null,
+                    $period === 'yearly' => now()->addYear(),
+                    default => now()->addMonth(),
+                },
+            ]));
+
+            return true;
+        });
+    }
+
+    /**
+     * Keeps public only as many published listings as the plan allows: the ones the provider activated
+     * last, then the earliest published. The rest are hidden, not changed, and come back when the plan
+     * covers them again.
+     */
+    public function syncPlanVisibility(): void
+    {
+        $this->unsetRelation('currentSubscription');
+        $limit = $this->activePlan()?->max_listings;
+
+        // toBase(): hiding is not an edit, so updated_at stays put.
+        $published = fn () => $this->listings()->where('status', 'published')->toBase();
+
+        $keep = $published()->orderByDesc('plan_priority_at')->orderBy('published_at')->orderBy('id')
+            ->when($limit !== null, fn ($query) => $query->limit($limit))
+            ->pluck('id');
+
+        $published()->whereIn('id', $keep)->update(['hidden_by_plan' => false]);
+        $published()->whereNotIn('id', $keep)->update(['hidden_by_plan' => true]);
+    }
+
+    public function planRequests(): HasMany
+    {
+        return $this->hasMany(PlanRequest::class);
+    }
+
+    /** The request waiting for a bank transfer to be confirmed, if any. */
+    public function pendingPlanRequest(): HasOne
+    {
+        return $this->hasOne(PlanRequest::class)->where('status', PlanRequest::PENDING)->latestOfMany();
+    }
+
+    public function scopeOrderByPlanPriority(Builder $query): void
+    {
+        SubscriptionPlan::orderByPriority($query, 'provider_profiles.id');
     }
 
     public function events(): HasMany

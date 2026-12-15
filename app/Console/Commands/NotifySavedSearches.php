@@ -31,7 +31,7 @@ class NotifySavedSearches extends Command
             $filters = ListingFilters::fromValidated($search->filters);
 
             $matches = ListingQueryScope::apply(
-                Listing::query()->where('status', 'published')->where('published_at', '>', $since),
+                Listing::query()->publiclyVisible()->where('published_at', '>', $since),
                 $filters
             )->with('providerProfile:id,company_name')->get();
 

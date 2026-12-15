@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { CurrencyDollarIcon, InformationCircleIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { IconCurrency, IconInfo, IconPlus, IconX } from '@/icons';
 import { fieldClass, fieldErrorClass } from '@/Composables/useFieldClasses';
 import Field from '@/Components/Provider/Field.vue';
 
@@ -49,7 +49,7 @@ const iconWrapClass = 'w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex ite
 <template>
     <section :class="bordered && 'pt-6 border-t border-ivt-line'">
         <h3 v-if="heading" :class="sectionHeadingClass">
-            <span :class="iconWrapClass"><CurrencyDollarIcon class="w-4 h-4" /></span>
+            <span :class="iconWrapClass"><IconCurrency class="w-4 h-4" /></span>
             Preț
         </h3>
 
@@ -89,7 +89,7 @@ const iconWrapClass = 'w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex ite
             </div>
 
             <div v-else class="flex items-start gap-2.5 rounded-xl bg-ivt-paper-2/70 px-4 py-3">
-                <InformationCircleIcon class="mt-0.5 h-4 w-4 flex-none text-primary" />
+                <IconInfo class="mt-0.5 h-4 w-4 flex-none text-primary" />
                 <p class="text-sm text-ivt-ink-soft">
                     Anunțul va afișa „Preț la cerere”, iar clienții te vor putea contacta direct pentru a primi o ofertă personalizată.
                 </p>
@@ -97,7 +97,7 @@ const iconWrapClass = 'w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex ite
 
             <Field label="Ce include prețul" for="benefit-draft" optional hint="Scrie un beneficiu și apasă Enter — ex. „Album foto printat”, „2 fotografi”, „Editare inclusă”.">
                 <div
-                    class="flex min-h-[3rem] flex-wrap items-center gap-1.5 rounded-xl border-2 border-transparent bg-ivt-paper-2 px-2.5 py-2 transition-[background-color,border-color,box-shadow] duration-150 hover:bg-ivt-paper-3/70 focus-within:border-primary focus-within:bg-white focus-within:ring-4 focus-within:ring-primary/10"
+                    class="flex min-h-[3rem] flex-wrap items-center gap-1.5 rounded-xl border border-ivt-line bg-white px-2.5 py-2 shadow-sm shadow-ivt-ink/5 transition-[border-color,box-shadow] duration-150 hover:border-primary/40 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10"
                     @click="$refs.benefitInput?.focus()"
                 >
                     <span
@@ -112,7 +112,7 @@ const iconWrapClass = 'w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex ite
                             class="flex h-5 w-5 flex-none items-center justify-center rounded-full text-ivt-ink-soft transition-colors duration-150 hover:bg-danger-100 hover:text-danger-600"
                             :aria-label="`Elimină „${benefit}”`"
                         >
-                            <XMarkIcon class="h-3.5 w-3.5" />
+                            <IconX class="h-3.5 w-3.5" />
                         </button>
                     </span>
                     <input
@@ -132,7 +132,7 @@ const iconWrapClass = 'w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex ite
                         @mousedown.prevent="addBenefit"
                         class="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-white"
                     >
-                        <PlusIcon class="h-3.5 w-3.5" /> Adaugă
+                        <IconPlus class="h-3.5 w-3.5" /> Adaugă
                     </button>
                 </div>
             </Field>

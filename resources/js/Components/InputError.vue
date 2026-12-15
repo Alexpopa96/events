@@ -1,5 +1,5 @@
 <script setup>
-import { ExclamationCircleIcon } from '@heroicons/vue/16/solid';
+import { IconWarningCircle } from '@/icons';
 
 defineProps({
     message: String,
@@ -9,7 +9,7 @@ defineProps({
 <template>
     <div v-show="message">
         <p class="flex items-center gap-1 text-sm text-danger-600" role="alert">
-            <ExclamationCircleIcon class="h-4 w-4 flex-none" /> {{ message }}
+            <IconWarningCircle class="h-4 w-4 flex-none" /> {{ message }}
         </p>
     </div>
 </template>

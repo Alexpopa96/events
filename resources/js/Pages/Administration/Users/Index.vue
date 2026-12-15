@@ -23,7 +23,7 @@
 
                 <div class="flex flex-col sm:flex-row sm:items-center gap-3">
                     <div class="relative w-full sm:w-72">
-                        <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ivt-ink-soft/50" />
+                        <IconMagnifyingGlass class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ivt-ink-soft/50" />
                         <input
                             v-model="params.search"
                             type="text"
@@ -44,17 +44,17 @@
                         <button
                             type="button"
                             @click.prevent="exportExcel"
-                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-ivt-line bg-white text-sm font-semibold text-ivt-ink-soft transition-colors hover:border-ivt-violet hover:text-primary"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-ivt-line bg-white text-sm font-semibold text-ivt-ink-soft transition-colors hover:border-ivt-blue hover:text-primary"
                         >
-                            <Loader2 v-if="exporting" class="w-4 h-4 animate-spin" />
-                            <Download v-else class="w-4 h-4" />
+                            <IconCircleNotch v-if="exporting" class="w-4 h-4 animate-spin" />
+                            <IconDownloadSimple v-else class="w-4 h-4" />
                             Export
                         </button>
                         <Link
                             href="/administration/users/create"
-                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-colors hover:brightness-110 hover:shadow-glow-violet whitespace-nowrap"
+                            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-colors hover:brightness-110 hover:shadow-glow-blue whitespace-nowrap"
                         >
-                            <Plus class="w-4 h-4" />
+                            <IconPlus class="w-4 h-4" />
                             Adaugă utilizator
                         </Link>
                     </div>
@@ -126,7 +126,7 @@
                                         :href="`/administration/users/${user.id}/edit`"
                                         class="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-ivt-ink"
                                     >
-                                        <Pencil class="w-3.5 h-3.5" /> Editează
+                                        <IconPencilSimple class="w-3.5 h-3.5" /> Editează
                                     </Link>
                                 </td>
                             </tr>
@@ -148,11 +148,17 @@ import { Head, Link } from '@inertiajs/vue3'
 import pickBy from "lodash/pickBy";
 import throttle from "lodash/throttle";
 import axiosLink from '@/axiosLink';
-import { Search, Download, Plus, Pencil, Loader2 } from '@lucide/vue';
+import {
+    IconMagnifyingGlass,
+    IconDownloadSimple,
+    IconPlus,
+    IconPencilSimple,
+    IconCircleNotch,
+} from '@/icons';
 
 export default {
     components: {
-        Head, Link, Pagination, Heading, Layout, Search, Download, Plus, Pencil, Loader2
+        Head, Link, Pagination, Heading, Layout, IconMagnifyingGlass, IconDownloadSimple, IconPlus, IconPencilSimple, IconCircleNotch
     },
     data() {
         return {

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import { ChevronDownIcon } from '@heroicons/vue/24/outline';
+import { IconCaretDown } from '@/icons';
 import SearchableSelectModal from '@/Components/SearchableSelectModal.vue';
 
 const props = defineProps({
@@ -40,7 +40,7 @@ function select(id) {
 <template>
     <button :id="id" type="button" aria-haspopup="dialog" class="flex w-full items-center justify-between gap-2 text-left" :class="buttonClass" @click="open = true">
         <span class="truncate" :class="selectedName ? '' : muted">{{ selectedName || placeholder }}</span>
-        <ChevronDownIcon class="h-4 w-4 shrink-0" :class="muted" />
+        <IconCaretDown class="h-4 w-4 shrink-0" :class="muted" />
     </button>
 
     <SearchableSelectModal

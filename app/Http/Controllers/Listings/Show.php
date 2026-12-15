@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Listings;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\Listing;
 use App\Models\ListingEvent;
 use App\Models\ProviderProfile;
 use App\Models\User;
+use App\Support\EventTypes;
 use App\Support\Seo\Landing;
 use App\Support\Seo\Seo;
 use Illuminate\Http\Request;
@@ -19,7 +21,7 @@ class Show extends Controller
 {
     public function __invoke(Request $request, Listing $listing): Response
     {
-        abort_unless($listing->status === 'published', HttpResponse::HTTP_NOT_FOUND);
+        abort_unless($listing->isPubliclyVisible(), HttpResponse::HTTP_NOT_FOUND);
 
         $listing->load([
             'category:id,name,slug',
@@ -45,7 +47,7 @@ class Show extends Controller
         $user = $request->user();
 
         $related = Listing::query()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->where('category_id', $listing->category_id)
             ->where('id', '!=', $listing->id)
             ->with(['category:id,name,slug', 'providerProfile:id,company_name,slug', 'media' => fn ($query) => $query->where('is_cover', true)])
@@ -70,7 +72,7 @@ class Show extends Controller
                 'id' => $listing->id,
                 'slug' => $listing->slug,
                 'title' => $listing->title,
-                'description' => $listing->description,
+                'description_html' => RichText::html($listing->description),
                 'category' => $listing->category->name,
                 'category_slug' => $listing->category->slug,
                 'price_from' => $listing->price_from,
@@ -81,6 +83,8 @@ class Show extends Controller
                 'locality' => $listing->locality?->name,
                 'views_count' => $listing->views_count,
                 'is_featured' => $listing->is_featured,
+                'shows_availability' => $listing->shows_availability,
+                'availability_note' => $listing->availability_note,
                 'media' => $listing->media->map(fn ($media) => [
                     'id' => $media->id,
                     'type' => $media->type,
@@ -102,7 +106,7 @@ class Show extends Controller
                     'company_name' => $listing->providerProfile->company_name,
                     'slug' => $listing->providerProfile->slug,
                     'logo_url' => $listing->providerProfile->logoUrl(),
-                    'description' => $listing->providerProfile->description,
+                    'description_html' => RichText::html($listing->providerProfile->description),
                     'phone' => $listing->providerProfile->phone,
                     'whatsapp' => $listing->providerProfile->whatsapp,
                     'email' => $listing->providerProfile->email,
@@ -115,9 +119,10 @@ class Show extends Controller
                 ],
             ],
             'related' => $related,
+            'eventTypes' => EventTypes::options(),
             'canMessage' => $user ? $listing->providerProfile->user_id !== $user->id : true,
             'reviewState' => $this->reviewState($listing, $user),
-            'unavailableDates' => $this->unavailableDates($listing->providerProfile),
+            'unavailableDates' => $listing->shows_availability ? $this->unavailableDates($listing->providerProfile) : [],
             'isFavorited' => $user ? $user->favorites()->where('listing_id', $listing->id)->exists() : false,
             'seo' => $this->seo($listing)->toArray(),
         ]);
@@ -148,7 +153,7 @@ class Show extends Controller
                 '@type' => 'Service',
                 'name' => $listing->title,
                 'serviceType' => $listing->category->name,
-                'description' => Str::limit(strip_tags((string) $listing->description), 500),
+                'description' => Str::limit((string) RichText::plain($listing->description), 500),
                 'url' => route('listings.show', $listing->slug),
                 'image' => $cover ? Seo::absolute("/storage/{$cover->path}") : null,
                 'areaServed' => $listing->county ? ['@type' => 'AdministrativeArea', 'name' => ucfirst($listing->county->regionLabel())] : null,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\QuoteRequests;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\County;
@@ -25,6 +26,7 @@ class Browse extends Controller
         ]);
 
         $quoteRequests = QuoteRequest::query()
+            ->publiclyListed()
             ->where('status', 'open')
             ->when($filters['category'] ?? null, fn ($query, $slug) => $query->whereHas('category', fn ($q) => $q->where('slug', $slug)))
             ->when($filters['county_id'] ?? null, fn ($query, $countyId) => $query->where('county_id', $countyId))
@@ -36,7 +38,7 @@ class Browse extends Controller
                 'id' => $quoteRequest->id,
                 'title' => $quoteRequest->title ?: $quoteRequest->category?->name,
                 'category' => $quoteRequest->category?->name,
-                'message' => $quoteRequest->message,
+                'message' => RichText::plain($quoteRequest->message),
                 'event_type' => $quoteRequest->event_type,
                 'event_date' => optional($quoteRequest->event_date)->format('d.m.Y'),
                 'location' => collect([$quoteRequest->city, $quoteRequest->county])->filter()->unique()->implode(', '),
@@ -58,7 +60,7 @@ class Browse extends Controller
             ],
             'categories' => Category::where('is_active', true)->whereNull('parent_id')->orderBy('position')->get(['name', 'slug']),
             'counties' => County::orderBy('name')->get(['id', 'name']),
-            'openCount' => QuoteRequest::where('status', 'open')->count(),
+            'openCount' => QuoteRequest::publiclyListed()->where('status', 'open')->count(),
         ]);
     }
 }

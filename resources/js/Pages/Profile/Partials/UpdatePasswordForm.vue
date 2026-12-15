@@ -1,13 +1,14 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import { CheckIcon, EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline';
-import ActionMessage from '@/Components/ActionMessage.vue';
+import { IconCheck, IconEye, IconEyeOff } from '@/icons';
+import { useToast } from 'vue-toastification';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 
+const toast = useToast();
 const passwordInput = ref(null);
 const currentPasswordInput = ref(null);
 
@@ -45,7 +46,10 @@ const updatePassword = () => {
     form.put(route('user-password.update'), {
         errorBag: 'updatePassword',
         preserveScroll: true,
-        onSuccess: () => form.reset(),
+        onSuccess: () => {
+            form.reset();
+            toast.success('Parola a fost schimbată.');
+        },
         onError: () => {
             if (form.errors.password) {
                 form.reset('password', 'password_confirmation');
@@ -73,7 +77,7 @@ const updatePassword = () => {
                         :aria-pressed="reveal"
                         @click="reveal = !reveal"
                     >
-                        <component :is="reveal ? EyeSlashIcon : EyeIcon" class="h-4 w-4" />
+                        <component :is="reveal ? IconEyeOff : IconEye" class="h-4 w-4" />
                         {{ reveal ? 'Ascunde' : 'Arată' }}
                     </button>
                 </div>
@@ -122,7 +126,7 @@ const updatePassword = () => {
                         <span
                             class="flex h-4 w-4 flex-none items-center justify-center rounded-full transition-colors"
                             :class="rule.ok ? 'bg-success-500 text-white' : 'bg-ivt-paper-2'"
-                        ><CheckIcon v-if="rule.ok" class="h-2.5 w-2.5" stroke-width="3" /></span>
+                        ><IconCheck v-if="rule.ok" class="h-2.5 w-2.5" stroke-width="3" /></span>
                         {{ rule.label }}
                     </li>
                 </ul>
@@ -139,17 +143,13 @@ const updatePassword = () => {
                 />
                 <InputError :message="form.errors.password_confirmation" class="mt-2" />
                 <p v-if="form.password_confirmation && !form.errors.password_confirmation" class="mt-1.5 flex items-center gap-1 text-xs" :class="confirmationMatches ? 'text-success-600' : 'text-ivt-ink-soft/80'">
-                    <CheckIcon v-if="confirmationMatches" class="h-3.5 w-3.5" />
+                    <IconCheck v-if="confirmationMatches" class="h-3.5 w-3.5" />
                     {{ confirmationMatches ? 'Parolele coincid' : 'Parolele nu coincid încă' }}
                 </p>
             </div>
         </div>
 
         <div class="mt-6 flex items-center justify-end gap-3 border-t border-ivt-line pt-5">
-            <ActionMessage :on="form.recentlySuccessful" class="me-3">
-                Salvat.
-            </ActionMessage>
-
             <PrimaryButton :disabled="form.processing || !form.current_password || !form.password">
                 {{ form.processing ? 'Se salvează…' : 'Actualizează parola' }}
             </PrimaryButton>

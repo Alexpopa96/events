@@ -1,9 +1,9 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/vue';
-import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { IconCalendarDays, IconCaretLeft, IconCaretRight, IconX } from '@/icons';
 
-/* Search-bar date field: a calendar popover styled like SearchField. The model
+/* Search-bar date field: a calendar popover styled like SearchModalField. The model
    is a local `YYYY-MM-DD` string ('' when empty); past days can't be picked. */
 const props = defineProps({
     label: { type: String, required: true },
@@ -95,9 +95,9 @@ const display = computed(() =>
             <PopoverButton class="flex min-w-0 flex-1 items-center gap-3 text-left focus:outline-none">
                 <span
                     class="flex h-9 w-9 flex-none items-center justify-center rounded-xl transition-colors"
-                    :class="open ? 'bg-ivt-ink text-ivt-accent-bright' : 'bg-ivt-paper-2 text-ivt-violet group-hover:bg-white'"
+                    :class="open ? 'bg-ivt-ink text-ivt-accent-bright' : 'bg-ivt-paper-2 text-ivt-blue group-hover:bg-white'"
                 >
-                    <CalendarDaysIcon class="h-[18px] w-[18px]" />
+                    <IconCalendarDays class="h-[18px] w-[18px]" />
                 </span>
                 <span class="flex min-w-0 flex-col gap-0.5">
                     <span class="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-faint">{{ label }}</span>
@@ -113,7 +113,7 @@ const display = computed(() =>
                 :aria-label="`Șterge ${label.toLowerCase()}`"
                 @click="clear"
             >
-                <XMarkIcon class="h-3.5 w-3.5" />
+                <IconX class="h-3.5 w-3.5" />
             </button>
         </div>
 
@@ -136,7 +136,7 @@ const display = computed(() =>
                         aria-label="Luna anterioară"
                         @click="shiftMonth(-1)"
                     >
-                        <ChevronLeftIcon class="h-4 w-4" stroke-width="2.5" />
+                        <IconCaretLeft class="h-4 w-4" stroke-width="2.5" />
                     </button>
                     <p class="font-display text-[17px] tracking-tight">{{ monthLabel }}</p>
                     <button
@@ -145,7 +145,7 @@ const display = computed(() =>
                         aria-label="Luna următoare"
                         @click="shiftMonth(1)"
                     >
-                        <ChevronRightIcon class="h-4 w-4" stroke-width="2.5" />
+                        <IconCaretRight class="h-4 w-4" stroke-width="2.5" />
                     </button>
                 </div>
 
@@ -173,7 +173,7 @@ const display = computed(() =>
                         @click="pick(day.key, close)"
                     >
                         {{ day.day }}
-                        <span v-if="day.today && !day.selected" class="absolute bottom-1 h-1 w-1 rounded-full bg-ivt-violet" />
+                        <span v-if="day.today && !day.selected" class="absolute bottom-1 h-1 w-1 rounded-full bg-ivt-blue" />
                     </button>
                 </div>
 

@@ -32,6 +32,12 @@ class EmailVerificationCodeService
         $user->notify(new VerifyEmailCode($code, self::VALID_FOR_MINUTES));
     }
 
+    /** Whether a code sent earlier can still be used. */
+    public function hasPending(User $user): bool
+    {
+        return Cache::has($this->key($user));
+    }
+
     /**
      * Check the submitted code and, when it matches, mark the email as verified.
      * A wrong guess counts as an attempt; after too many the code is discarded.

@@ -77,8 +77,14 @@ class Inbox
             : ['name' => $c->providerProfile->company_name, 'logo_url' => $c->providerProfile->logoUrl()];
     }
 
+    private static function otherSide(string $side): string
+    {
+        return $side === Conversation::SIDE_PROVIDER ? Conversation::SIDE_CLIENT : Conversation::SIDE_PROVIDER;
+    }
+
     private static function summary(Conversation $c, User $user, string $side): array
     {
+        $counterpartReadId = (int) $c->{self::otherSide($side).'_last_read_id'};
         $cover = $c->listing->media->first();
 
         return [
@@ -93,6 +99,7 @@ class Inbox
             'last_message' => $c->latestMessage ? [
                 'body' => $c->latestMessage->body,
                 'mine' => $c->latestMessage->sender_id === $user->id,
+                'seen' => $c->latestMessage->id <= $counterpartReadId,
             ] : null,
             'last_message_at' => $c->last_message_at?->diffForHumans(short: true),
             'unread' => (int) ($c->unread_count ?? 0),
@@ -101,9 +108,7 @@ class Inbox
 
     private static function detail(Conversation $c, User $user, string $side): array
     {
-        $c->loadMissing(['listing:id,title,slug,status', 'client:id,name', 'providerProfile:id,company_name,logo_path,slug']);
-
-        $counterpartSide = $side === Conversation::SIDE_PROVIDER ? Conversation::SIDE_CLIENT : Conversation::SIDE_PROVIDER;
+        $c->loadMissing(['listing:id,title,slug,status,provider_profile_id', 'client:id,name', 'providerProfile:id,company_name,logo_path,slug']);
 
         return [
             'id' => $c->id,
@@ -111,13 +116,13 @@ class Inbox
                 'id' => $c->listing->id,
                 'title' => $c->listing->title,
                 'slug' => $c->listing->slug,
-                'published' => $c->listing->status === 'published',
+                'published' => $c->listing->isPubliclyVisible(),
             ],
             'counterpart' => self::counterpart($c, $side),
             'messages' => self::messages($c, $user),
             // So the UI can mark "my" messages as seen once the other side's read
             // marker passes them — kept live afterwards by the ConversationRead broadcast.
-            'counterpart_last_read_id' => (int) $c->{"{$counterpartSide}_last_read_id"},
+            'counterpart_last_read_id' => (int) $c->{self::otherSide($side).'_last_read_id'},
         ];
     }
 

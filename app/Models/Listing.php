@@ -2,9 +2,13 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Listing extends Model
 {
@@ -22,6 +26,9 @@ class Listing extends Model
         'currency',
         'county_id',
         'locality_id',
+        'serves_nationwide',
+        'shows_availability',
+        'availability_note',
         'status',
         'rejection_reason',
         'is_featured',
@@ -37,8 +44,23 @@ class Listing extends Model
             'benefits' => 'array',
             'event_types' => 'array',
             'is_featured' => 'boolean',
+            'serves_nationwide' => 'boolean',
+            'shows_availability' => 'boolean',
+            'hidden_by_plan' => 'boolean',
             'published_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Anything that changes which listings are published can change which ones the plan covers.
+        static::saved(function (Listing $listing) {
+            if ($listing->wasRecentlyCreated || $listing->wasChanged(['status', 'published_at'])) {
+                $listing->providerProfile?->syncPlanVisibility();
+            }
+        });
+
+        static::deleted(fn (Listing $listing) => $listing->providerProfile?->syncPlanVisibility());
     }
 
     public function providerProfile(): BelongsTo
@@ -51,6 +73,14 @@ class Listing extends Model
         return $this->belongsTo(Category::class);
     }
 
+    /** Event types proposed by providers that this listing carries and nobody has reviewed yet. */
+    public function pendingEventTypes(): Collection
+    {
+        return EventType::where('approval_status', EventType::PENDING)
+            ->whereIn('value', $this->event_types ?? [])
+            ->get();
+    }
+
     public function county(): BelongsTo
     {
         return $this->belongsTo(County::class);
@@ -59,6 +89,12 @@ class Listing extends Model
     public function locality(): BelongsTo
     {
         return $this->belongsTo(Locality::class);
+    }
+
+    /** The counties served besides the home one (`county_id`), which is not repeated here. */
+    public function servedCounties(): BelongsToMany
+    {
+        return $this->belongsToMany(County::class, 'listing_county');
     }
 
     public function media(): HasMany
@@ -91,9 +127,82 @@ class Listing extends Model
         return $this->hasMany(ListingEvent::class);
     }
 
-    public function isPublished(): bool
+    /**
+     * What visitors may see: approved listings of providers that are currently active.
+     */
+    public function scopePubliclyVisible(Builder $query): void
     {
-        return $this->status === 'published';
+        $query->where('listings.status', 'published')
+            ->where('listings.hidden_by_plan', false)
+            ->whereHas('providerProfile', fn (Builder $provider) => $provider->where('status', 'active'));
+    }
+
+    /**
+     * Listings that work in any of the given counties: based there, listing it as an extra county,
+     * or serving the whole country. No counties means no restriction.
+     *
+     * @param  array<int, int>  $countyIds
+     */
+    public function scopeServingCounties(Builder $query, array $countyIds): void
+    {
+        if ($countyIds === []) {
+            return;
+        }
+
+        $query->where(fn (Builder $serving) => $serving
+            ->whereIn('listings.county_id', $countyIds)
+            ->orWhere('listings.serves_nationwide', true)
+            ->orWhereIn('listings.id', DB::table('listing_county')->whereIn('county_id', $countyIds)->select('listing_id')));
+    }
+
+    /**
+     * Listings with a real presence in the counties: based there or listing them by choice, but
+     * not those that only serve the whole country. This is what makes a county page worth indexing.
+     *
+     * @param  array<int, int>  $countyIds
+     */
+    public function scopeAnchoredIn(Builder $query, array $countyIds): void
+    {
+        $query->where(fn (Builder $anchored) => $anchored
+            ->whereIn('listings.county_id', $countyIds)
+            ->orWhereIn('listings.id', DB::table('listing_county')->whereIn('county_id', $countyIds)->select('listing_id')));
+    }
+
+    /** Needs `servedCounties` loaded when listings are handled in bulk. */
+    public function isAnchoredIn(County $county): bool
+    {
+        return $this->county_id === $county->id || $this->servedCounties->contains('id', $county->id);
+    }
+
+    /**
+     * Local first: listings based in one of the counties, then those that travel there, then the
+     * ones serving the whole country. Meant to lead a "recommended" order, not to override a sort
+     * the visitor chose.
+     *
+     * @param  array<int, int>  $countyIds
+     */
+    public function scopeOrderByCountyProximity(Builder $query, array $countyIds): void
+    {
+        if ($countyIds === []) {
+            return;
+        }
+
+        $marks = implode(',', array_fill(0, count($countyIds), '?'));
+
+        $query->orderByRaw(
+            "case when listings.county_id in ({$marks}) then 0 when listings.serves_nationwide = 1 then 2 else 1 end",
+            array_values($countyIds)
+        );
+    }
+
+    public function scopeOrderByPlanPriority(Builder $query): void
+    {
+        SubscriptionPlan::orderByPriority($query, 'listings.provider_profile_id');
+    }
+
+    public function isPubliclyVisible(): bool
+    {
+        return $this->status === 'published' && ! $this->hidden_by_plan && $this->providerProfile->status === 'active';
     }
 
     public function averageRating(): float

@@ -47,11 +47,7 @@ class ListingFacets
     {
         $query = ListingQueryScope::apply(clone $baseQuery, $filters, except: ['county']);
 
-        $counts = (clone $query)
-            ->whereNotNull('county_id')
-            ->selectRaw('county_id, count(*) as total')
-            ->groupBy('county_id')
-            ->pluck('total', 'county_id');
+        $counts = CountyCounts::of($query);
 
         $topIds = $counts->sortDesc()->keys()->take(8);
         $visibleIds = $topIds->merge($filters->countyIds)->unique();

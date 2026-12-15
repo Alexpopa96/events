@@ -43,6 +43,7 @@ class QuoteRequestApprovalTest extends TestCase
 
         $this->seed(RoleSeeder::class);
         $this->seed(PermmisionSeeder::class);
+        config(['mail.support_address' => 'suport@example.test']);
 
         $category = Category::create(['name' => 'Fotografie', 'slug' => 'fotografie']);
         $user = User::factory()->create(['status' => true]);
@@ -68,7 +69,7 @@ class QuoteRequestApprovalTest extends TestCase
         );
         Notification::assertSentOnDemand(
             NewQuoteRequestPendingApproval::class,
-            fn ($notification, $channels, $notifiable) => $notifiable->routes['mail'] === 'suport@eventhub.ro',
+            fn ($notification, $channels, $notifiable) => $notifiable->routes['mail'] === 'suport@example.test',
         );
     }
 
@@ -79,7 +80,10 @@ class QuoteRequestApprovalTest extends TestCase
 
         $quoteRequest = $this->makeQuoteRequest();
 
-        $response = $this->actingAs($quoteRequest->user)->get(route('quote-requests.success', $quoteRequest));
+        // The page is only shown right after submitting, which leaves this in the session.
+        $response = $this->actingAs($quoteRequest->user)
+            ->withSession(['quote_request_success_id' => $quoteRequest->id])
+            ->get(route('quote-requests.success', $quoteRequest));
 
         $response->assertOk();
     }

@@ -21,6 +21,8 @@ class ToggleFavorite extends Controller
             $favorites->create(['listing_id' => $listing->id]);
         }
 
-        return back();
+        return back()->with('success', ['message' => $existing
+            ? 'Anunțul a fost scos din favorite.'
+            : 'Anunțul a fost adăugat la favorite.']);
     }
 }

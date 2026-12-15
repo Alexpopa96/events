@@ -6,6 +6,7 @@ use App\Models\ProviderProfile;
 use App\Models\User;
 use App\Notifications\NewProviderPendingApproval;
 use App\Notifications\ProviderRegistrationReceived;
+use App\Rules\RomanianPhone;
 use App\Services\AnafLookupService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -25,9 +26,13 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
+        // Compare in the stored (E.164) form, so "0722…" and "+40722…" count as the same number.
+        $input['phone'] = User::normalizePhone($input['phone'] ?? null) ?? ($input['phone'] ?? null);
+
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
+            'phone' => ['required', 'string', 'max:30', new RomanianPhone, 'unique:users'],
             'password' => $this->passwordRules(),
             'cui' => ['required', 'string', 'max:20', 'unique:provider_profiles,cui'],
             'company_name' => ['required', 'string', 'max:255'],
@@ -35,6 +40,8 @@ class CreateNewUser implements CreatesNewUsers
             'county_id' => ['required', 'integer', 'exists:counties,id'],
             'locality_id' => ['required', 'integer', 'exists:localities,id'],
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
+        ], [
+            'phone.unique' => 'Există deja un cont cu acest număr de telefon.',
         ])->validate();
 
         // Authoritative re-check: the client-side lookup is UX only, the CUI
@@ -50,6 +57,7 @@ class CreateNewUser implements CreatesNewUsers
         $user = User::create([
             'name' => $input['name'],
             'email' => $input['email'],
+            'phone' => $input['phone'],
             'password' => Hash::make($input['password']),
         ]);
 
@@ -61,6 +69,8 @@ class CreateNewUser implements CreatesNewUsers
             'cui' => $company['cui'],
             'reg_com' => $company['reg_com'],
             'slug' => Str::slug($input['company_name']).'-'.Str::lower(Str::random(5)),
+            'email' => $user->email,
+            'phone' => $user->phone,
             'address' => $input['address'] ?? $company['address'],
             'county_id' => $input['county_id'],
             'locality_id' => $input['locality_id'],

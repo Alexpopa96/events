@@ -18,12 +18,12 @@ class Index extends Controller
         $listings = $user->favorites()
             ->with([
                 'listing.category:id,name,slug',
-                'listing.providerProfile:id,company_name,slug',
+                'listing.providerProfile:id,company_name,slug,status',
                 'listing.media' => fn ($query) => $query->where('is_cover', true),
             ])
             ->latest()
             ->get()
-            ->filter(fn ($favorite) => $favorite->listing !== null)
+            ->filter(fn ($favorite) => $favorite->listing?->isPubliclyVisible())
             ->map(fn ($favorite) => [
                 'id' => $favorite->listing->id,
                 'slug' => $favorite->listing->slug,
@@ -41,17 +41,18 @@ class Index extends Controller
 
         $providers = ProviderProfile::query()
             ->whereIn('id', $favoriteProviderIds)
+            ->where('status', 'active')
             ->with([
                 'county:id,name',
                 'locality:id,name',
-                'listings' => fn ($query) => $query->where('status', 'published')->with('category:id,name,slug'),
+                'listings' => fn ($query) => $query->publiclyVisible()->with('category:id,name,slug'),
             ])
             ->withAvg(['reviews as reviews_avg_rating' => fn ($query) => $query->where('status', 'approved')], 'rating')
             ->withCount(['reviews as reviews_count' => fn ($query) => $query->where('status', 'approved')])
-            ->withMin(['listings as min_price' => fn ($query) => $query->where('status', 'published')->where('price_type', '!=', 'on_request')->whereNotNull('price_from')], 'price_from')
+            ->withMin(['listings as min_price' => fn ($query) => $query->publiclyVisible()->where('price_type', '!=', 'on_request')->whereNotNull('price_from')], 'price_from')
             ->addSelect(['has_featured_listing' => Listing::selectRaw('count(*) > 0')
                 ->whereColumn('listings.provider_profile_id', 'provider_profiles.id')
-                ->where('status', 'published')
+                ->publiclyVisible()
                 ->where('is_featured', true),
             ])
             ->get()

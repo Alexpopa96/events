@@ -10,9 +10,16 @@ const config = {
     active: { label: 'Activ', classes: 'bg-success-50 text-success-600' },
     rejected: { label: 'Respins', classes: 'bg-danger-50 text-danger-600' },
     suspended: { label: 'Suspendat', classes: 'bg-ivt-paper-2 text-ivt-ink-soft' },
+    canceled: { label: 'Anulat', classes: 'bg-ivt-paper-2 text-ivt-ink-soft' },
+    expired: { label: 'Expirat', classes: 'bg-danger-50 text-danger-600' },
+    past_due: { label: 'Restant', classes: 'bg-warning-50 text-warning-600' },
     pending_review: { label: 'În așteptare', classes: 'bg-warning-50 text-warning-600' },
     approved: { label: 'Aprobată', classes: 'bg-success-50 text-success-600' },
+    published: { label: 'Publicat', classes: 'bg-success-50 text-success-600' },
     open: { label: 'Aprobată', classes: 'bg-success-50 text-success-600' },
+    paid: { label: 'Plătită', classes: 'bg-success-50 text-success-600' },
+    failed: { label: 'Eșuată', classes: 'bg-danger-50 text-danger-600' },
+    refunded: { label: 'Rambursată', classes: 'bg-ivt-paper-2 text-ivt-ink-soft' },
     closed: { label: 'Închisă', classes: 'bg-ivt-paper-2 text-ivt-ink-soft' },
 };
 

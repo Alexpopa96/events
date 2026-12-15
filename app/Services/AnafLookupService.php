@@ -14,7 +14,13 @@ class AnafLookupService
      * form (e.g. "MUNICIPIUL BUCURESTI", "MUN. CLUJ-NAPOCA", "COM. BALOTESTI"),
      * while the reference xlsx only stores the bare name.
      */
-    private const NAME_PREFIX_PATTERN = '/^(MUNICIPIUL|MUNICIPIU|MUN\.?|ORASUL|ORAS|OR\.?|COMUNA|COM\.?|SAT|S\.?)\s+/';
+    private const NAME_PREFIX_PATTERN = '/^(MUNICIPIUL|MUNICIPIU|MUN\.?|ORASUL|ORAS|OR\.?|COMUNA|COM\.?|SAT|LOC\.?|S\.?)\s+/';
+
+    /**
+     * ANAF often appends the parent unit to the locality (e.g. "Loc. Mioveni Orş. Mioveni",
+     * "Sat Corbeanca Com. Corbeanca", "Sector 1 Mun. Bucureşti").
+     */
+    private const PARENT_UNIT_PATTERN = '/\s+(?=(?:MUN|ORS|COM)\.)/';
 
     /**
      * Look up a CUI against the public ANAF TVA webservice and resolve its
@@ -76,10 +82,17 @@ class AnafLookupService
 
     private function matchLocality(string $name, County $county): ?Locality
     {
-        $normalized = $this->normalize($name);
+        $localities = $county->localities()->get()
+            ->keyBy(fn (Locality $locality) => $this->normalize($locality->name));
 
-        return $county->localities()->get()
-            ->first(fn (Locality $locality) => $this->normalize($locality->name) === $normalized);
+        // The locality itself comes first; its parent unit is only a fallback.
+        foreach (preg_split(self::PARENT_UNIT_PATTERN, $this->normalize($name)) as $part) {
+            if ($match = $localities->get($this->normalize($part))) {
+                return $match;
+            }
+        }
+
+        return null;
     }
 
     private function normalize(string $name): string

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\QuoteRequests;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
+use App\Support\EventTypes;
 use App\Models\Category;
 use App\Models\County;
 use App\Models\Offer;
@@ -53,10 +55,11 @@ class Show extends Controller
             'quoteRequest' => [
                 'id' => $quoteRequest->id,
                 'category_id' => $quoteRequest->category_id,
+                'direct_to' => $quoteRequest->providerProfile?->company_name,
                 'category' => $quoteRequest->category->name,
                 'category_slug' => $quoteRequest->category->slug,
                 'title' => $quoteRequest->title ?: $quoteRequest->category->name,
-                'message' => $quoteRequest->message,
+                'message' => RichText::html($quoteRequest->message),
                 'event_type' => $quoteRequest->event_type,
                 'event_date' => optional($quoteRequest->event_date)->format('d.m.Y'),
                 'event_date_iso' => optional($quoteRequest->event_date)->toDateString(),
@@ -84,12 +87,19 @@ class Show extends Controller
                 ->orderBy('position')
                 ->get(['id', 'name', 'slug']),
             'counties' => County::orderBy('name')->get(['id', 'name']),
+            // The request keeps its type even if the admin disabled it since.
+            'eventTypes' => collect(EventTypes::options())
+                ->when(
+                    $quoteRequest->event_type && ! in_array($quoteRequest->event_type, EventTypes::values(), true),
+                    fn ($types) => $types->push(['value' => $quoteRequest->event_type, 'label' => EventTypes::label($quoteRequest->event_type)]),
+                ),
             'offers' => $offers,
             'package' => $quoteRequest->group_token
                 ? $quoteRequest->siblings()->with('category:id,name')->get()->map(fn (QuoteRequest $sibling) => [
                     'id' => $sibling->id,
                     'category' => $sibling->category->name,
                     'status' => $sibling->status,
+                    'budget_range' => $sibling->budget_range,
                 ])->values()
                 : [],
         ]);

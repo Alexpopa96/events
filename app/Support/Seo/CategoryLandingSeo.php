@@ -43,11 +43,13 @@ class CategoryLandingSeo
 
     /**
      * An event type page is only worth indexing when some listing was explicitly tagged
-     * for that event — otherwise it is a near-duplicate of the plain category page.
+     * for that event — otherwise it is a near-duplicate of the plain category page. A county page
+     * needs a listing anchored there (`localCount`): pages that only list providers serving the
+     * whole country would be the same page 42 times over.
      */
     public static function indexable(Landing $landing, array $stats): bool
     {
-        return $stats['listingsCount'] > 0 && (! $landing->eventType || $stats['taggedCount'] > 0);
+        return ($stats['localCount'] ?? $stats['listingsCount']) > 0 && (! $landing->eventType || $stats['taggedCount'] > 0);
     }
 
     public function intro(Landing $landing, array $stats): ?string
@@ -97,7 +99,7 @@ class CategoryLandingSeo
         if (! $landing->county) {
             $groups[] = [
                 'title' => "{$subject} pe județe",
-                'items' => $this->links($categoryRows, $event, fn (Listing $row) => $row->county?->id, fn (Listing $row) => $landing->withPlace($row->county), fn (Listing $row) => $row->county->displayName()),
+                'items' => $this->links($this->perCounty($categoryRows), $event, fn (Listing $row) => $row->getRelation('placeCounty')->id, fn (Listing $row) => $landing->withPlace($row->getRelation('placeCounty')), fn (Listing $row) => $row->getRelation('placeCounty')->displayName()),
             ];
         } else {
             $county = $landing->county;
@@ -116,7 +118,7 @@ class CategoryLandingSeo
 
             $placeRows = $this->rows(fn ($q) => $q
                 ->where('category_id', '!=', $landing->category->id)
-                ->where('county_id', $county->id)
+                ->anchoredIn([$county->id])
                 ->when($locality, fn ($q) => $q->where('locality_id', $locality->id))
                 ->whereHas('category', fn ($q) => $q->where('is_active', true)));
 
@@ -129,11 +131,11 @@ class CategoryLandingSeo
                 $groups[] = [
                     'title' => "{$subject} în alte județe",
                     'items' => $this->links(
-                        $categoryRows->filter(fn (Listing $row) => $row->county_id !== $county->id),
+                        $this->perCounty($categoryRows)->filter(fn (Listing $row) => $row->getRelation('placeCounty')->id !== $county->id),
                         $event,
-                        fn (Listing $row) => $row->county?->id,
-                        fn (Listing $row) => $landing->withPlace($row->county),
-                        fn (Listing $row) => $row->county->displayName(),
+                        fn (Listing $row) => $row->getRelation('placeCounty')->id,
+                        fn (Listing $row) => $landing->withPlace($row->getRelation('placeCounty')),
+                        fn (Listing $row) => $row->getRelation('placeCounty')->displayName(),
                     ),
                 ];
             }
@@ -192,14 +194,17 @@ class CategoryLandingSeo
     private function eventLinks(Landing $landing, Collection $categoryRows): array
     {
         $rows = $categoryRows
-            ->when($landing->county, fn ($rows) => $rows->where('county_id', $landing->county->id))
+            ->when($landing->county, fn ($rows) => $rows->filter(fn (Listing $row) => $row->isAnchoredIn($landing->county)))
             ->when($landing->locality, fn ($rows) => $rows->where('locality_id', $landing->locality->id));
 
+        $labels = EventTypes::labels();
+
         $items = collect(EventTypes::landingValues())
+            ->filter(fn (string $type) => isset($labels[$type]))
             ->reject(fn (string $type) => $type === $landing->eventType)
             ->filter(fn (string $type) => $rows->contains(fn (Listing $row) => self::tagged($row, $type)))
             ->map(fn (string $type) => [
-                'name' => EventTypes::LABELS[$type],
+                'name' => $labels[$type],
                 'url' => $landing->withEventType($type)->url(),
                 'count' => $rows->filter(fn (Listing $row) => self::serves($row, $type))->count(),
             ]);
@@ -238,12 +243,26 @@ class CategoryLandingSeo
             ->all();
     }
 
+    /**
+     * One copy of each listing per county it is anchored in (its own and the ones it lists by
+     * choice), with that county as the `placeCounty` relation, so a listing that travels is linked
+     * from each county page it belongs to.
+     */
+    private function perCounty(Collection $rows): Collection
+    {
+        return $rows->flatMap(fn (Listing $row) => collect([$row->county, ...$row->servedCounties])
+            ->filter()
+            ->unique('id')
+            ->map(fn ($county) => (clone $row)->setRelation('placeCounty', $county)))
+            ->values();
+    }
+
     private function rows(callable $scope): Collection
     {
         return Listing::query()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->tap($scope)
-            ->with(['category:id,name,slug', 'county:id,name,slug', 'locality:id,name,slug,county_id'])
+            ->with(['category:id,name,slug', 'county:id,name,slug', 'locality:id,name,slug,county_id', 'servedCounties:id,name,slug'])
             ->get(['id', 'category_id', 'county_id', 'locality_id', 'event_types']);
     }
 }

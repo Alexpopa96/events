@@ -2,13 +2,7 @@
 import { ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
-import {
-    BuildingOfficeIcon,
-    EnvelopeIcon,
-    LockClosedIcon,
-    MapPinIcon,
-    UserIcon,
-} from '@heroicons/vue/24/outline';
+import { IconBuilding, IconEnvelope, IconLock, IconMapPin, IconPhone, IconUser } from '@/icons';
 import GuestAuthLayout from '@/Layouts/GuestAuthLayout.vue';
 import IconField from '@/Components/Auth/IconField.vue';
 import InputError from '@/Components/InputError.vue';
@@ -21,6 +15,7 @@ defineProps({
 const form = useForm({
     name: '',
     email: '',
+    phone: '',
     password: '',
     password_confirmation: '',
     cui: '',
@@ -55,14 +50,20 @@ const verifyCui = async () => {
 
         anafStatus.value = 'success';
         anafCheckedCui.value = cui;
-        anafMessage.value = data.county && data.locality
-            ? `Firmă găsită: ${data.denumire}.`
-            : `Firmă găsită: ${data.denumire}. Alege manual județul și localitatea.`;
+        const missing = !data.county ? 'județul și localitatea' : !data.locality ? 'localitatea' : null;
+        anafMessage.value = missing
+            ? `Firmă găsită: ${data.denumire}. Alege manual ${missing}.`
+            : `Firmă găsită: ${data.denumire}.`;
     } catch (error) {
         anafStatus.value = 'error';
         anafCheckedCui.value = null;
         anafMessage.value = error.response?.data?.message ?? 'Nu am putut valida CUI-ul la ANAF.';
     }
+};
+
+// Enter in a field must not create the account; only the button does (buttons and links keep Enter).
+const blockEnterSubmit = (event) => {
+    if (event.target.tagName === 'INPUT') event.preventDefault();
 };
 
 const submit = () => {
@@ -81,11 +82,11 @@ const submit = () => {
         subtitle="Publică-ți serviciile și primește cereri de ofertă direct de la clienți."
         max-width="max-w-xl"
     >
-        <form @submit.prevent="submit" class="space-y-4">
+        <form @submit.prevent="submit" @keydown.enter="blockEnterSubmit" class="space-y-4">
             <div>
                 <div class="relative">
                     <span class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-ivt-ink-faint">
-                        <BuildingOfficeIcon class="h-5 w-5" />
+                        <IconBuilding class="h-5 w-5" />
                     </span>
                     <input
                         id="cui"
@@ -94,9 +95,10 @@ const submit = () => {
                         inputmode="numeric"
                         autofocus
                         placeholder="CUI firmă (ex: RO12345678)"
-                        class="w-full rounded-full border border-ivt-line bg-white py-3 pl-11 pr-28 text-sm text-ivt-ink placeholder:text-ivt-ink-faint transition-all duration-150 focus:border-ivt-violet focus:outline-none focus:ring-2 focus:ring-ivt-violet/20"
+                        class="w-full rounded-full border border-ivt-line bg-white py-3 pl-11 pr-28 text-sm text-ivt-ink placeholder:text-ivt-ink-faint transition-all duration-150 focus:border-ivt-blue focus:outline-none focus:ring-2 focus:ring-ivt-blue/20"
                         :class="{ 'border-danger-400 focus:border-danger-400 focus:ring-danger-400/20': form.errors.cui || anafStatus === 'error' }"
                         @blur="verifyCui"
+                        @keydown.enter.prevent="verifyCui"
                     />
                     <button
                         type="button"
@@ -112,12 +114,12 @@ const submit = () => {
                 <InputError class="mt-1.5 px-4" :message="form.errors.cui" />
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4">
                 <IconField
                     id="company_name"
                     v-model="form.company_name"
                     type="text"
-                    :icon="BuildingOfficeIcon"
+                    :icon="IconBuilding"
                     placeholder="Denumire firmă (automat)"
                     :error="form.errors.company_name"
                     readonly
@@ -127,7 +129,7 @@ const submit = () => {
                     id="address"
                     v-model="form.address"
                     type="text"
-                    :icon="MapPinIcon"
+                    :icon="IconMapPin"
                     placeholder="Adresă (automat)"
                     :error="form.errors.address"
                     readonly
@@ -146,7 +148,7 @@ const submit = () => {
                 id="name"
                 v-model="form.name"
                 type="text"
-                :icon="UserIcon"
+                :icon="IconUser"
                 autocomplete="name"
                 placeholder="Persoană de contact"
                 :error="form.errors.name"
@@ -156,17 +158,27 @@ const submit = () => {
                 id="email"
                 v-model="form.email"
                 type="email"
-                :icon="EnvelopeIcon"
+                :icon="IconEnvelope"
                 autocomplete="username"
                 placeholder="Adresă de email"
                 :error="form.errors.email"
             />
 
             <IconField
+                id="phone"
+                v-model="form.phone"
+                type="tel"
+                :icon="IconPhone"
+                autocomplete="tel"
+                placeholder="Telefon (ex. 0722 123 456)"
+                :error="form.errors.phone"
+            />
+
+            <IconField
                 id="password"
                 v-model="form.password"
                 type="password"
-                :icon="LockClosedIcon"
+                :icon="IconLock"
                 autocomplete="new-password"
                 placeholder="Parolă"
                 :error="form.errors.password"
@@ -176,7 +188,7 @@ const submit = () => {
                 id="password_confirmation"
                 v-model="form.password_confirmation"
                 type="password"
-                :icon="LockClosedIcon"
+                :icon="IconLock"
                 autocomplete="new-password"
                 placeholder="Confirmă parola"
                 :error="form.errors.password_confirmation"
@@ -200,7 +212,7 @@ const submit = () => {
             <button
                 type="submit"
                 :disabled="form.processing || anafCheckedCui !== form.cui.trim()"
-                class="w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(225,29,99,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                class="w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
             >
                 Creează cont firmă
             </button>

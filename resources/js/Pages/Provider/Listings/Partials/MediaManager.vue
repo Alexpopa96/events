@@ -2,8 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
 import { useToast } from 'vue-toastification';
-import { CloudArrowUpIcon, PhotoIcon, StarIcon, TrashIcon, VideoCameraIcon } from '@heroicons/vue/24/outline';
-import { StarIcon as StarIconSolid } from '@heroicons/vue/24/solid';
+import { IconCloudUpload, IconImage, IconStar, IconTrash, IconVideoCamera, IconStarFilled } from '@/icons';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 
 const toast = useToast();
@@ -145,7 +144,7 @@ function onDragEnd() {
                 @change="onFileChange"
             />
             <span class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-primary shadow-sm shadow-ivt-ink/10">
-                <CloudArrowUpIcon class="h-6 w-6" />
+                <IconCloudUpload class="h-6 w-6" />
             </span>
             <p class="text-sm font-medium text-ivt-ink">
                 Trage {{ videosAllowed ? 'fotografii sau video' : 'fotografii' }} aici sau apasă pentru a alege
@@ -174,11 +173,11 @@ function onDragEnd() {
                 <img v-else :src="item.url" class="w-full h-full object-cover" alt="" />
 
                 <span v-if="item.type === 'video'" class="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-ivt-ink/70 text-white text-[11px] font-semibold px-2 py-0.5 shadow-sm pointer-events-none">
-                    <VideoCameraIcon class="w-3 h-3" /> Video
+                    <IconVideoCamera class="w-3 h-3" /> Video
                 </span>
 
-                <span v-if="item.is_cover" class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-ivt-violet text-white text-[11px] font-semibold px-2 py-0.5 shadow-sm">
-                    <StarIconSolid class="w-3 h-3" /> Principală
+                <span v-if="item.is_cover" class="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-ivt-blue text-white text-[11px] font-semibold px-2 py-0.5 shadow-sm">
+                    <IconStarFilled class="w-3 h-3" /> Principală
                 </span>
 
                 <div class="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-ivt-ink/50 p-1.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
@@ -187,9 +186,9 @@ function onDragEnd() {
                         type="button"
                         @click.stop="setCover(item)"
                         title="Fă fotografia principală"
-                        class="p-2 rounded-lg bg-white/95 text-ivt-ink-soft transition-colors duration-150 hover:text-ivt-violet"
+                        class="p-2 rounded-lg bg-white/95 text-ivt-ink-soft transition-colors duration-150 hover:text-ivt-blue"
                     >
-                        <StarIcon class="w-4 h-4" />
+                        <IconStar class="w-4 h-4" />
                     </button>
                     <button
                         type="button"
@@ -197,7 +196,7 @@ function onDragEnd() {
                         title="Șterge"
                         class="p-2 rounded-lg bg-white/95 text-ivt-ink-soft transition-colors duration-150 hover:text-danger-600"
                     >
-                        <TrashIcon class="w-4 h-4" />
+                        <IconTrash class="w-4 h-4" />
                     </button>
                 </div>
             </div>
@@ -207,7 +206,7 @@ function onDragEnd() {
                 :key="`pending-${n}`"
                 class="relative aspect-square rounded-xl overflow-hidden border border-ivt-line bg-ivt-paper-2 animate-pulse flex items-center justify-center"
             >
-                <PhotoIcon class="w-6 h-6 text-ivt-ink-soft/30" />
+                <IconImage class="w-6 h-6 text-ivt-ink-soft/30" />
             </div>
         </div>
 
@@ -217,12 +216,12 @@ function onDragEnd() {
                 :key="`pending-${n}`"
                 class="relative aspect-square rounded-xl overflow-hidden border border-ivt-line bg-ivt-paper-2 animate-pulse flex items-center justify-center"
             >
-                <PhotoIcon class="w-6 h-6 text-ivt-ink-soft/30" />
+                <IconImage class="w-6 h-6 text-ivt-ink-soft/30" />
             </div>
         </div>
 
         <div v-else class="flex items-center gap-2 mt-4 text-xs text-ivt-ink-soft">
-            <PhotoIcon class="w-4 h-4" /> Fără fotografii încă — anunțurile cu fotografii primesc mai multe cereri de ofertă.
+            <IconImage class="w-4 h-4" /> Fără fotografii încă — anunțurile cu fotografii primesc mai multe cereri de ofertă.
         </div>
 
         <ConfirmDialog

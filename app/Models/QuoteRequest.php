@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class QuoteRequest extends Model
 {
     protected $fillable = [
+        'provider_profile_id',
+        'listing_id',
         'category_id',
         'title',
         'user_id',
@@ -45,6 +48,49 @@ class QuoteRequest extends Model
             'approved_at' => 'datetime',
             'rejected_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Open requests a provider may see: those sent to them, plus the public ones
+     * in categories where they have a published listing that serves the request's county.
+     * A public request without a county is for everyone in its category.
+     */
+    public function scopeVisibleTo(Builder $query, ProviderProfile $profile): void
+    {
+        $listings = fn () => Listing::query()->where('listings.provider_profile_id', $profile->id)->publiclyVisible();
+
+        $servesTheCounty = $listings()
+            ->whereColumn('listings.category_id', 'quote_requests.category_id')
+            ->where(fn (Builder $listing) => $listing
+                ->whereColumn('listings.county_id', 'quote_requests.county_id')
+                ->orWhere('listings.serves_nationwide', true)
+                ->orWhereExists(fn ($extra) => $extra->selectRaw('1')
+                    ->from('listing_county')
+                    ->whereColumn('listing_county.listing_id', 'listings.id')
+                    ->whereColumn('listing_county.county_id', 'quote_requests.county_id')));
+
+        $query->where('status', 'open')->where(fn (Builder $query) => $query
+            ->where('provider_profile_id', $profile->id)
+            ->orWhere(fn (Builder $query) => $query
+                ->whereNull('provider_profile_id')
+                ->where(fn (Builder $public) => $public
+                    ->where(fn (Builder $anywhere) => $anywhere
+                        ->whereNull('county_id')
+                        ->whereIn('category_id', $listings()->select('listings.category_id')))
+                    ->orWhereExists($servesTheCounty->select('listings.id')))));
+    }
+
+    /**
+     * Requests anyone may see; the ones sent to a single provider stay private.
+     */
+    public function scopePubliclyListed(Builder $query): void
+    {
+        $query->whereNull('provider_profile_id');
+    }
+
+    public function providerProfile(): BelongsTo
+    {
+        return $this->belongsTo(ProviderProfile::class);
     }
 
     public function category(): BelongsTo

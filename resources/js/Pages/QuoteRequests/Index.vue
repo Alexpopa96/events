@@ -1,20 +1,21 @@
 <script setup>
+import AppSearch from '@/Components/App/AppSearch.vue';
 import { computed, ref } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import {
-    PlusIcon,
-    MapPinIcon,
-    CalendarIcon,
-    UsersIcon,
-    MagnifyingGlassIcon,
-    ArrowRightIcon,
-    BanknotesIcon,
-    ClockIcon,
-    XMarkIcon,
-    ChevronUpDownIcon,
-    CheckIcon,
-} from '@heroicons/vue/24/outline';
-import { Listbox, ListboxButton, ListboxOptions, ListboxOption } from '@headlessui/vue';
+    IconPlus,
+    IconMapPin,
+    IconCalendarBlank,
+    IconUsers,
+    IconMagnifyingGlass,
+    IconArrowRight,
+    IconMoney,
+    IconClock,
+    IconX,
+    IconCaretUpDown,
+    IconCheck,
+    IconClipboardList,
+} from '@/icons';
 import SiteHeader from '@/Components/SiteHeader.vue';
 import SiteFooter from '@/Components/SiteFooter.vue';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
@@ -36,6 +37,7 @@ const STATUS_META = {
         badge: 'bg-warning-50 text-warning-700 ring-1 ring-warning-200',
         tile: 'bg-warning-50 text-warning-600',
         accent: 'before:bg-warning-400',
+        cover: 'from-warning-400 to-warning-600',
     },
     open: {
         group: 'published',
@@ -44,6 +46,7 @@ const STATUS_META = {
         badge: 'bg-success-50 text-success-700 ring-1 ring-success-200',
         tile: 'bg-success-50 text-success-600',
         accent: 'before:bg-success-500',
+        cover: 'from-success-500 to-success-700',
     },
     closed: {
         group: 'closed',
@@ -52,6 +55,7 @@ const STATUS_META = {
         badge: 'bg-ivt-paper-2 text-ivt-ink-soft ring-1 ring-ivt-line',
         tile: 'bg-ivt-paper-2 text-ivt-ink-faint',
         accent: 'before:bg-ivt-line',
+        cover: 'from-ivt-ink-soft to-ivt-ink',
     },
     rejected: {
         group: 'closed',
@@ -60,12 +64,13 @@ const STATUS_META = {
         badge: 'bg-danger-50 text-danger-700 ring-1 ring-danger-200',
         tile: 'bg-danger-50 text-danger-600',
         accent: 'before:bg-danger-400',
+        cover: 'from-danger-400 to-danger-600',
     },
 };
 const statusMeta = (status) => STATUS_META[status] ?? STATUS_META.closed;
 
 const tabs = computed(() => [
-    { key: 'all', label: 'Toate', count: props.stats.total, dot: 'bg-gradient-to-br from-primary to-ivt-violet' },
+    { key: 'all', label: 'Toate', count: props.stats.total, dot: 'bg-gradient-to-br from-primary to-ivt-blue' },
     { key: 'pending', label: 'În așteptare', count: props.stats.pending, dot: 'bg-warning-500' },
     { key: 'published', label: 'Publicate', count: props.stats.active, dot: 'bg-success-500' },
     { key: 'closed', label: 'Închise', count: props.stats.closed, dot: 'bg-ivt-ink-faint' },
@@ -89,7 +94,24 @@ const filtered = computed(() => {
 });
 
 
-const codeFor = (id) => `INV-${String(id).padStart(5, '0')}`;
+// The filled-in facts of a request, for the phone card's tiles.
+const details = (qr) => [
+    { label: 'Data', value: qr.event_date, icon: IconCalendarBlank },
+    { label: 'Locație', value: [qr.city, qr.county].filter(Boolean).join(', '), icon: IconMapPin },
+    { label: 'Invitați', value: qr.guest_count, icon: IconUsers },
+    { label: 'Buget', value: qr.budget_range, icon: IconMoney },
+].filter((detail) => detail.value);
+
+// Where a request is on its way: sent -> review -> live -> offers.
+const stage = (qr) => {
+    if (qr.status === 'rejected') return { step: 2, bar: 'bg-danger-500', text: 'text-danger-700', label: 'Respinsă la verificare' };
+    if (qr.status === 'closed') return { step: 4, bar: 'bg-ivt-ink-faint', text: 'text-ivt-ink-faint', label: 'Închisă' };
+    if (qr.status === 'pending_review') return { step: 2, bar: 'bg-warning-500', text: 'text-warning-700', label: 'În verificare · de obicei sub 24 de ore' };
+    if (qr.offers_count) return { step: 4, bar: 'bg-success-500', text: 'text-success-700', label: 'Ai primit oferte' };
+    return { step: 3, bar: 'bg-success-500', text: 'text-success-700', label: 'Vizibilă furnizorilor · așteptăm oferte' };
+};
+
+const codeFor = (id) => `Cererea #${id}`;
 </script>
 
 <template>
@@ -100,18 +122,38 @@ const codeFor = (id) => `INV-${String(id).padStart(5, '0')}`;
 
         <main>
             <!-- PAGE HERO -->
-            <section class="relative z-30 pt-8 lg:pt-10">
+            <!-- Phones: title, then search + status tabs that stay under the app bar while scrolling. -->
+            <header class="px-3 pb-3 pt-5 sm:px-6 lg:hidden">
+                <div class="mx-auto max-w-3xl">
+                    <h1 class="px-1 font-display text-[30px] !font-extrabold leading-[1.05] tracking-tight text-ivt-ink">Cererile mele</h1>
+                    <p class="mt-1.5 px-1 text-[14px] text-ivt-ink-soft">
+                        {{ stats.total ? `${stats.active} ${stats.active === 1 ? 'activă' : 'active'} · ${stats.withOffers} oferte primite` : 'Primești oferte direct de la furnizori' }}
+                    </p>
+                </div>
+            </header>
+
+            <div class="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-30 border-b border-ivt-line bg-ivt-paper/90 px-3 pb-2.5 pt-2 shadow-[0_8px_16px_-14px_rgba(11,16,32,0.35)] backdrop-blur-xl sm:px-6 lg:hidden">
+                <div class="mx-auto max-w-3xl">
+                    <AppSearch v-model="search" compact bordered placeholder="Titlu, categorie sau oraș…" />
+                    <div class="scroll-row mt-2.5 !gap-2 !pb-0">
+                        <button v-for="tab in tabs" :key="tab.key" type="button" class="pressable flex-none snap-start whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors" :class="activeTab === tab.key ? 'bg-primary text-white shadow-glow-primary' : 'bg-white text-ivt-ink-soft ring-1 ring-ivt-line'" :aria-pressed="activeTab === tab.key" @click="activeTab = tab.key">
+                            {{ tab.label }} <span class="ml-1 tabular-nums opacity-60">{{ tab.count }}</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <section class="hidden lg:block relative z-30 pt-6">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
-                    <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
-                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-violet/15 blur-3xl animate-float-slower" />
+                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
                     <div class="absolute bottom-0 left-1/3 h-[320px] w-[320px] rounded-full bg-ivt-accent-bright/15 blur-3xl animate-float-slower" />
                     <div
                         class="absolute inset-0 opacity-[0.35]"
-                        style="background-image: radial-gradient(rgba(26,20,51,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
+                        style="background-image: radial-gradient(rgba(11,16,32,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
                     />
                 </div>
 
-                <div class="relative mx-auto max-w-[1600px] px-6 pb-6 lg:px-8 lg:pb-8">
+                <div class="relative mx-auto max-w-[1600px] px-6 pb-2 lg:px-8 lg:pb-2">
                     <nav class="flex items-center gap-2 text-[13px] text-ivt-ink-faint" aria-label="Breadcrumb">
                         <Link href="/" class="transition-colors hover:text-primary">Acasă</Link>
                         <span aria-hidden="true" class="opacity-50">/</span>
@@ -120,13 +162,8 @@ const codeFor = (id) => `INV-${String(id).padStart(5, '0')}`;
                         <span class="text-ivt-ink-soft">Cererile mele</span>
                     </nav>
 
-                    <div class="mt-8 lg:mt-10">
-                        <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 py-1 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
-                            <span class="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">{{ stats.active }}</span>
-                            {{ stats.active === 1 ? 'cerere activă' : 'cereri active' }}, {{ stats.withOffers }} oferte primite
-                        </p>
-
-                        <h1 class="mt-6 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                    <div class="mt-5">
+                        <h1 class="text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
                             Cererile tale de ofertă,
                             <span class="relative whitespace-nowrap">
                                 <span class="text-gradient">într-un singur loc.</span>
@@ -136,190 +173,127 @@ const codeFor = (id) => `INV-${String(id).padStart(5, '0')}`;
                             </span>
                         </h1>
 
-                        <p class="mt-6 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p class="mt-4 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
                             Urmărește statusul fiecărei cereri publicate și ofertele primite de la furnizori.
                         </p>
 
-                        <div class="ring-gradient relative z-20 mt-9 grid max-w-[620px] gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
-                            <label class="group flex h-full cursor-text items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors hover:bg-ivt-paper-2">
-                                <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 text-ivt-violet transition-colors group-focus-within:bg-brand group-focus-within:text-white group-hover:bg-white">
-                                    <MagnifyingGlassIcon class="h-[18px] w-[18px]" />
-                                </span>
-                                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                                    <span class="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-faint">Caută</span>
-                                    <input
-                                        v-model="search"
-                                        type="text"
-                                        placeholder="titlu, categorie sau oraș…"
-                                        autocomplete="off"
-                                        class="w-full truncate border-0 bg-transparent p-0 text-[14.5px] font-semibold text-ivt-ink placeholder:font-semibold placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0"
-                                    />
-                                </span>
-                                <button
-                                    v-if="search"
-                                    type="button"
-                                    class="flex h-6 w-6 flex-none items-center justify-center rounded-full text-ivt-ink-faint transition-colors hover:bg-ivt-paper-3 hover:text-ivt-ink"
-                                    aria-label="Șterge căutarea"
-                                    @click.prevent="search = ''"
-                                >
-                                    <XMarkIcon class="h-3.5 w-3.5" />
-                                </button>
-                            </label>
-                            <Listbox v-model="activeTab" as="div" class="relative sm:w-56 sm:border-l sm:border-ivt-line sm:pl-1.5">
-                                <ListboxButton
-                                    v-slot="{ open }"
-                                    class="group flex h-full w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-ivt-paper-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-                                >
-                                    <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 transition-colors group-hover:bg-white">
-                                        <span class="h-2.5 w-2.5 rounded-full" :class="currentTab.dot" />
-                                    </span>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-faint">Status</span>
-                                        <span class="block truncate text-[14.5px] font-semibold text-ivt-ink">{{ currentTab.label }}</span>
-                                    </span>
-                                    <span class="rounded-full bg-ivt-ink px-2 py-0.5 text-[11px] font-bold tabular-nums text-ivt-paper">{{ currentTab.count }}</span>
-                                    <ChevronUpDownIcon class="h-5 w-5 flex-none text-ivt-ink-soft transition-colors group-hover:text-primary" :class="{ 'text-primary': open }" />
-                                </ListboxButton>
-
-                                <transition
-                                    enter-active-class="transition ease-out duration-200"
-                                    enter-from-class="opacity-0 -translate-y-1 scale-[0.98]"
-                                    enter-to-class="opacity-100 translate-y-0 scale-100"
-                                    leave-active-class="transition ease-in duration-100"
-                                    leave-from-class="opacity-100"
-                                    leave-to-class="opacity-0"
-                                >
-                                    <ListboxOptions class="absolute right-0 z-30 mt-2 w-full sm:w-64 origin-top overflow-hidden rounded-2xl border border-ivt-line bg-white p-1.5 shadow-[0_20px_45px_-15px_rgba(26,20,51,0.35)] focus:outline-none">
-                                        <ListboxOption
-                                            v-for="tab in tabs"
-                                            :key="tab.key"
-                                            :value="tab.key"
-                                            v-slot="{ active, selected }"
-                                            as="template"
-                                        >
-                                            <li
-                                                class="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] transition-colors"
-                                                :class="active ? 'bg-ivt-paper-2 text-ivt-ink' : 'text-ivt-ink-soft'"
-                                            >
-                                                <span class="h-2 w-2 flex-none rounded-full" :class="tab.dot" />
-                                                <span class="flex-1 truncate" :class="selected ? 'font-semibold text-ivt-ink' : 'font-medium'">{{ tab.label }}</span>
-                                                <span
-                                                    class="min-w-[1.5rem] rounded-full px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums"
-                                                    :class="selected ? 'bg-ivt-ink text-ivt-paper' : 'bg-ivt-paper-3 text-ivt-ink-faint'"
-                                                >{{ tab.count }}</span>
-                                                <CheckIcon class="h-4 w-4 flex-none text-primary" :class="selected ? 'opacity-100' : 'opacity-0'" stroke-width="2.5" />
-                                            </li>
-                                        </ListboxOption>
-                                    </ListboxOptions>
-                                </transition>
-                            </Listbox>
-                        </div>
                     </div>
                 </div>
 
             </section>
 
-            <section id="cereri" class="scroll-mt-24 pb-10 pt-2 sm:pb-12">
-                <div class="mx-auto max-w-[1600px] px-6 lg:px-8">
+            <section id="cereri" class="scroll-mt-24 lg:scroll-mt-36 pb-10 pt-4 sm:pb-12 lg:pt-0">
+                <div class="mx-auto max-w-[1600px] px-3 sm:px-6 lg:px-8">
+                    <div v-if="quoteRequests.length" class="mb-6 hidden space-y-4 lg:block">
+                        <label class="group flex h-14 w-full max-w-xl cursor-text items-center gap-3 rounded-2xl bg-ivt-paper-2 px-4 transition-all focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30">
+                            <IconMagnifyingGlass class="h-5 w-5 flex-none text-ivt-ink-faint transition-colors group-focus-within:text-primary" />
+                            <input v-model="search" type="text" placeholder="Caută după titlu, categorie sau oraș…" autocomplete="off" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] font-medium text-ivt-ink placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0" />
+                            <button v-if="search" type="button" class="flex h-7 w-7 flex-none items-center justify-center rounded-full text-ivt-ink-faint transition-colors hover:bg-ivt-paper-3 hover:text-ivt-ink" aria-label="Șterge căutarea" @click.prevent="search = ''">
+                                <IconX class="h-4 w-4" />
+                            </button>
+                        </label>
+                        <div class="flex items-center justify-between gap-4">
+                        <div class="inline-grid grid-flow-col auto-cols-fr gap-1 rounded-full bg-ivt-paper-3 p-1" role="tablist">
+                            <button
+                                v-for="tab in tabs"
+                                :key="tab.key"
+                                type="button"
+                                role="tab"
+                                :aria-selected="activeTab === tab.key"
+                                class="pressable flex min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-[13.5px] font-semibold transition-all"
+                                :class="activeTab === tab.key ? 'bg-white text-primary shadow-ivt-soft' : 'text-ivt-ink-soft hover:text-ivt-ink'"
+                                @click="activeTab = tab.key"
+                            >
+                                <span class="truncate">{{ tab.label }}</span>
+                                <span class="tabular-nums opacity-60">{{ tab.count }}</span>
+                            </button>
+                        </div>
+                        <Link :href="route('quote-requests.create')" class="btn-brand inline-flex flex-none rounded-2xl px-6 py-3 text-sm font-bold">
+                            <IconPlus class="h-4 w-4" stroke-width="2.5" />
+                            Publică o cerere nouă
+                        </Link>
+                        </div>
+                    </div>
 
-            <ul v-if="filtered.length" class="flex flex-col gap-3 pb-16">
-                <li v-for="qr in filtered" :key="qr.id">
+            <!-- One tappable card per request: status, progress and offers at a glance. -->
+            <ul v-if="filtered.length" class="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 lg:pb-16">
+                <li v-for="qr in filtered" :key="qr.id" class="min-w-0">
                     <Link
                         :href="route('quote-requests.show', qr.id)"
-                        :class="statusMeta(qr.status).accent"
-                        class="group relative flex flex-col gap-4 overflow-hidden rounded-[22px] bg-white p-4 pl-5 ring-1 ring-ivt-line before:absolute before:inset-y-0 before:left-0 before:w-1 sm:pl-6 transition-all duration-200 hover:shadow-ivt-soft hover:ring-primary/30 sm:p-5 lg:flex-row lg:items-center lg:gap-6"
+                        class="pressable group flex h-full flex-col rounded-[28px] bg-white p-5 shadow-ivt-soft ring-1 ring-ivt-line transition-all duration-300 lg:hover:-translate-y-1 lg:hover:shadow-ivt-deep"
                     >
-                        <!-- Icon + main info -->
-                        <div class="flex min-w-0 flex-1 items-start gap-4">
-                            <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl transition-transform duration-200 group-hover:scale-105 sm:h-14 sm:w-14" :class="statusMeta(qr.status).tile">
-                                <component :is="categoryIcon(qr.category_slug)" class="h-6 w-6" stroke-width="1.5" />
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl" :class="statusMeta(qr.status).tile">
+                                <component :is="categoryIcon(qr.category_slug)" class="h-[22px] w-[22px]" stroke-width="1.5" />
                             </span>
-
-                            <div class="min-w-0 flex-1">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <p class="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-primary">
-                                            {{ qr.category }}
-                                            <span v-if="qr.package_size > 1" class="rounded-full bg-ivt-violet/10 px-2 py-0.5 text-[10px] tracking-[0.06em] text-ivt-violet">Pachet · {{ qr.package_size }} servicii</span>
-                                        </p>
-                                        <h3 class="mt-1 truncate font-display text-[17px] font-medium leading-snug text-ivt-ink transition-colors group-hover:text-primary sm:text-[18px]">{{ qr.title }}</h3>
-                                    </div>
-                                    <!-- Status (mobile + tablet) -->
-                                    <span class="inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] lg:hidden" :class="statusMeta(qr.status).badge">
-                                        <span class="h-1.5 w-1.5 rounded-full" :class="statusMeta(qr.status).dot" />
-                                        {{ statusMeta(qr.status).label }}
-                                    </span>
-                                </div>
-
-                                <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-ivt-ink-soft">
-                                    <span v-if="qr.event_date" class="inline-flex items-center gap-1.5">
-                                        <CalendarIcon class="h-4 w-4 text-primary/70" /> {{ qr.event_date }}
-                                    </span>
-                                    <span v-if="qr.city || qr.county" class="inline-flex min-w-0 items-center gap-1.5">
-                                        <MapPinIcon class="h-4 w-4 flex-none text-primary/70" /> <span class="truncate">{{ [qr.city, qr.county].filter(Boolean).join(', ') }}</span>
-                                    </span>
-                                    <span v-if="qr.guest_count" class="inline-flex items-center gap-1.5">
-                                        <UsersIcon class="h-4 w-4 text-primary/70" /> {{ qr.guest_count }} pers.
-                                    </span>
-                                    <span v-if="qr.budget_range" class="inline-flex items-center gap-1.5">
-                                        <BanknotesIcon class="h-4 w-4 text-primary/70" /> {{ qr.budget_range }}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Right side: status, offers, CTA -->
-                        <div class="flex items-center justify-between gap-4 border-t border-ivt-line pt-3.5 lg:flex-none lg:justify-end lg:gap-6 lg:border-0 lg:pt-0">
-                            <span class="hidden flex-none items-center gap-1.5 rounded-full px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] lg:inline-flex" :class="statusMeta(qr.status).badge">
-                                <span class="relative flex h-1.5 w-1.5">
+                            <p class="min-w-0 flex-1 truncate text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">{{ qr.category }}<template v-if="qr.package_size > 1"> · pachet</template></p>
+                            <span class="inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold" :class="statusMeta(qr.status).badge">
+                                <span class="relative flex h-2 w-2">
                                     <span v-if="qr.status === 'open'" class="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" :class="statusMeta(qr.status).dot" />
-                                    <span class="relative h-1.5 w-1.5 rounded-full" :class="statusMeta(qr.status).dot" />
+                                    <span class="relative h-2 w-2 rounded-full" :class="statusMeta(qr.status).dot" />
                                 </span>
                                 {{ statusMeta(qr.status).label }}
                             </span>
-
-                            <div v-if="qr.status === 'pending_review'" class="flex items-center gap-2.5 lg:w-[150px]">
-                                <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-warning-50 text-warning-600">
-                                    <ClockIcon class="h-5 w-5" />
-                                </span>
-                                <span class="text-[12px] leading-tight text-ivt-ink-faint">Ofertele apar<br />după aprobare</span>
-                            </div>
-                            <div v-else class="flex items-center gap-2.5 lg:w-[150px]">
-                                <span
-                                    class="flex h-10 min-w-10 items-center justify-center rounded-xl px-2 font-display text-[18px] font-semibold tabular-nums"
-                                    :class="qr.offers_count ? 'bg-brand text-white' : 'bg-ivt-paper-2 text-ivt-ink-faint'"
-                                >{{ qr.offers_count }}</span>
-                                <span class="text-[12px] leading-tight text-ivt-ink-faint">
-                                    {{ qr.offers_count === 1 ? 'ofertă' : 'oferte' }}<br />primite
-                                </span>
-                            </div>
-
-                            <div class="flex items-center gap-3">
-                                <span class="hidden text-right text-[11.5px] leading-tight text-ivt-ink-faint sm:block">
-                                    {{ qr.created_at_human }}<br /><span class="font-mono tracking-tight">{{ codeFor(qr.id) }}</span>
-                                </span>
-                                <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-ivt-paper-2 text-ivt-ink transition-all duration-200 group-hover:bg-brand group-hover:text-white">
-                                    <ArrowRightIcon class="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" stroke-width="2.5" />
-                                </span>
-                            </div>
                         </div>
+
+                        <h2 class="mt-4 line-clamp-2 break-words font-display text-[21px] !font-extrabold leading-tight text-ivt-ink transition-colors group-hover:text-primary">{{ qr.title }}</h2>
+
+                        <p v-if="details(qr).length" class="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-ivt-ink-soft">
+                            <span v-for="detail in details(qr)" :key="detail.label" class="inline-flex min-w-0 items-center gap-1.5">
+                                <component :is="detail.icon" class="h-4 w-4 flex-none text-ivt-ink-faint" />
+                                <span class="truncate">{{ detail.value }}</span>
+                            </span>
+                        </p>
+
+                        <!-- Progress -->
+                        <div class="mt-5">
+                            <div class="flex gap-1.5" aria-hidden="true">
+                                <span v-for="n in 4" :key="n" class="h-1.5 flex-1 rounded-full" :class="n <= stage(qr).step ? stage(qr).bar : 'bg-ivt-paper-3'" />
+                            </div>
+                            <p class="mt-2 text-[12.5px] font-semibold" :class="stage(qr).text">{{ stage(qr).label }}</p>
+                        </div>
+
+                        <!-- Offers -->
+                        <div class="mt-auto flex items-center gap-3 border-t border-dashed border-ivt-line pt-4" style="margin-top: 1.25rem">
+                            <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl font-display text-[19px] font-bold tabular-nums" :class="qr.offers_count ? 'bg-ivt-accent-bright text-ivt-accent-ink shadow-glow-accent' : 'bg-ivt-paper-2 text-ivt-ink-faint'">
+                                <IconClock v-if="qr.status === 'pending_review'" class="h-5 w-5" />
+                                <template v-else>{{ qr.offers_count }}</template>
+                            </span>
+                            <p class="min-w-0 flex-1 text-[13.5px] font-semibold leading-snug text-ivt-ink">
+                                <template v-if="qr.status === 'pending_review'">Ofertele apar după aprobare</template>
+                                <template v-else-if="qr.offers_count">{{ qr.offers_count === 1 ? 'ofertă primită' : 'oferte primite' }}</template>
+                                <template v-else>Nicio ofertă încă</template>
+                                <span class="block text-[12px] font-normal text-ivt-ink-faint">{{ qr.created_at_human }} · {{ codeFor(qr.id) }}</span>
+                            </p>
+                            <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-primary text-white transition-transform duration-300 group-hover:translate-x-0.5">
+                                <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
+                            </span>
+                        </div>
+                    </Link>
+                </li>
+
+                <li v-if="activeTab === 'all' && !search.trim()">
+                    <Link :href="route('quote-requests.create')" class="pressable flex h-full min-h-[96px] flex-col items-center justify-center gap-2 rounded-[28px] bg-ivt-paper-2 p-4 text-center text-[14px] font-bold text-ivt-ink-soft transition-colors hover:bg-primary/10 hover:text-primary">
+                        <IconPlus class="h-6 w-6" /> Cerere nouă
                     </Link>
                 </li>
             </ul>
 
-            <div v-else class="rounded-2xl border border-ivt-line bg-white px-6 py-12 text-center">
-                <p class="text-[34px]">🗂️</p>
-                <p class="mt-3 font-display text-[22px] text-ivt-ink">
-                    {{ quoteRequests.length ? 'Nicio cerere găsită' : 'Nu ai trimis încă nicio cerere de ofertă' }}
+            <div v-else class="flex flex-col items-center justify-center px-6 py-12 text-center max-lg:pb-8 max-lg:pt-4 lg:pb-24 lg:pt-8">
+                <div class="relative mb-2 flex h-32 w-32 items-center justify-center" aria-hidden="true">
+                    <span class="absolute inset-0 rounded-full bg-gradient-to-br from-primary/20 to-ivt-blue/20 blur-xl" />
+                    <span class="absolute inset-3 rounded-full border border-primary/15 bg-white/60" />
+                    <span class="absolute inset-7 rounded-full bg-gradient-to-br from-primary-bright to-primary shadow-glow-primary" />
+                    <IconClipboardList class="relative h-9 w-9 text-white" />
+                </div>
+                <p class="mt-3 font-display text-[24px] !font-bold tracking-tight text-ivt-ink sm:text-[28px]">
+                    {{ quoteRequests.length ? 'Nicio cerere găsită' : 'Nicio cerere trimisă încă' }}
                 </p>
-                <p class="mt-2 text-[14px] text-ivt-ink-faint">
+                <p class="mt-2 max-w-[19rem] text-[14.5px] leading-relaxed text-ivt-ink-soft sm:max-w-md sm:text-[15.5px]">
                     {{ quoteRequests.length ? 'Încearcă alt termen de căutare sau alege un alt filtru de status.' : 'Spune-ne ce cauți și primești oferte direct de la furnizori.' }}
                 </p>
-                <Link
-                    :href="route('quote-requests.create')"
-                    class="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-b from-primary-bright to-primary px-6 py-3 text-sm font-semibold text-ivt-paper transition-transform hover:-translate-y-0.5"
-                >
-                    <PlusIcon class="h-4 w-4" /> Publică o cerere nouă
+                <Link :href="route('quote-requests.create')" class="pressable mt-7 inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-b from-primary-bright to-primary px-7 py-3.5 text-sm font-bold text-white shadow-[0_14px_28px_-12px_rgba(90,24,214,0.55)] max-lg:h-12 max-lg:w-full max-lg:max-w-xs max-lg:text-[15px]">
+                    <IconPlus class="h-4 w-4" /> Publică o cerere nouă
                 </Link>
             </div>
 

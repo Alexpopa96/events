@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Providers;
 
+use App\Support\RichText;
+use App\Support\EventTypes;
 use App\Http\Controllers\Controller;
 use App\Models\ListingMedia;
 use App\Models\ProviderProfile;
@@ -22,7 +24,7 @@ class Show extends Controller
         $providerProfile->load([
             'county:id,name,slug',
             'locality:id,name',
-            'listings' => fn ($query) => $query->where('status', 'published')
+            'listings' => fn ($query) => $query->publiclyVisible()
                 ->with(['category:id,name,slug', 'media' => fn ($query) => $query->where('is_cover', true)->orWhere('position', 0)])
                 ->withAvg('approvedReviews', 'rating')
                 ->withCount('approvedReviews')
@@ -61,7 +63,8 @@ class Show extends Controller
                 'id' => $providerProfile->id,
                 'slug' => $providerProfile->slug,
                 'company_name' => $providerProfile->company_name,
-                'description' => $providerProfile->description,
+                'description' => RichText::plain($providerProfile->description),
+                'description_html' => RichText::html($providerProfile->description),
                 'logo_url' => $providerProfile->logoUrl(),
                 'cover_url' => $providerProfile->coverUrl(),
                 'phone' => $providerProfile->phone,
@@ -84,6 +87,9 @@ class Show extends Controller
                     ? $request->user()->providerFavorites()->where('provider_profile_id', $providerProfile->id)->exists()
                     : false,
             ],
+            'eventTypes' => EventTypes::options(),
+            'canContact' => $request->user()?->id !== $providerProfile->user_id,
+            'showsAvailability' => $providerProfile->listings->contains('shows_availability', true),
             'unavailableDates' => $providerProfile->availabilityBlocks()
                 ->whereBetween('date', [now()->toDateString(), now()->addMonths(6)->toDateString()])
                 ->orderBy('date')
@@ -94,7 +100,7 @@ class Show extends Controller
                 'id' => $listing->id,
                 'slug' => $listing->slug,
                 'title' => $listing->title,
-                'description' => $listing->description,
+                'description' => RichText::plain($listing->description),
                 'category' => $listing->category?->name,
                 'category_slug' => $listing->category?->slug,
                 'price_from' => $listing->price_from,
@@ -133,7 +139,7 @@ class Show extends Controller
         $what = $categoryNames ? implode(', ', array_slice($categoryNames, 0, 3)) : 'Furnizor evenimente';
         $url = route('providers.show', $provider->slug);
 
-        $description = $provider->description
+        $description = RichText::plain($provider->description)
             ?: "{$provider->company_name} — {$what}".($place ? " în {$place}" : '').'. Vezi portofoliul, prețurile și recenziile clienților, apoi cere o ofertă gratuită.';
 
         return Seo::make("{$provider->company_name} — {$what}".($place ? " {$place}" : ''), $description, $url)
@@ -148,7 +154,7 @@ class Show extends Controller
                 '@type' => 'LocalBusiness',
                 '@id' => "{$url}#business",
                 'name' => $provider->company_name,
-                'description' => Str::limit(strip_tags((string) $provider->description), 500) ?: null,
+                'description' => Str::limit((string) RichText::plain($provider->description), 500) ?: null,
                 'url' => $url,
                 'image' => ($image = $provider->coverUrl() ?? $provider->logoUrl()) ? Seo::absolute($image) : null,
                 'logo' => $provider->logoUrl() ? Seo::absolute($provider->logoUrl()) : null,

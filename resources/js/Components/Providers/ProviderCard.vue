@@ -1,7 +1,16 @@
 <script setup>
+import PromotedBadge from '@/Components/PromotedBadge.vue';
 import { Link } from '@inertiajs/vue3';
-import { MapPinIcon, PhoneIcon, EnvelopeIcon, ChatBubbleLeftEllipsisIcon, HeartIcon, CheckBadgeIcon } from '@heroicons/vue/24/outline';
-import { HeartIcon as HeartIconSolid, StarIcon } from '@heroicons/vue/24/solid';
+import {
+    IconMapPin,
+    IconPhone,
+    IconEnvelope,
+    IconChatText,
+    IconHeart,
+    IconSealCheck,
+    IconHeartFilled,
+    IconStarFilled,
+} from '@/icons';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
 import { useProviderFavoriteToggle } from '@/Composables/useProviderFavoriteToggle';
@@ -10,6 +19,8 @@ const props = defineProps({
     provider: { type: Object, required: true },
     favorited: { type: Boolean, default: false },
     showFavorite: { type: Boolean, default: true },
+    // Phones: a tall card with a wide cover and large contact buttons.
+    poster: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['favorite-toggled']);
@@ -25,23 +36,28 @@ const location = (provider) => [provider.locality, provider.county].filter(Boole
 </script>
 
 <template>
-    <div class="group relative flex overflow-hidden rounded-[18px] border border-ivt-line bg-white shadow-[0_18px_36px_-30px_rgba(26,20,51,0.25)] transition-all duration-300 hover:-translate-y-1 hover:shadow-ivt-soft">
-        <Link :href="route('providers.show', provider.slug)" class="relative block w-[150px] flex-none overflow-hidden bg-gradient-to-br from-ivt-paper-2 to-ivt-paper-3">
+    <div class="group relative flex flex-col overflow-hidden rounded-[22px] bg-white sm:rounded-[28px] shadow-ivt-soft ring-1 ring-ivt-line transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_28px_-14px_rgba(11,16,32,0.3)]">
+        <Link :href="route('providers.show', provider.slug)" class="relative block aspect-[4/3] overflow-hidden sm:aspect-[16/10] bg-gradient-to-br from-ivt-paper-2 to-ivt-paper-3">
             <img
                 v-if="provider.cover_url || provider.logo_url"
                 :src="provider.cover_url || provider.logo_url"
                 :alt="provider.company_name"
-                class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                loading="lazy"
             />
             <div v-else class="flex h-full w-full items-center justify-center">
-                <component :is="categoryIcon(provider.category_slug)" class="h-9 w-9 text-primary/25" />
+                <component :is="categoryIcon(provider.category_slug)" class="h-14 w-14 text-ivt-ink/15" stroke-width="1.25" />
             </div>
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ivt-ink/35 to-transparent" />
 
-            <span
-                v-if="provider.is_featured"
-                class="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full border border-white/15 bg-ivt-ink px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.07em] text-ivt-accent-bright"
-            >
-                Premium
+            <span v-if="provider.category" class="absolute bottom-2 left-2 max-w-[55%] truncate rounded-full bg-white/90 px-2.5 py-1 text-[10.5px] font-bold sm:bottom-3 sm:left-3 sm:max-w-[60%] sm:px-3 sm:text-[11.5px] text-ivt-ink backdrop-blur">{{ provider.category }}</span>
+            <div class="absolute left-2 top-2 flex items-center gap-1.5 sm:left-3 sm:top-3">
+                <span v-if="provider.is_featured" class="rounded-full bg-ivt-ink px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-ivt-accent-bright">Premium</span>
+                <PromotedBadge v-if="provider.is_promoted" />
+            </div>
+            <span v-if="provider.rating" class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-white px-2 py-1 text-[12px] sm:bottom-3 sm:right-3 sm:px-2.5 sm:text-[12.5px] font-bold text-ivt-ink shadow-sm">
+                <IconStarFilled class="h-3.5 w-3.5 text-ivt-accent-bright" /> {{ provider.rating }}
+                <span class="hidden font-medium text-ivt-ink-faint sm:inline">({{ provider.reviews_count }})</span>
             </span>
         </Link>
 
@@ -49,39 +65,33 @@ const location = (provider) => [provider.locality, provider.county].filter(Boole
             v-if="showFavorite"
             type="button"
             @click="toggleFavorite"
-            class="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-primary shadow-sm backdrop-blur transition-colors duration-150 hover:text-primary-bright"
+            class="absolute right-2 top-2 flex h-9 w-9 items-center sm:right-3 sm:top-3 sm:h-10 sm:w-10 justify-center rounded-full bg-white/90 text-primary shadow-sm backdrop-blur transition-transform duration-150 hover:scale-110 active:scale-95"
             :aria-label="isFavorited ? 'Elimină de la favorite' : 'Adaugă la favorite'"
         >
-            <HeartIconSolid v-if="isFavorited" class="h-3.5 w-3.5 text-primary" />
-            <HeartIcon v-else class="h-3.5 w-3.5" />
+            <IconHeartFilled v-if="isFavorited" class="h-[18px] w-[18px] text-primary" />
+            <IconHeart v-else class="h-[18px] w-[18px]" />
         </button>
 
-        <div class="flex flex-1 flex-col p-[18px]">
-            <Link :href="route('providers.show', provider.slug)" class="flex items-center gap-1.5 font-display text-lg font-medium leading-snug text-ivt-ink transition-colors hover:text-primary">
+        <div class="flex min-w-0 flex-1 flex-col p-3 sm:p-4 lg:p-5">
+            <Link :href="route('providers.show', provider.slug)" class="flex items-center gap-1.5 font-display text-[15px] !font-extrabold leading-snug text-ivt-ink sm:text-[19px]">
                 <span class="truncate">{{ provider.company_name }}</span>
-                <CheckBadgeIcon v-if="provider.is_verified" class="h-4 w-4 flex-none text-ivt-teal" title="Verificat ANAF" />
+                <IconSealCheck v-if="provider.is_verified" class="h-4 w-4 flex-none text-ivt-teal sm:h-[18px] sm:w-[18px]" title="Verificat ANAF" />
             </Link>
-            <p v-if="location(provider)" class="mt-1 flex items-center gap-1 text-xs text-ivt-ink-faint">
-                <MapPinIcon class="h-3.5 w-3.5 flex-none" /> {{ location(provider) }}
+            <p v-if="location(provider)" class="mt-0.5 flex items-center gap-1 text-[12px] text-ivt-ink-faint sm:mt-1 sm:text-[13px]">
+                <IconMapPin class="h-3.5 w-3.5 flex-none" /> <span class="truncate">{{ location(provider) }}</span>
             </p>
 
-            <div v-if="provider.rating" class="mt-2 flex items-center gap-1.5 text-[12.5px]">
-                <span class="flex items-center gap-0.5 text-ivt-accent-bright"><StarIcon class="h-3.5 w-3.5" /></span>
-                <span class="text-ivt-ink-faint">{{ provider.rating }} · {{ provider.reviews_count }} recenzii</span>
-            </div>
-
-            <p v-if="provider.category" class="mt-1.5 truncate text-xs text-ivt-ink-faint">{{ provider.category }}</p>
-
-            <div class="mt-auto flex items-center justify-between border-t border-ivt-line pt-3.5">
-                <span class="text-[13px] font-semibold text-ivt-ink">{{ formatListingPrice(provider) }}</span>
-                <div class="flex gap-1.5">
+            <div class="mt-auto flex flex-col gap-2.5 pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:pt-4">
+                <span class="self-start truncate rounded-full bg-ivt-paper-2 px-3 py-1.5 text-[12px] font-bold text-ivt-ink sm:px-3.5 sm:py-2 sm:text-[13px]">{{ formatListingPrice(provider) }}</span>
+                <div class="flex gap-1.5 sm:gap-2">
                     <a
                         v-if="provider.phone"
                         :href="`tel:${provider.phone}`"
                         title="Sună"
-                        class="flex h-[29px] w-[29px] items-center justify-center rounded-full bg-ivt-ink text-ivt-paper transition-colors duration-150 hover:bg-primary"
+                        aria-label="Sună"
+                        class="flex h-10 flex-1 items-center justify-center rounded-full bg-primary/10 sm:h-11 sm:w-11 sm:flex-none text-primary transition-colors duration-150 hover:bg-primary hover:text-white"
                     >
-                        <PhoneIcon class="h-3.5 w-3.5" />
+                        <IconPhone class="h-[18px] w-[18px]" />
                     </a>
                     <a
                         v-if="provider.whatsapp"
@@ -89,17 +99,19 @@ const location = (provider) => [provider.locality, provider.county].filter(Boole
                         target="_blank"
                         rel="noopener"
                         title="WhatsApp"
-                        class="flex h-[29px] w-[29px] items-center justify-center rounded-full bg-ivt-ink text-ivt-paper transition-colors duration-150 hover:bg-primary"
+                        aria-label="WhatsApp"
+                        class="flex h-10 flex-1 items-center justify-center rounded-full bg-primary/10 sm:h-11 sm:w-11 sm:flex-none text-primary transition-colors duration-150 hover:bg-primary hover:text-white"
                     >
-                        <ChatBubbleLeftEllipsisIcon class="h-3.5 w-3.5" />
+                        <IconChatText class="h-[18px] w-[18px]" />
                     </a>
                     <a
                         v-if="provider.email"
                         :href="`mailto:${provider.email}`"
                         title="Email"
-                        class="flex h-[29px] w-[29px] items-center justify-center rounded-full bg-ivt-ink text-ivt-paper transition-colors duration-150 hover:bg-primary"
+                        aria-label="Email"
+                        class="flex h-10 flex-1 items-center justify-center rounded-full bg-primary/10 sm:h-11 sm:w-11 sm:flex-none text-primary transition-colors duration-150 hover:bg-primary hover:text-white"
                     >
-                        <EnvelopeIcon class="h-3.5 w-3.5" />
+                        <IconEnvelope class="h-[18px] w-[18px]" />
                     </a>
                 </div>
             </div>

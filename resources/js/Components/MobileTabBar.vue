@@ -2,19 +2,17 @@
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
-    HomeIcon,
-    Squares2X2Icon,
-    ChatBubbleLeftRightIcon,
-    HeartIcon,
-    Bars3Icon,
-    PlusIcon,
-} from '@heroicons/vue/24/outline';
-import {
-    HomeIcon as HomeIconSolid,
-    Squares2X2Icon as Squares2X2IconSolid,
-    ChatBubbleLeftRightIcon as ChatBubbleLeftRightIconSolid,
-    HeartIcon as HeartIconSolid,
-} from '@heroicons/vue/24/solid';
+    IconHome,
+    IconSquaresFour,
+    IconChats,
+    IconHeart,
+    IconList,
+    IconPlus,
+    IconHomeActive,
+    IconSquaresFourActive,
+    IconChatsActive,
+    IconHeartFilled,
+} from '@/icons';
 import { useMobileMenu } from '@/Composables/useMobileMenu';
 
 const page = usePage();
@@ -32,15 +30,15 @@ const tabs = computed(() => {
             label: 'Acasă',
             href: route('home'),
             current: route().current('home'),
-            icon: HomeIcon,
-            iconActive: HomeIconSolid,
+            icon: IconHome,
+            iconActive: IconHomeActive,
         },
         {
             label: 'Explorează',
             href: route('categories.index'),
             current: ['categories.*', 'listings.*', 'providers.*'].some((name) => route().current(name)),
-            icon: Squares2X2Icon,
-            iconActive: Squares2X2IconSolid,
+            icon: IconSquaresFour,
+            iconActive: IconSquaresFourActive,
         },
     ];
 
@@ -49,16 +47,16 @@ const tabs = computed(() => {
             label: 'Mesaje',
             href: route('messages.index'),
             current: route().current('messages.*'),
-            icon: ChatBubbleLeftRightIcon,
-            iconActive: ChatBubbleLeftRightIconSolid,
+            icon: IconChats,
+            iconActive: IconChatsActive,
             badge: unreadMessages.value,
         }
         : {
             label: 'Favorite',
             href: route('favorites.index'),
             current: route().current('favorites.*'),
-            icon: HeartIcon,
-            iconActive: HeartIconSolid,
+            icon: IconHeart,
+            iconActive: IconHeartFilled,
         });
 
     return items;
@@ -72,6 +70,7 @@ const action = computed(() => {
 
 const initials = computed(() => (user.value?.name || '')
     .split(' ')
+    .filter((part) => /^[\p{L}\p{N}]/u.test(part))
     .map((part) => part[0])
     .slice(0, 2)
     .join('')
@@ -88,7 +87,7 @@ const badge = (count) => (count > 99 ? '99+' : count);
         class="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md font-invita lg:hidden"
         aria-label="Navigare principală"
     >
-        <div class="glass grid h-16 grid-cols-5 items-center rounded-[26px] px-1.5 shadow-[0_18px_40px_-18px_rgba(26,20,51,0.45)] ring-1 ring-ivt-ink/[0.06]">
+        <div class="glass grid h-16 grid-cols-5 items-center rounded-[26px] px-1.5 shadow-[0_18px_40px_-18px_rgba(11,16,32,0.45)] ring-1 ring-ivt-ink/[0.06]">
             <Link
                 v-for="tab in tabs.slice(0, 2)"
                 :key="tab.label"
@@ -106,7 +105,7 @@ const badge = (count) => (count > 99 ? '99+' : count);
             <!-- Primary action -->
             <Link :href="action.href" class="pressable flex flex-col items-center justify-center" :aria-label="action.label">
                 <span class="flex h-12 w-12 -translate-y-1 items-center justify-center rounded-[18px] bg-brand text-white shadow-glow-primary ring-4 ring-white/90">
-                    <PlusIcon class="h-6 w-6 stroke-[2.25]" />
+                    <IconPlus class="h-6 w-6 stroke-[2.25]" />
                 </span>
             </Link>
 
@@ -138,7 +137,7 @@ const badge = (count) => (count > 99 ? '99+' : count);
                         v-if="user"
                         class="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-gradient-to-br from-ivt-ink-2 to-ivt-ink text-[10px] font-semibold text-ivt-on-dark"
                     >{{ initials }}</span>
-                    <Bars3Icon v-else class="h-[22px] w-[22px]" />
+                    <IconList v-else class="h-[22px] w-[22px]" />
                     <span v-if="unreadNotifications" class="tab-badge">{{ badge(unreadNotifications) }}</span>
                 </span>
                 {{ user ? 'Cont' : 'Meniu' }}
@@ -158,7 +157,7 @@ const badge = (count) => (count > 99 ? '99+' : count);
     @apply text-primary;
 }
 .tab-active .tab-icon {
-    @apply bg-primary/10;
+    @apply -translate-y-0.5 bg-brand text-white shadow-glow-primary;
 }
 .tab-badge {
     @apply absolute -top-0.5 right-1 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-bold leading-none text-white ring-2 ring-white;

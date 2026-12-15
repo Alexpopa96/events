@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
-import { LockClosedIcon, UserIcon } from '@heroicons/vue/24/outline';
+import { IconLock, IconUser } from '@/icons';
 import GuestAuthLayout from '@/Layouts/GuestAuthLayout.vue';
 import IconField from '@/Components/Auth/IconField.vue';
 import OtpInput from '@/Components/Auth/OtpInput.vue';
@@ -119,7 +119,7 @@ const back = () => {
     step.value = 1;
 };
 
-const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(225,29,99,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0';
+const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0';
 </script>
 
 <template>
@@ -135,7 +135,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
                 id="identifier"
                 v-model="identifier"
                 type="text"
-                :icon="UserIcon"
+                :icon="IconUser"
                 autofocus
                 autocomplete="username"
                 placeholder="Email sau număr de telefon"
@@ -185,7 +185,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
                 id="password"
                 v-model="passwordForm.password"
                 type="password"
-                :icon="LockClosedIcon"
+                :icon="IconLock"
                 autocomplete="new-password"
                 placeholder="Parolă nouă"
                 :error="passwordForm.errors.password || passwordForm.errors.email"
@@ -195,7 +195,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
                 id="password_confirmation"
                 v-model="passwordForm.password_confirmation"
                 type="password"
-                :icon="LockClosedIcon"
+                :icon="IconLock"
                 autocomplete="new-password"
                 placeholder="Confirmă parola nouă"
                 :error="passwordForm.errors.password_confirmation"

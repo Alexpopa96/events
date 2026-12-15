@@ -36,6 +36,8 @@ class ReviewTest extends TestCase
     {
         parent::setUp();
 
+        config(['mail.support_address' => 'suport@example.test']);
+
         $this->seed(RoleSeeder::class);
         $this->seed(PermmisionSeeder::class);
 

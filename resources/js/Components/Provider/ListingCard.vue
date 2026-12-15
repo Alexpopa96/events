@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { EyeIcon, MapPinIcon, PencilSquareIcon, PhotoIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import { IconEye, IconMapPin, IconPencilSimple, IconImage, IconTrash } from '@/icons';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
 
@@ -14,7 +14,7 @@ defineEmits(['delete']);
 
 const statusMeta = {
     draft: { label: 'Ciornă', class: 'bg-white/90 text-ivt-ink-soft' },
-    pending_review: { label: 'În verificare', class: 'bg-ivt-violet/90 text-white' },
+    pending_review: { label: 'În verificare', class: 'bg-ivt-blue/90 text-white' },
     published: { label: 'Publicat', class: 'bg-success-500/90 text-white' },
     rejected: { label: 'Respins', class: 'bg-danger-500/90 text-white' },
     archived: { label: 'Arhivat', class: 'bg-ivt-ink/70 text-white' },
@@ -39,15 +39,15 @@ const location = computed(() => [props.listing.locality?.name, props.listing.cou
             </span>
 
             <span v-if="listing.photos_count" class="absolute top-3 right-3 inline-flex items-center gap-1 text-xs font-medium rounded-full px-2 py-1 bg-ivt-ink/60 text-white backdrop-blur">
-                <PhotoIcon class="w-3.5 h-3.5" /> {{ listing.photos_count }}
+                <IconImage class="w-3.5 h-3.5" /> {{ listing.photos_count }}
             </span>
 
             <div v-if="!preview" class="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 p-2.5 opacity-0 translate-y-1 transition-all duration-200 group-hover:opacity-100 group-hover:translate-y-0">
                 <Link :href="route('provider.listings.edit', listing.id)" class="p-2 rounded-lg bg-white/95 text-ivt-ink-soft shadow-sm transition-colors duration-150 hover:text-primary" title="Editează">
-                    <PencilSquareIcon class="w-4 h-4" />
+                    <IconPencilSimple class="w-4 h-4" />
                 </Link>
                 <button @click="$emit('delete', listing)" class="p-2 rounded-lg bg-white/95 text-ivt-ink-soft shadow-sm transition-colors duration-150 hover:text-danger-600" title="Șterge">
-                    <TrashIcon class="w-4 h-4" />
+                    <IconTrash class="w-4 h-4" />
                 </button>
             </div>
         </div>
@@ -66,13 +66,13 @@ const location = computed(() => [props.listing.locality?.name, props.listing.cou
             </p>
 
             <p v-if="location" class="mt-1.5 flex items-center gap-1 text-xs text-ivt-ink-soft">
-                <MapPinIcon class="w-3.5 h-3.5 flex-none" /> {{ location }}
+                <IconMapPin class="w-3.5 h-3.5 flex-none" /> {{ location }}
             </p>
 
             <div class="mt-auto pt-3 flex items-center justify-between">
                 <span class="text-sm font-semibold text-ivt-ink">{{ price }}</span>
                 <span v-if="!preview" class="inline-flex items-center gap-1 text-xs text-ivt-ink-soft tabular-nums">
-                    <EyeIcon class="w-3.5 h-3.5" /> {{ listing.views_count }}
+                    <IconEye class="w-3.5 h-3.5" /> {{ listing.views_count }}
                 </span>
             </div>
         </div>

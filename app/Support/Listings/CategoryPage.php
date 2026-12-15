@@ -50,10 +50,13 @@ class CategoryPage
         $sort = $validated['sort'] ?? 'recommended';
         $filters = ListingFilters::fromValidated($validated + ['category_id' => $category->id]);
 
+        // Counties whose own listings lead the recommended order.
+        $nearby = $county ? [$county->id] : ($validated['county_ids'] ?? []);
+
         $base = fn (): Builder => Listing::query()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->where('category_id', $category->id)
-            ->when($county, fn (Builder $q) => $q->where('county_id', $county->id))
+            ->when($county, fn (Builder $q) => $q->servingCounties([$county->id]))
             ->when($locality, fn (Builder $q) => $q->where('locality_id', $locality->id))
             ->when($eventType, fn (Builder $q) => ListingQueryScope::servesEventTypes($q, [$eventType]));
 
@@ -73,7 +76,7 @@ class CategoryPage
             ->when($sort === 'price_desc', fn ($query) => $query->orderByRaw('price_from IS NULL, price_from desc'))
             ->when($sort === 'rating', fn ($query) => $query->orderByDesc('approved_reviews_avg_rating'))
             ->when($sort === 'newest', fn ($query) => $query->orderByDesc('published_at'))
-            ->when($sort === 'recommended', fn ($query) => $query->orderByDesc('is_featured')->orderByDesc('approved_reviews_avg_rating'))
+            ->when($sort === 'recommended', fn ($query) => $query->orderByCountyProximity($nearby)->orderByDesc('is_featured')->orderByPlanPriority()->orderByDesc('approved_reviews_avg_rating'))
             ->paginate(12)
             ->withQueryString()
             ->through(fn (Listing $listing) => $this->present($listing));
@@ -86,6 +89,8 @@ class CategoryPage
         $recommendedQuery = fn () => $base()
             ->with(['providerProfile:id,company_name,slug', 'county:id,name', 'locality:id,name'])
             ->withAvg('approvedReviews', 'rating')
+            ->orderByCountyProximity($nearby)
+            ->orderByPlanPriority()
             ->orderByDesc('approved_reviews_avg_rating')
             ->take(3);
 
@@ -104,9 +109,14 @@ class CategoryPage
         );
 
         $reviewStats = $base()
+            ->with('servedCounties:id')
             ->withCount('approvedReviews')
             ->withAvg('approvedReviews', 'rating')
-            ->get(['id', 'price_from', 'price_type', 'event_types']);
+            ->get(['id', 'county_id', 'price_from', 'price_type', 'event_types']);
+
+        // A county page lists those who only serve the whole country too, but they alone don't make
+        // it worth indexing: that takes a listing based there or listing the county by choice.
+        $local = $county ? $reviewStats->filter(fn (Listing $listing) => $listing->isAnchoredIn($county)) : $reviewStats;
 
         $reviewsCount = $reviewStats->sum('approved_reviews_count');
         $avgRating = $reviewStats
@@ -118,10 +128,11 @@ class CategoryPage
 
         $stats = [
             'listingsCount' => $reviewStats->count(),
+            'localCount' => $local->count(),
             'avgRating' => $avgRating ? round((float) $avgRating, 1) : null,
             'reviewsCount' => $reviewsCount,
             'minPrice' => $minPrice ? (int) $minPrice : null,
-            'taggedCount' => $eventType ? $reviewStats->filter(fn (Listing $listing) => CategoryLandingSeo::tagged($listing, $eventType))->count() : 0,
+            'taggedCount' => $eventType ? $local->filter(fn (Listing $listing) => CategoryLandingSeo::tagged($listing, $eventType))->count() : 0,
         ];
 
         $hasFilters = collect($validated)->except('sort')->filter(fn ($value) => filled($value))->isNotEmpty()
@@ -138,7 +149,7 @@ class CategoryPage
                 'county' => ['id' => $county->id, 'name' => $county->displayName(), 'region' => $county->regionLabel(), 'slug' => $county->slug],
                 'locality' => $locality ? ['name' => $locality->name, 'slug' => $locality->slug] : null,
             ] : null,
-            'eventType' => $eventType ? ['value' => $eventType, 'label' => EventTypes::LABELS[$eventType]] : null,
+            'eventType' => $eventType ? ['value' => $eventType, 'label' => EventTypes::label($eventType)] : null,
             'pageUrl' => $landing->url(),
             'heading' => $landing->heading(),
             'breadcrumbs' => $landing->breadcrumbs(),
@@ -181,6 +192,7 @@ class CategoryPage
             'price_to' => $listing->price_to,
             'price_type' => $listing->price_type,
             'is_featured' => $listing->is_featured,
+            'is_promoted' => (bool) $listing->is_promoted,
             'county' => $listing->county?->name,
             'locality' => $listing->locality?->name,
             'cover_url' => $listing->media->first() ? "/storage/{$listing->media->first()->path}" : null,

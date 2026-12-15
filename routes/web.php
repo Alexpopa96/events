@@ -1,8 +1,13 @@
 <?php
 
 use App\Http\Controllers\Impersonate;
+use App\Http\Middleware\KeepStaffOutOfClientPages;
+use App\Support\Listings\ListingCardData;
+use App\Support\Personalization\ClientHome;
+use App\Support\Personalization\Recommendations;
 use App\Models\Category;
 use App\Models\County;
+use App\Models\EventType;
 use App\Models\Listing;
 use App\Models\ProviderProfile;
 use App\Models\QuoteRequest;
@@ -55,6 +60,14 @@ function dashboardProps(): array
         $attention[] = ['label' => 'Furnizori de aprobat', 'value' => ProviderProfile::where('status', 'pending')->count(), 'href' => '/administration/providers'];
     }
 
+    if ($user->can('moderate listings')) {
+        $attention[] = ['label' => 'Anunțuri de verificat', 'value' => Listing::where('status', 'pending_review')->count(), 'href' => '/administration/listings'];
+    }
+
+    if ($user->can('create category')) {
+        $attention[] = ['label' => 'Propuneri de aprobat', 'value' => Category::where('approval_status', Category::PENDING)->count() + EventType::where('approval_status', EventType::PENDING)->count(), 'href' => '/administration/nomenclatures'];
+    }
+
     if ($canQuotes) {
         $attention[] = ['label' => 'Cereri de moderat', 'value' => QuoteRequest::where('status', 'pending_review')->count(), 'href' => '/administration/quote-requests'];
     }
@@ -87,50 +100,24 @@ function dashboardProps(): array
 if (! function_exists('homepageProps')) {
 function homepageProps(): array
 {
-    $listings = Listing::query()
-        ->where('status', 'published')
-        ->with([
-            'category:id,name,slug',
-            'providerProfile:id,company_name,slug,logo_path',
-            'county:id,name',
-            'locality:id,name',
-            'media' => fn ($query) => $query->where('is_cover', true)->orWhere('position', 0),
-        ])
-        ->withAvg('approvedReviews', 'rating')
-        ->withCount('approvedReviews')
-        ->orderByDesc('is_featured')
-        ->orderByDesc('published_at')
+    $user = auth()->user();
+    $event = $user?->hasRole('client') ? $user->clientEvent : null;
+
+    $listings = ListingCardData::withRelations(Listing::query()->publiclyVisible())
+        ->when(
+            $event,
+            fn ($query) => Recommendations::order($query, $event),
+            fn ($query) => $query->orderByDesc('is_featured')->orderByDesc('published_at'),
+        )
         ->take(4)
         ->get()
-        ->map(fn (Listing $listing) => [
-            'id' => $listing->id,
-            'slug' => $listing->slug,
-            'title' => $listing->title,
-            'category' => $listing->category->name,
-            'category_slug' => $listing->category->slug,
-            'price_from' => $listing->price_from,
-            'price_to' => $listing->price_to,
-            'price_type' => $listing->price_type,
-            'is_featured' => $listing->is_featured,
-            'county' => $listing->county?->name,
-            'locality' => $listing->locality?->name,
-            'cover_url' => $listing->media->first() ? "/storage/{$listing->media->first()->path}" : null,
-            'rating' => $listing->approved_reviews_avg_rating ? round((float) $listing->approved_reviews_avg_rating, 1) : null,
-            'reviews_count' => $listing->approved_reviews_count,
-            'provider' => [
-                'company_name' => $listing->providerProfile->company_name,
-                'slug' => $listing->providerProfile->slug,
-                'logo_url' => $listing->providerProfile->logoUrl(),
-            ],
-        ]);
-
-    $user = auth()->user();
+        ->map(ListingCardData::from(...));
 
     return [
         'categories' => Category::query()
             ->where('is_active', true)
             ->whereNull('parent_id')
-            ->withCount(['listings as listings_count' => fn ($query) => $query->where('status', 'published')])
+            ->withCount(['listings as listings_count' => fn ($query) => $query->publiclyVisible()])
             ->orderBy('position')
             ->get(['id', 'name', 'slug']),
         'counties' => County::orderBy('name')->get(['id', 'name']),
@@ -141,7 +128,7 @@ function homepageProps(): array
             'categories' => Category::where('is_active', true)->count(),
             'quoteRequests' => QuoteRequest::count(),
         ],
-        'quoteRequests' => QuoteRequest::where('status', 'open')
+        'quoteRequests' => QuoteRequest::publiclyListed()->where('status', 'open')
             ->with(['category:id,name'])
             ->latest()
             ->take(1)
@@ -161,12 +148,17 @@ function homepageProps(): array
 Route::get('/', function () {
     $user = auth()->user();
 
+    // Staff first: an admin who also holds a client role still gets the admin panel.
+    if ($user?->isStaff()) {
+        return Inertia::render('Dashboard', dashboardProps());
+    }
+
     if ($user?->hasRole('furnizor')) {
         return redirect()->route('provider.dashboard');
     }
 
     if ($user?->hasRole('client')) {
-        return Inertia::render('Client/Dashboard', homepageProps());
+        return Inertia::render('Client/Dashboard', homepageProps() + ['personal' => ClientHome::for($user)]);
     }
 
     if ($user?->can('view dashboard')) {
@@ -175,7 +167,7 @@ Route::get('/', function () {
 
     return Inertia::render('Welcome', homepageProps() + [
         'seo' => Seo::make(
-            'Invita — furnizori pentru nunți, botezuri și evenimente',
+            'EventsHub — furnizori pentru nunți, botezuri și evenimente',
             'Găsește fotografi, DJ, formații, restaurante și alți furnizori pentru evenimentul tău. Compară prețuri și recenzii reale și primește oferte gratuite.',
             route('home'),
         )
@@ -222,12 +214,18 @@ require __DIR__.'/app/users.php';
 require __DIR__.'/app/roles.php';
 require __DIR__.'/app/provider.php';
 require __DIR__.'/app/onboarding.php';
+require __DIR__.'/app/client_event.php';
 require __DIR__.'/app/administration-providers.php';
 require __DIR__.'/app/administration-quote-requests.php';
 require __DIR__.'/app/administration-reviews.php';
+require __DIR__.'/app/administration-listings.php';
+require __DIR__.'/app/administration-categories.php';
+require __DIR__.'/app/administration-nomenclatures.php';
+require __DIR__.'/app/administration-subscriptions.php';
+require __DIR__.'/app/administration-settings.php';
 require __DIR__.'/app/client_auth.php';
 require __DIR__.'/app/two_factor.php';
-require __DIR__.'/app/listings.php';
+Route::middleware(KeepStaffOutOfClientPages::class)->group(__DIR__.'/app/listings.php');
 require __DIR__.'/app/push-subscriptions.php';
 require __DIR__.'/app/search.php';
 require __DIR__.'/app/seo.php';

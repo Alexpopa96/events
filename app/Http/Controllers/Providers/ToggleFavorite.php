@@ -21,6 +21,8 @@ class ToggleFavorite extends Controller
             $favorites->create(['provider_profile_id' => $providerProfile->id]);
         }
 
-        return back();
+        return back()->with('success', ['message' => $existing
+            ? 'Furnizorul a fost scos din favorite.'
+            : 'Furnizorul a fost adăugat la favorite.']);
     }
 }

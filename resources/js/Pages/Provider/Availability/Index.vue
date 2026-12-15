@@ -1,8 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
-import { useToast } from 'vue-toastification';
-import { ChevronLeftIcon, ChevronRightIcon, XMarkIcon, BriefcaseIcon } from '@heroicons/vue/24/outline';
+import { IconCaretLeft, IconCaretRight, IconX, IconBriefcase } from '@/icons';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 
@@ -10,7 +9,6 @@ const props = defineProps({
     blocks: Array,
 });
 
-const toast = useToast();
 
 const MONTHS = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -87,7 +85,6 @@ const blockSelected = () => {
     router.post(route('provider.availability.store'), { dates: [...selected.value], note: note.value.trim() || null }, {
         preserveScroll: true,
         onSuccess: () => {
-            toast.success(selected.value.size > 1 ? 'Zilele au fost blocate.' : 'Ziua a fost blocată.');
             selected.value = new Set();
             note.value = '';
         },
@@ -103,7 +100,6 @@ const removeBlock = () => {
     removing.value = true;
     router.delete(route('provider.availability.destroy', blockToRemove.value.id), {
         preserveScroll: true,
-        onSuccess: () => toast.success('Ziua a fost deblocată.'),
         onFinish: () => { removing.value = false; blockToRemove.value = null; },
     });
 };
@@ -131,10 +127,10 @@ const dialogMessage = computed(() => blockToRemove.value?.source === 'offer'
                             @click="prevMonth"
                             class="flex h-8 w-8 items-center justify-center rounded-full text-ivt-ink-soft transition-colors hover:bg-ivt-paper-2 disabled:cursor-not-allowed disabled:opacity-30"
                         >
-                            <ChevronLeftIcon class="h-4 w-4" />
+                            <IconCaretLeft class="h-4 w-4" />
                         </button>
                         <button type="button" @click="nextMonth" class="flex h-8 w-8 items-center justify-center rounded-full text-ivt-ink-soft transition-colors hover:bg-ivt-paper-2">
-                            <ChevronRightIcon class="h-4 w-4" />
+                            <IconCaretRight class="h-4 w-4" />
                         </button>
                     </div>
                 </div>
@@ -157,14 +153,14 @@ const dialogMessage = computed(() => blockToRemove.value?.source === 'offer'
                                     cell.past ? 'cursor-not-allowed text-ivt-ink-soft/30' :
                                     cell.block?.source === 'offer' ? 'bg-primary text-white' :
                                     cell.block ? 'bg-danger-100 text-danger-700 hover:bg-danger-200' :
-                                    selected.has(cell.iso) ? 'bg-ivt-violet/20 text-ivt-ink ring-2 ring-ivt-violet' :
+                                    selected.has(cell.iso) ? 'bg-ivt-blue/20 text-ivt-ink ring-2 ring-ivt-blue' :
                                     'text-ivt-ink hover:bg-ivt-paper-2',
                                     cell.iso === todayIso ? 'font-bold' : '',
                                 ]"
                                 :title="cell.block?.note ?? undefined"
                             >
                                 {{ cell.day }}
-                                <XMarkIcon v-if="cell.block && !cell.past" class="absolute bottom-0.5 h-2.5 w-2.5 opacity-70" />
+                                <IconX v-if="cell.block && !cell.past" class="absolute bottom-0.5 h-2.5 w-2.5 opacity-70" />
                             </button>
                         </template>
                     </div>
@@ -173,7 +169,7 @@ const dialogMessage = computed(() => blockToRemove.value?.source === 'offer'
                 <div class="mt-5 flex flex-wrap items-center gap-4 text-xs text-ivt-ink-soft">
                     <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-primary" /> Rezervare confirmată</span>
                     <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-danger-200" /> Blocată manual</span>
-                    <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-ivt-violet/30 ring-1 ring-ivt-violet" /> Selectată</span>
+                    <span class="flex items-center gap-1.5"><span class="h-3 w-3 rounded-full bg-ivt-blue/30 ring-1 ring-ivt-blue" /> Selectată</span>
                 </div>
 
                 <div v-if="selected.size" class="mt-5 rounded-xl bg-ivt-paper-2/60 p-4">
@@ -190,7 +186,7 @@ const dialogMessage = computed(() => blockToRemove.value?.source === 'offer'
                             type="button"
                             :disabled="busy"
                             @click="blockSelected"
-                            class="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-colors hover:brightness-110 hover:shadow-glow-violet disabled:cursor-not-allowed disabled:opacity-50"
+                            class="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-colors hover:brightness-110 hover:shadow-glow-blue disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             Blochează
                         </button>
@@ -207,7 +203,7 @@ const dialogMessage = computed(() => blockToRemove.value?.source === 'offer'
                 <p class="mt-1 text-xs text-ivt-ink-soft">Create automat când accepți o ofertă cu dată de eveniment.</p>
 
                 <div v-if="!upcomingBookings.length" class="mt-5 flex flex-col items-center py-6 text-center">
-                    <BriefcaseIcon class="h-6 w-6 text-ivt-ink-soft/40" />
+                    <IconBriefcase class="h-6 w-6 text-ivt-ink-soft/40" />
                     <p class="mt-2 text-xs text-ivt-ink-soft">Nicio rezervare confirmată momentan.</p>
                 </div>
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\QuoteRequests;
 
+use App\Support\RichText;
 use App\Rules\RomanianPhone;
 use App\Http\Controllers\Controller;
 use App\Models\County;
@@ -20,7 +21,7 @@ class Update extends Controller
         $data = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'title' => ['required', 'string', 'max:150'],
-            'message' => ['required', 'string', 'max:2000'],
+            'message' => RichText::rules(2000),
             'event_type' => ['nullable', 'string', 'max:50'],
             'event_date' => ['nullable', 'date', 'after:today'],
             'county_id' => ['nullable', 'integer', 'exists:counties,id'],
@@ -37,7 +38,15 @@ class Update extends Controller
             'platform_only' => ['nullable', 'boolean'],
         ]);
 
+        $data['message'] = RichText::store($data['message']);
+
         $originalStatus = $quoteRequest->status;
+        $direct = (bool) $quoteRequest->provider_profile_id;
+
+        // A direct request stays tied to the listing it was sent from.
+        if ($direct) {
+            $data['category_id'] = $quoteRequest->category_id;
+        }
 
         $quoteRequest->fill([
             ...$data,
@@ -52,7 +61,7 @@ class Update extends Controller
         // change freely. A rejected request always goes back to review
         // regardless of what changed, since it already failed once.
         $majorChange = $quoteRequest->isDirty(['category_id', 'event_type', 'county_id', 'locality_id']);
-        $needsReview = $originalStatus === 'rejected' || ($originalStatus === 'open' && $majorChange);
+        $needsReview = ! $direct && ($originalStatus === 'rejected' || ($originalStatus === 'open' && $majorChange));
 
         if ($needsReview) {
             $quoteRequest->status = 'pending_review';

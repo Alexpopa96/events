@@ -29,6 +29,7 @@ final class Landing
     public static function resolve(Category $category, ?County $county = null, ?string $localitySlug = null, ?string $eventType = null): self
     {
         abort_unless($category->is_active, Response::HTTP_NOT_FOUND);
+        abort_if($eventType && ! in_array($eventType, EventTypes::values(), true), Response::HTTP_NOT_FOUND);
 
         $locality = $localitySlug !== null
             ? Locality::where('county_id', $county->id)->where('slug', $localitySlug)->firstOrFail()
@@ -123,7 +124,7 @@ final class Landing
         ];
 
         if ($this->eventType) {
-            $crumbs[] = ['name' => EventTypes::LABELS[$this->eventType], 'url' => (new self($this->category, eventType: $this->eventType))->url()];
+            $crumbs[] = ['name' => EventTypes::label($this->eventType), 'url' => (new self($this->category, eventType: $this->eventType))->url()];
         }
 
         if ($this->county) {

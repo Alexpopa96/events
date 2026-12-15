@@ -9,6 +9,7 @@ use App\Support\EventTypes;
 use App\Support\Listings\ListingFacets;
 use App\Support\Listings\ListingFilters;
 use App\Support\Listings\ListingQueryScope;
+use App\Support\Personalization\Recommendations;
 use App\Support\Seo\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -34,15 +35,21 @@ class Index extends Controller
             'rating' => ['nullable', 'numeric', 'in:4,4.5'],
             'featured' => ['nullable', 'boolean'],
             'available_on' => ['nullable', 'date', 'after_or_equal:today'],
-            'sort' => ['nullable', 'in:newest,price_asc,price_desc,rating'],
+            'sort' => ['nullable', 'in:recommended,newest,price_asc,price_desc,rating'],
         ]);
 
-        $sort = $validated['sort'] ?? 'newest';
+        $event = $request->user()?->hasRole('client') ? $request->user()->clientEvent : null;
+        $defaultSort = $event ? 'recommended' : 'newest';
+        $sort = $validated['sort'] ?? $defaultSort;
+
+        if ($sort === 'recommended' && ! $event) {
+            $sort = 'newest';
+        }
         $filters = ListingFilters::fromValidated($validated);
 
         $listings = ListingQueryScope::apply(
             Listing::query()
-                ->where('status', 'published')
+                ->publiclyVisible()
                 ->with([
                     'category:id,name,slug',
                     'providerProfile:id,company_name,slug,logo_path',
@@ -57,7 +64,8 @@ class Index extends Controller
             ->when($sort === 'price_asc', fn ($query) => $query->orderByRaw('price_from IS NULL, price_from asc'))
             ->when($sort === 'price_desc', fn ($query) => $query->orderByRaw('price_from IS NULL, price_from desc'))
             ->when($sort === 'rating', fn ($query) => $query->orderByDesc('approved_reviews_avg_rating'))
-            ->when($sort === 'newest', fn ($query) => $query->orderByDesc('is_featured')->orderByDesc('published_at'))
+            ->when($sort === 'newest', fn ($query) => $query->orderByDesc('is_featured')->orderByPlanPriority()->orderByDesc('published_at'))
+            ->when($sort === 'recommended', fn ($query) => Recommendations::order($query, $event))
             ->paginate(12)
             ->withQueryString()
             ->through(fn (Listing $listing) => $this->present($listing));
@@ -68,7 +76,7 @@ class Index extends Controller
             : collect();
 
         $facetData = $facets->compute(
-            Listing::query()->where('status', 'published'),
+            Listing::query()->publiclyVisible(),
             $filters,
             ['counties', 'rating', 'featured', 'price', 'categories', 'event_types']
         );
@@ -93,6 +101,7 @@ class Index extends Controller
                 'available_on' => $validated['available_on'] ?? null,
                 'sort' => $sort,
             ],
+            'defaultSort' => $defaultSort,
             'categories' => Category::where('is_active', true)
                 ->whereNull('parent_id')
                 ->orderBy('position')
@@ -121,6 +130,7 @@ class Index extends Controller
             'price_to' => $listing->price_to,
             'price_type' => $listing->price_type,
             'is_featured' => $listing->is_featured,
+            'is_promoted' => (bool) $listing->is_promoted,
             'county' => $listing->county?->name,
             'locality' => $listing->locality?->name,
             'cover_url' => $listing->media->first() ? "/storage/{$listing->media->first()->path}" : null,

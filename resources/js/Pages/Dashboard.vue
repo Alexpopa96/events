@@ -9,19 +9,19 @@ import StatusBar from '@/Components/Admin/Dashboard/StatusBar.vue';
 import BarList from '@/Components/Admin/Dashboard/BarList.vue';
 import RevenueChart from '@/Components/Admin/Dashboard/RevenueChart.vue';
 import {
-    Users,
-    Store,
-    Clock,
-    FileText,
-    MessageSquare,
-    ArrowUpRight,
-    TrendingUp,
-    TrendingDown,
-    Star,
-    UserPlus,
-    Inbox,
-    CircleCheck,
-} from '@lucide/vue';
+    IconUsers,
+    IconStorefront,
+    IconClock,
+    IconFileText,
+    IconChat,
+    IconArrowUpRight,
+    IconTrendUp,
+    IconTrendDown,
+    IconStar,
+    IconUserPlus,
+    IconTray,
+    IconCheckCircle,
+} from '@/icons';
 
 const props = defineProps({
     range: { type: Number, default: 30 },
@@ -46,10 +46,10 @@ const SERIES = {
     listings: { label: 'Anunțuri publicate', color: chart[3] },
 };
 
-const kpiIcons = { users: Users, providers: Store, quote_requests: MessageSquare, listings: FileText };
+const kpiIcons = { users: IconUsers, providers: IconStorefront, quote_requests: IconChat, listings: IconFileText };
 const kpiTint = {
     users: 'bg-primary/10 text-primary',
-    providers: 'bg-ivt-violet/10 text-ivt-violet',
+    providers: 'bg-ivt-blue/10 text-ivt-blue',
     quote_requests: 'bg-ivt-teal/15 text-ivt-ink-2',
     listings: 'bg-ivt-ink-2/10 text-ivt-ink-2',
 };
@@ -67,13 +67,13 @@ const setRange = (value) => {
     router.get('/', { range: value }, { preserveScroll: true, preserveState: true, replace: true });
 };
 
-const activityIcons = { user: UserPlus, provider: Store, quote_request: Inbox, listing: FileText, review: Star };
+const activityIcons = { user: IconUserPlus, provider: IconStorefront, quote_request: IconTray, listing: IconFileText, review: IconStar };
 const activityTint = {
     user: 'bg-primary/10 text-primary',
-    provider: 'bg-ivt-violet/10 text-ivt-violet',
+    provider: 'bg-ivt-blue/10 text-ivt-blue',
     quote_request: 'bg-ivt-teal/15 text-ivt-ink-2',
     listing: 'bg-ivt-ink-2/10 text-ivt-ink-2',
-    review: 'bg-ivt-violet/10 text-ivt-violet',
+    review: 'bg-ivt-blue/10 text-ivt-blue',
 };
 
 const timeAgo = (iso) => {
@@ -135,15 +135,15 @@ const reject = (provider) => {
                         v-for="item in attention.filter((a) => a.value)"
                         :key="item.label"
                         :href="item.href"
-                        class="group inline-flex items-center gap-3 rounded-2xl border border-ivt-violet/30 bg-ivt-violet/10 pl-3 pr-4 py-2.5 transition-colors hover:bg-ivt-violet/15"
+                        class="group inline-flex items-center gap-3 rounded-2xl border border-ivt-blue/30 bg-ivt-blue/10 pl-3 pr-4 py-2.5 transition-colors hover:bg-ivt-blue/15"
                     >
-                        <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-white text-ivt-violet"><Clock class="w-4 h-4" /></span>
+                        <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-white text-ivt-blue"><IconClock class="w-4 h-4" /></span>
                         <span class="text-sm text-ivt-ink"><span class="font-semibold">{{ item.value }}</span> {{ item.label.toLowerCase() }}</span>
-                        <ArrowUpRight class="w-4 h-4 text-ivt-ink-soft/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                        <IconArrowUpRight class="w-4 h-4 text-ivt-ink-soft/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                     </Link>
                 </template>
                 <div v-else class="inline-flex items-center gap-2.5 rounded-2xl border border-success-200 bg-success-50 px-4 py-2.5 text-sm text-success-800">
-                    <CircleCheck class="w-4 h-4" /> Nimic de moderat acum. Ești la zi.
+                    <IconCheckCircle class="w-4 h-4" /> Nimic de moderat acum. Ești la zi.
                 </div>
             </div>
 
@@ -167,7 +167,7 @@ const reject = (provider) => {
                         >
                             <template v-if="kpi.change === null">+{{ kpi.value }} noi</template>
                             <template v-else>
-                                <component :is="kpi.change >= 0 ? TrendingUp : TrendingDown" class="w-3 h-3" />
+                                <component :is="kpi.change >= 0 ? IconTrendUp : IconTrendDown" class="w-3 h-3" />
                                 {{ kpi.change > 0 ? '+' : '' }}{{ kpi.change }}%
                             </template>
                         </span>
@@ -253,7 +253,7 @@ const reject = (provider) => {
                             <p class="text-xs text-ivt-ink-soft mt-0.5">Cele mai recente {{ pendingProviders.length }} cereri</p>
                         </div>
                         <Link href="/administration/providers" class="text-xs font-medium text-primary hover:text-ivt-ink inline-flex items-center gap-1">
-                            Vezi toate <ArrowUpRight class="w-3.5 h-3.5" />
+                            Vezi toate <IconArrowUpRight class="w-3.5 h-3.5" />
                         </Link>
                     </div>
                     <ul class="divide-y divide-ivt-line">
@@ -261,7 +261,7 @@ const reject = (provider) => {
                             <p class="text-sm font-medium text-ivt-ink truncate">{{ provider.company_name }}</p>
                             <p class="text-xs text-ivt-ink-soft truncate">{{ provider.user?.name }} · {{ provider.user?.email }}</p>
                             <div class="flex items-center gap-2 mt-2.5">
-                                <button type="button" @click="approve(provider)" class="px-3 py-1.5 text-xs font-semibold text-white bg-brand rounded-lg hover:brightness-110 hover:shadow-glow-violet transition-colors">Aprobă</button>
+                                <button type="button" @click="approve(provider)" class="px-3 py-1.5 text-xs font-semibold text-white bg-brand rounded-lg hover:brightness-110 hover:shadow-glow-blue transition-colors">Aprobă</button>
                                 <button type="button" @click="reject(provider)" class="px-3 py-1.5 text-xs font-semibold text-danger-600 bg-danger-50 rounded-lg hover:bg-danger-100 transition-colors">Respinge</button>
                             </div>
                         </li>

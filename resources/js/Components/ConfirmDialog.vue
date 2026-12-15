@@ -1,6 +1,6 @@
 <script setup>
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue';
-import { ExclamationTriangleIcon } from '@heroicons/vue/24/outline';
+import { IconWarning, IconCircleNotch } from '@/icons';
 
 const show = defineModel('show', { default: false });
 
@@ -46,11 +46,12 @@ const close = () => {
                                 'bg-primary/10 text-primary': variant !== 'danger',
                             }"
                         >
-                            <ExclamationTriangleIcon class="h-6 w-6" />
+                            <IconWarning class="h-6 w-6" />
                         </span>
 
                         <h2 class="mt-4 font-display text-lg text-ivt-ink">{{ title }}</h2>
                         <p v-if="message" class="mt-2 text-sm leading-relaxed text-ivt-ink-soft">{{ message }}</p>
+                        <slot />
 
                         <div class="mt-6 flex gap-3">
                             <button
@@ -71,10 +72,7 @@ const close = () => {
                                     'bg-primary hover:bg-primary-bright': variant !== 'danger',
                                 }"
                             >
-                                <svg v-if="processing" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                </svg>
+                                <IconCircleNotch v-if="processing" class="h-4 w-4 animate-spin" />
                                 {{ confirmLabel }}
                             </button>
                         </div>

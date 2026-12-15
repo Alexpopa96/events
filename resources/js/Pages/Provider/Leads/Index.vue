@@ -1,31 +1,14 @@
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import RichContent from '@/Components/RichContent.vue';
+import DatePickerModal from '@/Components/DatePickerModal.vue';
+import { computed, onBeforeUnmount, ref, watch, onMounted } from 'vue';
 import { router, useForm } from '@inertiajs/vue3';
-import { useToast } from 'vue-toastification';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
 import ChatThread from '@/Components/Messages/ChatThread.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import { usePolling } from '@/Composables/usePolling';
-import {
-    ArrowLeftIcon,
-    BanknotesIcon,
-    BuildingStorefrontIcon,
-    CalendarIcon,
-    CheckCircleIcon,
-    ChatBubbleLeftRightIcon,
-    ClockIcon,
-    CurrencyDollarIcon,
-    EnvelopeIcon,
-    InboxIcon,
-    MagnifyingGlassIcon,
-    MapPinIcon,
-    PhoneIcon,
-    SparklesIcon,
-    TrashIcon,
-    XMarkIcon,
-} from '@heroicons/vue/24/outline';
+import { IconArrowLeft, IconMoney, IconStorefront, IconCalendarBlank, IconCheckCircle, IconChats, IconClock, IconCurrency, IconEnvelope, IconTray, IconMagnifyingGlass, IconMapPin, IconPhone, IconSparkle, IconTrash, IconX, IconCircleNotch } from '@/icons';
 
-const toast = useToast();
 
 const props = defineProps({
     leads: Array,
@@ -95,6 +78,7 @@ const backToList = () => {
 
 const initials = (name) => (name || '?')
     .split(' ')
+    .filter((part) => /^[\p{L}\p{N}]/u.test(part))
     .map((part) => part[0])
     .slice(0, 2)
     .join('')
@@ -103,9 +87,9 @@ const initials = (name) => (name || '?')
 const place = (lead) => [lead.city, lead.county].filter(Boolean).join(', ');
 
 const details = (lead) => [
-    { label: 'Locație', value: place(lead), icon: MapPinIcon },
-    { label: 'Data evenimentului', value: lead.event_date, icon: CalendarIcon },
-    { label: 'Buget', value: lead.budget_range, icon: BanknotesIcon },
+    { label: 'Locație', value: place(lead), icon: IconMapPin },
+    { label: 'Data evenimentului', value: lead.event_date, icon: IconCalendarBlank },
+    { label: 'Buget', value: lead.budget_range, icon: IconMoney },
 ].filter((item) => item.value);
 
 const quickReplies = [
@@ -116,14 +100,21 @@ const quickReplies = [
 ];
 
 /* ---------- contact tabs ---------- */
-const tabs = [
-    { key: 'call', label: 'Apel', icon: PhoneIcon },
-    { key: 'email', label: 'Email', icon: EnvelopeIcon },
-    { key: 'chat', label: 'Chat', icon: ChatBubbleLeftRightIcon },
-    { key: 'offer', label: 'Ofertă', icon: CurrencyDollarIcon },
+const allTabs = [
+    { key: 'call', label: 'Apel', icon: IconPhone },
+    { key: 'email', label: 'Email', icon: IconEnvelope },
+    { key: 'chat', label: 'Chat', icon: IconChats },
+    { key: 'offer', label: 'Ofertă', icon: IconCurrency },
 ];
 
-const tab = ref(props.tab);
+// A client who asked for platform-only contact has no phone or email to show.
+const tabs = computed(() => (current.value?.platform_only ? allTabs.filter((item) => !['call', 'email'].includes(item.key)) : allTabs));
+
+const pickedTab = ref(props.tab);
+const tab = computed({
+    get: () => (tabs.value.some((item) => item.key === pickedTab.value) ? pickedTab.value : 'chat'),
+    set: (key) => { pickedTab.value = key; },
+});
 
 // A lead can be chatted with when the client has an account and the provider has a
 // published listing in that category (the thread hangs off one of those listings).
@@ -171,6 +162,11 @@ watch(search, () => {
 });
 onBeforeUnmount(() => clearTimeout(searchTimer));
 
+// The chat tab can be the default (platform-only client), with its thread not loaded yet.
+onMounted(() => {
+    if (tab.value === 'chat' && canChat.value && !thread.value) sync();
+});
+
 // New messages arrive instantly over the socket (see ChatThread); this is now just
 // a safety net — and it's what re-marks the open thread as read, every 20s instead of 5s.
 usePolling(() => tab.value === 'chat' && canChat.value && sync(), 20000, () => tab.value === 'chat');
@@ -189,17 +185,17 @@ const statuses = (lead) => {
     const out = [];
 
     if (thread?.unread) {
-        out.push({ key: 'unread', label: `${thread.unread} ${thread.unread === 1 ? 'mesaj nou' : 'mesaje noi'}`, class: 'bg-primary text-white', icon: ChatBubbleLeftRightIcon });
+        out.push({ key: 'unread', label: `${thread.unread} ${thread.unread === 1 ? 'mesaj nou' : 'mesaje noi'}`, class: 'bg-primary text-white', icon: IconChats });
     } else if (thread?.last_from === 'client') {
-        out.push({ key: 'reply', label: 'De răspuns', class: 'bg-warning-100 text-warning-700', icon: ChatBubbleLeftRightIcon });
+        out.push({ key: 'reply', label: 'De răspuns', class: 'bg-warning-100 text-warning-700', icon: IconChats });
     } else if (thread?.last_from === 'me') {
-        out.push({ key: 'waiting', label: 'Așteaptă răspuns', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: ClockIcon });
+        out.push({ key: 'waiting', label: 'Așteaptă răspuns', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: IconClock });
     }
 
     if (lead.contacted) {
-        out.push({ key: 'contacted', label: 'Contactat', class: 'bg-success-100 text-success-700', icon: CheckCircleIcon });
+        out.push({ key: 'contacted', label: 'Contactat', class: 'bg-success-100 text-success-700', icon: IconCheckCircle });
     } else if (!thread) {
-        out.push({ key: 'new', label: 'Nouă', class: 'bg-ivt-violet/15 text-ivt-violet', icon: SparklesIcon });
+        out.push({ key: 'new', label: 'Nouă', class: 'bg-ivt-blue/15 text-ivt-blue', icon: IconSparkle });
     }
 
     if (lead.offer) {
@@ -211,15 +207,18 @@ const statuses = (lead) => {
 
 /* ---------- offer form ---------- */
 const offerStatusMeta = {
-    sent: { key: 'offer-sent', label: 'Ofertă trimisă', class: 'bg-primary/10 text-primary', icon: CurrencyDollarIcon },
-    viewed: { key: 'offer-viewed', label: 'Ofertă văzută', class: 'bg-primary/10 text-primary', icon: CurrencyDollarIcon },
-    accepted: { key: 'offer-accepted', label: 'Ofertă acceptată', class: 'bg-success-100 text-success-700', icon: CheckCircleIcon },
-    declined: { key: 'offer-declined', label: 'Ofertă refuzată', class: 'bg-danger-100 text-danger-700', icon: XMarkIcon },
-    withdrawn: { key: 'offer-withdrawn', label: 'Ofertă retrasă', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: XMarkIcon },
-    expired: { key: 'offer-expired', label: 'Ofertă expirată', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: ClockIcon },
+    sent: { key: 'offer-sent', label: 'Ofertă trimisă', class: 'bg-primary/10 text-primary', icon: IconCurrency },
+    viewed: { key: 'offer-viewed', label: 'Ofertă văzută', class: 'bg-primary/10 text-primary', icon: IconCurrency },
+    accepted: { key: 'offer-accepted', label: 'Ofertă acceptată', class: 'bg-success-100 text-success-700', icon: IconCheckCircle },
+    declined: { key: 'offer-declined', label: 'Ofertă refuzată', class: 'bg-danger-100 text-danger-700', icon: IconX },
+    withdrawn: { key: 'offer-withdrawn', label: 'Ofertă retrasă', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: IconX },
+    expired: { key: 'offer-expired', label: 'Ofertă expirată', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: IconClock },
 };
 
 const offerForm = useForm({ listing_id: null, price: null, valid_until: '', includesText: '', message: '' });
+
+const today = new Date();
+today.setHours(0, 0, 0, 0);
 
 // A sensible default validity window: up to the event date when there is one, capped at 14 days out.
 const defaultValidUntil = (lead) => {
@@ -257,7 +256,6 @@ const submitOffer = () => {
         }))
         .post(route('provider.leads.offer.store', current.value.id), {
             preserveScroll: true,
-            onSuccess: () => toast.success(current.value.offer ? 'Oferta a fost actualizată.' : 'Oferta a fost trimisă.'),
         });
 };
 
@@ -274,7 +272,6 @@ const withdrawOffer = () => {
     withdrawingOffer.value = true;
     router.delete(route('provider.offers.destroy', offerToWithdraw.value.id), {
         preserveScroll: true,
-        onSuccess: () => toast.success('Oferta a fost retrasă.'),
         onFinish: () => { withdrawingOffer.value = false; offerToWithdraw.value = null; },
     });
 };
@@ -299,7 +296,7 @@ const markContacted = (lead) => {
     <ProviderLayout title="Cereri de ofertă">
         <div v-if="!hasCategories" class="bg-white border border-ivt-line rounded-2xl p-10 text-center shadow-sm shadow-ivt-ink/5">
             <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ivt-paper-2 text-primary">
-                <BuildingStorefrontIcon class="h-6 w-6" />
+                <IconStorefront class="h-6 w-6" />
             </span>
             <p class="mt-3 text-sm font-medium text-ivt-ink">Publică un anunț mai întâi</p>
             <p class="mt-1 text-sm text-ivt-ink-soft">Publică cel puțin un anunț ca să vezi cererile de ofertă din categoria ta.</p>
@@ -307,7 +304,7 @@ const markContacted = (lead) => {
 
         <div v-else-if="!leads.length" class="bg-white border border-ivt-line rounded-2xl p-10 text-center shadow-sm shadow-ivt-ink/5">
             <span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-ivt-paper-2 text-primary">
-                <InboxIcon class="h-6 w-6" />
+                <IconTray class="h-6 w-6" />
             </span>
             <p class="mt-3 text-sm font-medium text-ivt-ink">Nicio cerere deschisă momentan</p>
             <p class="mt-1 text-sm text-ivt-ink-soft">Te anunțăm imediat ce apare o cerere nouă în categoriile tale.</p>
@@ -321,13 +318,13 @@ const markContacted = (lead) => {
             >
                 <div class="space-y-2.5 border-b border-ivt-line p-3">
                     <div class="relative">
-                        <MagnifyingGlassIcon class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ivt-ink-soft/60" />
+                        <IconMagnifyingGlass class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ivt-ink-soft/60" />
                         <input
                             v-model="search"
                             type="search"
                             placeholder="Caută după nume, oraș, categorie…"
                             aria-label="Caută o cerere"
-                            class="w-full rounded-full border-ivt-line bg-ivt-paper-2 py-2 pl-10 pr-9 text-sm text-ivt-ink placeholder:text-ivt-ink-soft/60 focus:border-primary focus:ring-primary/20 [&::-webkit-search-cancel-button]:appearance-none"
+                            class="w-full rounded-full border-ivt-line bg-white shadow-sm shadow-ivt-ink/5 hover:border-primary/40 py-2 pl-10 pr-9 text-sm text-ivt-ink placeholder:text-ivt-ink-soft/60 focus:border-primary focus:ring-primary/20 [&::-webkit-search-cancel-button]:appearance-none"
                         />
                         <button
                             v-if="search"
@@ -336,7 +333,7 @@ const markContacted = (lead) => {
                             class="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-ivt-ink-soft hover:bg-white hover:text-ivt-ink"
                             aria-label="Șterge căutarea"
                         >
-                            <XMarkIcon class="h-4 w-4" />
+                            <IconX class="h-4 w-4" />
                         </button>
                     </div>
 
@@ -378,7 +375,7 @@ const markContacted = (lead) => {
                                     <span class="truncate text-sm text-ivt-ink" :class="needsAttention(lead) ? 'font-semibold' : 'font-medium'">{{ lead.name }}</span>
                                     <span class="flex-none text-[11px] text-ivt-ink-soft">{{ lead.thread?.last_at ?? lead.created_at }}</span>
                                 </span>
-                                <span class="mt-0.5 block truncate text-xs font-medium text-primary">{{ lead.category }}</span>
+                                <span class="mt-0.5 block truncate text-xs font-medium text-primary">{{ lead.direct ? 'Trimisă ție · ' : '' }}{{ lead.category }}</span>
                                 <span class="mt-1 line-clamp-2 text-xs leading-relaxed" :class="needsAttention(lead) ? 'text-ivt-ink' : 'text-ivt-ink-soft'">{{ lead.message }}</span>
                                 <span class="mt-2 flex flex-wrap gap-1.5">
                                     <span
@@ -407,7 +404,7 @@ const markContacted = (lead) => {
                 <template v-if="current">
                     <div class="border-b border-ivt-line px-5 py-3 lg:hidden">
                         <button type="button" @click="backToList" class="inline-flex items-center gap-1.5 text-sm font-medium text-ivt-ink-soft hover:text-primary">
-                            <ArrowLeftIcon class="h-4 w-4" /> Toate cererile
+                            <IconArrowLeft class="h-4 w-4" /> Toate cererile
                         </button>
                     </div>
 
@@ -434,10 +431,11 @@ const markContacted = (lead) => {
                         </div>
 
                         <span class="mt-5 inline-block rounded-full bg-ivt-paper-2 px-3 py-1 text-xs font-semibold text-primary">{{ current.category }}</span>
+                        <span v-if="current.direct" class="ml-2 mt-5 inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">Trimisă doar ție</span>
 
                         <!-- Message bubble -->
                         <div class="mt-3 rounded-2xl rounded-tl-md bg-ivt-paper-2 px-5 py-4">
-                            <p class="whitespace-pre-line text-[15px] leading-relaxed text-ivt-ink">{{ current.message }}</p>
+                            <RichContent v-if="current.message_html" :html="current.message_html" class="text-[15px] leading-relaxed text-ivt-ink" />
                         </div>
 
                         <!-- Event details -->
@@ -453,9 +451,9 @@ const markContacted = (lead) => {
                         <!-- Contact -->
                         <div class="mt-8 rounded-2xl border border-ivt-line bg-ivt-paper-2/40 p-4 sm:p-5">
                             <p class="flex items-center gap-2 text-sm font-semibold text-ivt-ink">
-                                <ChatBubbleLeftRightIcon class="h-4 w-4 text-primary" /> Contactează clientul
+                                <IconChats class="h-4 w-4 text-primary" /> Contactează clientul
                             </p>
-                            <p class="mt-1 text-xs text-ivt-ink-soft">Platforma nu intermediază rezervarea — contactează clientul direct.</p>
+                            <p class="mt-1 text-xs text-ivt-ink-soft">{{ current.platform_only ? 'Clientul preferă să fie contactat doar prin mesaje în platformă.' : 'Platforma nu intermediază rezervarea — contactează clientul direct.' }}</p>
 
                             <div class="mt-4 flex items-center gap-1 rounded-full bg-ivt-paper-2 p-1" role="tablist">
                                 <button
@@ -479,9 +477,9 @@ const markContacted = (lead) => {
                                     <p class="mt-1 text-2xl font-semibold tabular-nums text-ivt-ink">{{ current.phone }}</p>
                                     <a
                                         :href="`tel:${current.phone}`"
-                                        class="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-violet hover:shadow-glow-primary active:scale-[0.98]"
+                                        class="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:shadow-glow-primary active:scale-[0.98]"
                                     >
-                                        <PhoneIcon class="h-4 w-4" /> Sună acum
+                                        <IconPhone class="h-4 w-4" /> Sună acum
                                     </a>
                                 </template>
                                 <p v-else class="text-sm text-ivt-ink-soft">Clientul nu a lăsat un număr de telefon. Folosește Email sau Chat.</p>
@@ -493,9 +491,9 @@ const markContacted = (lead) => {
                                 <p class="mt-1 break-all text-lg font-semibold text-ivt-ink">{{ current.email }}</p>
                                 <a
                                     :href="mailto(current)"
-                                    class="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-violet hover:shadow-glow-primary active:scale-[0.98]"
+                                    class="mt-4 inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:shadow-glow-primary active:scale-[0.98]"
                                 >
-                                    <EnvelopeIcon class="h-4 w-4" /> Trimite email
+                                    <IconEnvelope class="h-4 w-4" /> Trimite email
                                 </a>
                             </div>
 
@@ -513,7 +511,7 @@ const markContacted = (lead) => {
                                         </template>
                                         <template v-else-if="current.message_listings.length > 1">
                                             <label for="chat-listing" class="flex-none">Din partea anunțului</label>
-                                            <select id="chat-listing" v-model="chatListingId" class="min-w-0 flex-1 rounded-full border-ivt-line bg-ivt-paper-2 py-1 pl-3 pr-8 text-xs font-medium text-ivt-ink focus:border-primary focus:ring-primary/20">
+                                            <select id="chat-listing" v-model="chatListingId" class="min-w-0 flex-1 rounded-full border-ivt-line bg-white shadow-sm shadow-ivt-ink/5 hover:border-primary/40 py-1 pl-3 pr-8 text-xs font-medium text-ivt-ink focus:border-primary focus:ring-primary/20">
                                                 <option v-for="listing in current.message_listings" :key="listing.id" :value="listing.id">{{ listing.title }}</option>
                                             </select>
                                         </template>
@@ -560,7 +558,7 @@ const markContacted = (lead) => {
                                         </div>
                                         <ul v-if="current.offer.includes.length" class="mt-3 space-y-1 text-sm text-ivt-ink-soft">
                                             <li v-for="line in current.offer.includes" :key="line" class="flex items-start gap-1.5">
-                                                <CheckCircleIcon class="mt-0.5 h-4 w-4 flex-none text-primary" /> {{ line }}
+                                                <IconCheckCircle class="mt-0.5 h-4 w-4 flex-none text-primary" /> {{ line }}
                                             </li>
                                         </ul>
                                         <p v-if="current.offer.message" class="mt-3 whitespace-pre-line text-sm text-ivt-ink-soft">{{ current.offer.message }}</p>
@@ -598,14 +596,16 @@ const markContacted = (lead) => {
 
                                     <div class="mt-4">
                                         <label for="offer-valid" class="mb-1.5 block text-sm font-medium text-ivt-ink">Valabilă până la</label>
-                                        <input
-                                            id="offer-valid"
-                                            v-model="offerForm.valid_until"
-                                            type="date"
-                                            :min="new Date().toISOString().slice(0, 10)"
-                                            :max="current.event_date_iso || undefined"
-                                            class="w-full rounded-xl border-ivt-line text-sm text-ivt-ink focus:border-primary focus:ring-primary sm:w-56"
-                                        />
+                                        <div class="sm:w-64">
+                                            <DatePickerModal
+                                                id="offer-valid"
+                                                v-model="offerForm.valid_until"
+                                                title="Oferta este valabilă până la"
+                                                :min-date="today"
+                                                :max-date="current.event_date_iso ? new Date(`${current.event_date_iso}T00:00`) : null"
+                                                button-class="rounded-xl border border-ivt-line bg-white py-2.5 pr-3 text-sm text-ivt-ink hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10"
+                                            />
+                                        </div>
                                         <p v-if="offerForm.errors.valid_until" class="mt-1 text-xs text-danger-600">{{ offerForm.errors.valid_until }}</p>
                                     </div>
 
@@ -636,9 +636,9 @@ const markContacted = (lead) => {
                                         <button
                                             type="submit"
                                             :disabled="offerForm.processing"
-                                            class="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-violet disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                            <CurrencyDollarIcon class="h-4 w-4" /> {{ current.offer ? 'Actualizează oferta' : 'Trimite oferta' }}
+                                            <IconCurrency class="h-4 w-4" /> {{ current.offer ? 'Actualizează oferta' : 'Trimite oferta' }}
                                         </button>
                                         <button
                                             v-if="current.offer && current.offer.editable"
@@ -646,7 +646,7 @@ const markContacted = (lead) => {
                                             class="inline-flex items-center gap-1.5 text-sm font-semibold text-danger-600 hover:text-danger-700"
                                             @click="offerToWithdraw = current.offer"
                                         >
-                                            <TrashIcon class="h-4 w-4" /> Retrage oferta
+                                            <IconTrash class="h-4 w-4" /> Retrage oferta
                                         </button>
                                     </div>
                                 </form>
@@ -659,18 +659,15 @@ const markContacted = (lead) => {
                                 @click="markContacted(current)"
                                 class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ivt-ink-soft transition-colors duration-150 hover:text-primary disabled:pointer-events-none disabled:opacity-50"
                             >
-                                <svg v-if="markingContacted === current.id" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                </svg>
-                                <CheckCircleIcon v-else class="h-4 w-4" />
+                                <IconCircleNotch v-if="markingContacted === current.id" class="h-4 w-4 animate-spin" />
+                                <IconCheckCircle v-else class="h-4 w-4" />
                                 Marchează ca și contactat
                             </button>
                         </div>
                     </div>
                 </template>
                 <div v-else class="flex h-full min-h-[16rem] flex-col items-center justify-center px-6 text-center">
-                    <ChatBubbleLeftRightIcon class="h-10 w-10 text-primary/30" />
+                    <IconChats class="h-10 w-10 text-primary/30" />
                     <p class="mt-3 text-sm text-ivt-ink-soft">Selectează o cerere din listă.</p>
                 </div>
             </section>

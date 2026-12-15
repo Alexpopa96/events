@@ -9,7 +9,10 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote')->hourly();
 
 Schedule::command('subscriptions:notify-expiring')->dailyAt('09:00');
+Schedule::command('subscriptions:expire')->hourly();
 Schedule::command('saved-searches:notify')->dailyAt('08:00');
+// After the saved searches, so a listing is announced by one of them only.
+Schedule::command('client-events:notify')->dailyAt('08:30');
 // The tracked dates enter AccuWeather's 15-day window on Oct 29 and the last one is Nov 15.
 Schedule::command('weather:sync')->dailyAt('07:00')
     ->when(fn () => now()->between('2026-10-29 00:00', '2026-11-15 23:59'));

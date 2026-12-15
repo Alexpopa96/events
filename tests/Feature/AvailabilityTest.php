@@ -246,10 +246,50 @@ class AvailabilityTest extends TestCase
     {
         $provider = $this->makeProvider();
         $listing = $this->makeListing($provider);
+        $listing->update(['shows_availability' => true, 'availability_note' => 'Avans 30%.']);
         $date = now()->addDays(15)->toDateString();
         AvailabilityBlock::create(['provider_profile_id' => $provider->providerProfile->id, 'date' => $date]);
 
         $this->get(route('listings.show', $listing->slug))
-            ->assertInertia(fn (Assert $page) => $page->where('unavailableDates', [$date]));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('unavailableDates', [$date])
+                ->where('listing.availability_note', 'Avans 30%.'));
+    }
+
+    public function test_calendar_stays_hidden_until_the_listing_turns_it_on(): void
+    {
+        $provider = $this->makeProvider();
+        $listing = $this->makeListing($provider);
+        AvailabilityBlock::create(['provider_profile_id' => $provider->providerProfile->id, 'date' => now()->addDays(15)->toDateString()]);
+
+        $this->get(route('listings.show', $listing->slug))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('listing.shows_availability', false)
+                ->where('unavailableDates', []));
+
+        $this->get(route('providers.show', $provider->providerProfile->slug))
+            ->assertInertia(fn (Assert $page) => $page->where('showsAvailability', false));
+    }
+
+    public function test_provider_turns_the_calendar_on_and_adds_a_note_per_listing(): void
+    {
+        $provider = $this->makeProvider();
+        $provider->forceFill(['email_verified_at' => now()])->save();
+        $listing = $this->makeListing($provider);
+
+        $this->actingAs($provider)->put(route('provider.listings.update', $listing), [
+            'title' => $listing->title,
+            'category_id' => $listing->category_id,
+            'price_type' => 'on_request',
+            'county_id' => $this->county->id,
+            'locality_id' => $this->locality->id,
+            'action' => 'save',
+            'shows_availability' => true,
+            'availability_note' => 'Avans 30%.',
+        ])->assertSessionHasNoErrors();
+
+        $listing->refresh();
+        $this->assertTrue($listing->shows_availability);
+        $this->assertSame('Avans 30%.', $listing->availability_note);
     }
 }

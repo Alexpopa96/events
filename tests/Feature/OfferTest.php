@@ -123,6 +123,8 @@ class OfferTest extends TestCase
     public function test_provider_can_only_offer_from_their_own_published_listing_in_the_right_category(): void
     {
         $provider = $this->makeProvider();
+        // Without a published listing in the category the lead is not theirs to answer at all.
+        $this->makeListing($provider);
         $client = $this->makeClient();
         $lead = $this->makeLead($client);
 

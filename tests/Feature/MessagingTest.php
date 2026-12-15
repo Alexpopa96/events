@@ -161,6 +161,19 @@ class MessagingTest extends TestCase
         $this->assertSame(0, Inbox::unreadCount($this->client));
     }
 
+    public function test_conversation_list_says_whether_the_last_message_was_read(): void
+    {
+        $this->actingAs($this->client)->post(route('listings.messages.start', $this->listing->slug), ['body' => 'Bună ziua']);
+
+        $seen = fn (bool $expected) => $this->actingAs($this->client)
+            ->get(route('messages.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('conversations.0.last_message.seen', $expected));
+
+        $seen(false);
+        $this->actingAs($this->provider)->get(route('provider.messages.index', Conversation::first()));
+        $seen(true);
+    }
+
     public function test_a_message_arriving_right_after_reading_is_still_unread(): void
     {
         $this->actingAs($this->client)->post(route('listings.messages.start', $this->listing->slug), ['body' => 'Prima']);

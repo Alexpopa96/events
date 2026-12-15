@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Administration\Providers;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\ProviderProfile;
+use App\Models\SubscriptionPlan;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -49,7 +51,7 @@ class Show extends Controller
                 'anaf_verified_at' => $provider->anaf_verified_at?->format('d.m.Y H:i'),
                 'anaf_status' => $provider->anaf_status,
                 'slug' => $provider->slug,
-                'description' => $provider->description,
+                'description_html' => RichText::html($provider->description),
                 'phone' => $provider->phone,
                 'whatsapp' => $provider->whatsapp,
                 'email' => $provider->email,
@@ -71,17 +73,13 @@ class Show extends Controller
                 'average_rating' => $provider->averageRating(),
                 'reviews_count' => $provider->reviews()->where('status', 'approved')->count(),
                 'user' => $provider->user?->only(['id', 'name', 'email']),
-                'subscription' => $provider->currentSubscription ? [
-                    'plan_name' => $provider->currentSubscription->plan?->name,
-                    'status' => $provider->currentSubscription->status,
-                    'starts_at' => $provider->currentSubscription->starts_at?->format('d.m.Y'),
-                    'ends_at' => $provider->currentSubscription->ends_at?->format('d.m.Y'),
-                ] : null,
+                'subscription' => $provider->currentSubscription?->toAdminArray(),
             ],
             'listings' => $listings,
             'listingCounts' => $listingCounts,
             'reviews' => $reviews,
             'invoices' => $invoices,
+            'plans' => SubscriptionPlan::where('is_active', true)->orderBy('position')->get(['id', 'name']),
         ]);
     }
 }

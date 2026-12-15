@@ -15,7 +15,7 @@ class Start extends Controller
 {
     public function __invoke(Request $request, Listing $listing): RedirectResponse
     {
-        abort_unless($listing->status === 'published', 404);
+        abort_unless($listing->isPubliclyVisible(), 404);
 
         $user = $request->user();
 

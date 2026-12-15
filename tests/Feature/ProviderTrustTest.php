@@ -73,6 +73,7 @@ class ProviderTrustTest extends TestCase
         $this->post(route('register'), [
             'name' => 'Ana Pop',
             'email' => 'ana@example.com',
+            'phone' => '0722 123 457',
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'cui' => '12345678',

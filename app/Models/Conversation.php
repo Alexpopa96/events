@@ -79,7 +79,7 @@ class Conversation extends Model
         $this->forceFill(["{$side}_last_read_id" => $lastReadId])->save();
 
         if ($lastReadId > 0) {
-            broadcast(new ConversationRead($this, $side, $lastReadId))->toOthers();
+            $this->broadcastQuietly(new ConversationRead($this, $side, $lastReadId));
         }
     }
 
@@ -92,9 +92,21 @@ class Conversation extends Model
 
         $this->forceFill(['last_message_at' => now(), "{$side}_last_read_id" => $message->id])->save();
 
-        broadcast(new MessageSent($message->setRelation('conversation', $this->loadMissing('providerProfile'))))->toOthers();
+        $this->broadcastQuietly(new MessageSent($message->setRelation('conversation', $this->loadMissing('providerProfile'))));
 
         return $message;
+    }
+
+    /**
+     * Live updates are best effort: the change is already saved, so an unreachable
+     * websocket server is reported instead of failing the request.
+     */
+    private function broadcastQuietly(object $event): void
+    {
+        // The broadcast is sent when the pending object is destroyed, so it must not leave the closure.
+        rescue(function () use ($event): void {
+            broadcast($event)->toOthers();
+        });
     }
 
     /**

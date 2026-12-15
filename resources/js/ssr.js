@@ -6,7 +6,7 @@ import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { ZiggyVue, route } from '../../vendor/tightenco/ziggy';
 import directives from './directives';
 
-const brand = 'Invita';
+const brand = 'EventsHub';
 
 createServer((page) => {
     const ziggy = { ...page.props.ziggy, location: new URL(page.props.ziggy.location) };

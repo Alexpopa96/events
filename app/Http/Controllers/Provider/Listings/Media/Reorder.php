@@ -23,6 +23,6 @@ class Reorder extends Controller
             $listing->media()->where('id', $mediaId)->update(['position' => $position]);
         }
 
-        return back();
+        return back()->with('success', ['message' => 'Ordinea fotografiilor a fost salvată.']);
     }
 }

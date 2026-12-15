@@ -110,7 +110,7 @@ class SavedSearchTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('SavedSearches/Index')
                 ->has('savedSearches', 1)
-                ->where('savedSearches.0.summary', 'dj · sub 1.500 lei'));
+                ->where('savedSearches.0.summary', 'DJ · sub 1.500 lei'));
     }
 
     public function test_limit_of_saved_searches_per_user(): void

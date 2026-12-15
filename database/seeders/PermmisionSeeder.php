@@ -37,6 +37,9 @@ class PermmisionSeeder extends Seeder
             ['name' => 'edit subscription plans', 'group' => 'subscriptions', 'parent' => 'administration'],
             ['name' => 'manage provider subscription', 'group' => 'subscriptions', 'parent' => 'administration'],
 
+            // Platform configuration
+            ['name' => 'manage platform settings', 'group' => 'settings', 'parent' => 'administration'],
+
             // Marketplace: moderation
             ['name' => 'moderate listings', 'group' => 'moderation', 'parent' => 'administration'],
             ['name' => 'moderate reviews', 'group' => 'moderation', 'parent' => 'administration'],
@@ -69,7 +72,7 @@ class PermmisionSeeder extends Seeder
             if ($role->name === 'admin') {
                 $role->syncPermissions(Permission::whereIn('group', [
                     'dashboard', 'administration', 'users', 'roles', 'permissions',
-                    'categories', 'subscriptions', 'moderation', 'leads',
+                    'categories', 'subscriptions', 'moderation', 'leads', 'settings',
                 ])->pluck('id'));
             } elseif ($role->name === 'supervisor') {
                 $role->syncPermissions(Permission::whereIn('group', [

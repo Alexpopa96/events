@@ -7,6 +7,7 @@ use App\Actions\Fortify\RedirectIfEmailTwoFactor;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\UpdateUserPassword;
 use App\Actions\Fortify\UpdateUserProfileInformation;
+use App\Http\Responses\ProviderRegisterResponse;
 use App\Models\County;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -19,6 +20,7 @@ use Inertia\Inertia;
 use Laravel\Fortify\Actions\AttemptToAuthenticate;
 use Laravel\Fortify\Actions\CanonicalizeUsername;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
+use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -28,7 +30,8 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Fortify binds its own response first; this one replaces it.
+        $this->app->singleton(RegisterResponse::class, ProviderRegisterResponse::class);
     }
 
     /**

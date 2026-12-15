@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import debounce from 'lodash/debounce';
-import { Search, Star, Check, X, ArrowUpRight } from '@lucide/vue';
+import { IconMagnifyingGlass, IconStar, IconCheck, IconX, IconArrowUpRight } from '@/icons';
 import Layout from '@/Layouts/Layout.vue';
 import Pagination from '@/Components/Pagination.vue';
 import StatusBadge from '@/Components/Admin/StatusBadge.vue';
@@ -68,7 +68,7 @@ const moderate = (review, action) => {
                 </div>
 
                 <div class="relative w-full lg:w-72">
-                    <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ivt-ink-soft/50" />
+                    <IconMagnifyingGlass class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ivt-ink-soft/50" />
                     <input
                         v-model="search"
                         type="text"
@@ -88,8 +88,8 @@ const moderate = (review, action) => {
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2.5">
                                 <p class="text-sm font-semibold text-ivt-ink">{{ review.author }}</p>
-                                <span class="inline-flex items-center gap-1 rounded-full bg-ivt-violet/15 px-2 py-0.5 text-xs font-semibold text-ivt-violet">
-                                    <Star class="h-3 w-3 fill-current" /> {{ review.rating }}/5
+                                <span class="inline-flex items-center gap-1 rounded-full bg-ivt-blue/15 px-2 py-0.5 text-xs font-semibold text-ivt-blue">
+                                    <IconStar class="h-3 w-3 [&_path]:fill-current" /> {{ review.rating }}/5
                                 </span>
                                 <StatusBadge :status="review.status" />
                             </div>
@@ -103,10 +103,10 @@ const moderate = (review, action) => {
                                 v-if="review.status !== 'approved'"
                                 type="button"
                                 :disabled="busyId === review.id"
-                                class="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:brightness-110 hover:shadow-glow-violet disabled:opacity-50"
+                                class="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:brightness-110 hover:shadow-glow-blue disabled:opacity-50"
                                 @click="moderate(review, 'approve')"
                             >
-                                <Check class="h-3.5 w-3.5" /> Aprobă
+                                <IconCheck class="h-3.5 w-3.5" /> Aprobă
                             </button>
                             <button
                                 v-if="review.status !== 'rejected'"
@@ -115,7 +115,7 @@ const moderate = (review, action) => {
                                 class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-danger-600 ring-1 ring-danger-200 transition-colors hover:bg-danger-50 disabled:opacity-50"
                                 @click="moderate(review, 'reject')"
                             >
-                                <X class="h-3.5 w-3.5" /> Respinge
+                                <IconX class="h-3.5 w-3.5" /> Respinge
                             </button>
                         </div>
                     </div>
@@ -126,10 +126,10 @@ const moderate = (review, action) => {
                     <p class="mt-3 flex flex-wrap items-center gap-x-1.5 text-xs text-ivt-ink-soft">
                         Pentru
                         <Link
-                            v-if="review.listing_slug"
-                            :href="route('listings.show', review.listing_slug)"
+                            v-if="review.listing_id && $page.props.auth.can.moderateListings"
+                            :href="route('administration.listings.show', review.listing_id)"
                             class="inline-flex items-center gap-0.5 font-semibold text-primary hover:text-ivt-ink"
-                        >{{ review.listing_title }} <ArrowUpRight class="h-3 w-3" /></Link>
+                        >{{ review.listing_title }} <IconArrowUpRight class="h-3 w-3" /></Link>
                         <span v-else class="font-semibold">{{ review.listing_title ?? '—' }}</span>
                         <span v-if="review.provider">· {{ review.provider }}</span>
                     </p>

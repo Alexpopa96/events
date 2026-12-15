@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Provider\Listings;
 
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Models\County;
 use App\Models\Listing;
-use App\Support\EventTypes;
+use App\Support\Listings\CategoryChoice;
+use App\Support\Listings\EventTypeChoice;
+use App\Support\Listings\ServiceArea;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,9 +37,11 @@ class Edit extends Controller
             'listing' => [
                 ...$listing->only([
                     'id', 'title', 'category_id', 'description', 'price_type',
-                    'price_from', 'price_to', 'benefits', 'event_types', 'county_id', 'locality_id',
-                    'status', 'rejection_reason', 'views_count',
+                    'price_from', 'price_to', 'benefits', 'event_types', 'county_id', 'locality_id', 'serves_nationwide',
+                    'shows_availability', 'availability_note',
+                    'status', 'hidden_by_plan', 'rejection_reason', 'views_count',
                 ]),
+                'service_county_ids' => $listing->servedCounties()->pluck('counties.id')->all(),
                 'county' => $listing->county?->only(['id', 'name']),
                 'locality' => $listing->locality?->only(['id', 'name']),
                 'created_at' => $listing->created_at->format('d.m.Y'),
@@ -51,11 +54,10 @@ class Edit extends Controller
                     'position' => $media->position,
                 ]),
             ],
-            'categories' => Category::where('is_active', true)
-                ->orderBy('position')
-                ->get(['id', 'name', 'slug', 'parent_id']),
-            'eventTypes' => EventTypes::options(),
+            'categories' => CategoryChoice::options($profile, $listing->category_id),
+            'eventTypes' => EventTypeChoice::options($profile, $listing->event_types ?? []),
             'counties' => County::orderBy('name')->get(['id', 'name']),
+            'serviceArea' => ServiceArea::limits($profile),
             'mediaLimits' => [
                 'max_photos' => $plan?->max_photos_per_listing,
                 'max_videos' => $plan?->max_videos_per_listing,

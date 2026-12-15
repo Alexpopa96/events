@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
-import { ChatBubbleLeftRightIcon, PaperAirplaneIcon } from '@heroicons/vue/24/outline';
+import { router, usePage } from '@inertiajs/vue3';
+import { IconChats, IconCheck, IconChecks, IconClock, IconPaperPlaneTilt } from '@/icons';
 
 const props = defineProps({
     messages: { type: Array, required: true },
@@ -25,7 +25,8 @@ const props = defineProps({
 const page = usePage();
 const myId = computed(() => page.props.auth.user?.id);
 
-const form = useForm({ body: '' });
+const draft = ref('');
+const errorMessage = ref('');
 const scroller = ref(null);
 const composer = ref(null);
 
@@ -44,10 +45,56 @@ let typingClearTimer = null;
 let typingThrottle = 0;
 let channel = null;
 
+/* ---------- outgoing: shown at once, with a clock until the server has them ---------- */
+const outbox = ref([]);
+let sending = null;
+let nextKey = 0;
+
 const allMessages = computed(() => {
     const seenIds = new Set(props.messages.map((m) => m.id));
-    return [...props.messages, ...liveMessages.value.filter((m) => !seenIds.has(m.id))];
+    return [
+        ...props.messages,
+        ...liveMessages.value.filter((m) => !seenIds.has(m.id)),
+        ...outbox.value.filter((m) => m.thread === props.resetKey),
+    ];
 });
+
+// One at a time: a new Inertia visit would cancel the one still in flight.
+const flush = () => {
+    if (sending) return;
+    const message = outbox.value.find((m) => !m.failed);
+    if (!message) return;
+    sending = message.id;
+
+    let delivered = false;
+    const fail = () => { message.failed = true; };
+
+    router.post(message.url, message.payload, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            delivered = true;
+            outbox.value = outbox.value.filter((m) => m.id !== message.id);
+        },
+        onError: (errors) => { errorMessage.value = errors.body || errors.listing_id || ''; },
+        // Returning false keeps Inertia's error overlay away; the clock says it all.
+        onHttpException: () => { fail(); return false; },
+        onNetworkError: () => { fail(); return false; },
+        onFinish: () => {
+            if (!delivered) fail();
+            sending = null;
+            flush();
+        },
+    });
+};
+
+const retry = (message) => {
+    if (!message.failed) return;
+    errorMessage.value = '';
+    message.failed = false;
+    flush();
+};
+const retryAll = () => outbox.value.forEach(retry);
 
 const subscribe = (id) => {
     if (!id || !window.Echo) return;
@@ -124,21 +171,31 @@ const resize = () => nextTick(() => {
 });
 
 const send = () => {
-    if (props.disabled || !form.body.trim() || form.processing) return;
+    const body = draft.value.trim();
+    if (props.disabled || !body) return;
 
-    form.transform((data) => ({ ...data, ...props.extra })).post(props.postUrl, {
-        preserveScroll: true,
-        preserveState: true,
-        onSuccess: () => {
-            form.reset();
-            resize();
-            scrollToBottom(true);
-        },
+    const now = new Date();
+    outbox.value.push({
+        id: `pending-${++nextKey}`,
+        body,
+        mine: true,
+        pending: true,
+        failed: false,
+        time: now.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' }),
+        // Written like the server's day labels, so it joins today's group.
+        day: now.toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' }),
+        thread: props.resetKey,
+        url: props.postUrl,
+        payload: { ...props.extra, body },
     });
+    errorMessage.value = '';
+    draft.value = '';
+    resize();
+    flush();
 };
 
 const useQuickReply = (text) => {
-    form.body = form.body ? `${form.body}\n${text}` : text;
+    draft.value = draft.value ? `${draft.value}\n${text}` : text;
     nextTick(() => { composer.value?.focus(); resize(); });
 };
 
@@ -149,11 +206,20 @@ const onKeydown = (event) => {
     }
 };
 
-onMounted(() => scrollToBottom());
+const onViewportResize = () => scrollToBottom();
+onMounted(() => {
+    window.addEventListener('online', retryAll);
+    scrollToBottom();
+    window.visualViewport?.addEventListener('resize', onViewportResize);
+});
+onBeforeUnmount(() => {
+    window.removeEventListener('online', retryAll);
+    window.visualViewport?.removeEventListener('resize', onViewportResize);
+});
 
 watch(() => props.resetKey, () => {
-    form.reset();
-    form.clearErrors();
+    draft.value = '';
+    errorMessage.value = '';
     resize();
     scrollToBottom();
 });
@@ -165,10 +231,10 @@ watch(() => allMessages.value.length, (now, before) => {
 
 <template>
     <div class="flex h-full min-h-0 flex-col">
-        <div ref="scroller" class="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-gradient-to-b from-primary/[0.04] to-primary/[0.02] px-4 py-5 [scrollbar-width:thin] sm:px-6">
+        <div ref="scroller" class="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain bg-gradient-to-b from-primary/[0.04] to-primary/[0.02] px-4 py-5 [scrollbar-width:thin] sm:px-6">
             <div v-if="!allMessages.length" class="flex h-full flex-col items-center justify-center px-6 text-center">
                 <span class="flex h-14 w-14 items-center justify-center rounded-full bg-white text-primary shadow-lg shadow-primary/10 ring-1 ring-primary/10">
-                    <ChatBubbleLeftRightIcon class="h-7 w-7" />
+                    <IconChats class="h-7 w-7" />
                 </span>
                 <p class="mt-3 text-sm text-ivt-ink-soft">{{ emptyText }}</p>
             </div>
@@ -184,10 +250,18 @@ watch(() => allMessages.value.length, (now, before) => {
                             ? 'rounded-3xl rounded-br-lg bg-gradient-to-br from-primary to-primary-bright text-white shadow-md shadow-primary/20'
                             : 'rounded-3xl rounded-bl-lg bg-white text-ivt-ink shadow-sm shadow-ivt-ink/5 ring-1 ring-ivt-line'"
                     >
-                        <p class="whitespace-pre-line break-words text-sm leading-relaxed">{{ message.body }}</p>
-                        <p class="mt-1 flex items-center justify-end gap-1 text-right text-[10px]" :class="message.mine ? 'text-white/70' : 'text-ivt-ink-soft/70'">
-                            {{ message.time }}<span v-if="isSeen(message)">· Văzut</span>
+                        <p class="whitespace-pre-line break-words text-sm leading-relaxed max-sm:text-[17px]">{{ message.body }}</p>
+                        <p class="mt-1 flex items-center justify-end gap-1 text-right text-[10px] max-sm:text-[12px]" :class="message.mine ? 'text-white/70' : 'text-ivt-ink-soft/70'">
+                            {{ message.time }}
+                            <template v-if="message.mine">
+                                <IconClock v-if="message.pending" class="h-3 w-3" :aria-label="message.failed ? 'Netrimis' : 'Se trimite'" role="img" />
+                                <IconChecks v-else-if="isSeen(message)" class="h-4 w-4 text-success-300" aria-label="Văzut" role="img" />
+                                <IconCheck v-else class="h-3.5 w-3.5" aria-label="Trimis" role="img" />
+                            </template>
                         </p>
+                        <button v-if="message.failed" type="button" class="mt-1 block text-[11px] font-semibold text-white underline max-sm:text-[13px]" @click="retry(message)">
+                            Netrimis · Reîncearcă
+                        </button>
                     </div>
                 </div>
             </template>
@@ -201,7 +275,7 @@ watch(() => allMessages.value.length, (now, before) => {
             </div>
         </div>
 
-        <form @submit.prevent="send" class="border-t border-ivt-line bg-white p-3 sm:p-4">
+        <form @submit.prevent="send" class="border-t border-ivt-line bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
             <div v-if="quickReplies.length" class="mb-2.5 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
                 <button
                     v-for="reply in quickReplies"
@@ -214,26 +288,26 @@ watch(() => allMessages.value.length, (now, before) => {
                     {{ reply }}
                 </button>
             </div>
-            <p v-if="form.errors.body || form.errors.listing_id" class="mb-2 px-2 text-xs text-primary">{{ form.errors.body || form.errors.listing_id }}</p>
+            <p v-if="errorMessage" class="mb-2 px-2 text-xs text-primary">{{ errorMessage }}</p>
             <div class="flex items-end gap-2 rounded-[1.75rem] bg-primary/5 p-1.5 ring-1 ring-primary/10 transition-shadow duration-150 focus-within:bg-white focus-within:ring-2 focus-within:ring-primary">
                 <textarea
                     ref="composer"
-                    v-model="form.body"
+                    v-model="draft"
                     rows="1"
                     maxlength="2000"
                     :placeholder="placeholder"
                     :disabled="disabled"
                     @keydown="onKeydown"
                     @input="resize(); notifyTyping()"
-                    class="max-h-36 min-h-[2.5rem] flex-1 resize-none border-0 bg-transparent px-3.5 py-2.5 text-sm text-ivt-ink placeholder:text-ivt-ink-soft/60 focus:ring-0"
+                    class="max-h-36 min-h-[2.5rem] flex-1 resize-none border-0 bg-transparent px-3.5 py-2.5 text-sm text-ivt-ink placeholder:text-sm placeholder:text-ivt-ink-soft/60 focus:ring-0"
                 ></textarea>
                 <button
                     type="submit"
-                    :disabled="disabled || form.processing || !form.body.trim()"
-                    class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand text-white shadow-md shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-violet active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+                    :disabled="disabled || !draft.trim()"
+                    class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand text-white shadow-md shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue active:scale-95 disabled:pointer-events-none disabled:opacity-40"
                     aria-label="Trimite"
                 >
-                    <PaperAirplaneIcon class="h-[18px] w-[18px]" />
+                    <IconPaperPlaneTilt class="h-[18px] w-[18px]" />
                 </button>
             </div>
             <p class="mt-1.5 hidden px-3 text-[11px] text-ivt-ink-soft/70 sm:block">Enter trimite · Shift+Enter rând nou</p>

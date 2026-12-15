@@ -1,42 +1,52 @@
 <script setup>
+import RichContent from '@/Components/RichContent.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from '@headlessui/vue';
 import {
-    MapPinIcon,
-    PhoneIcon,
-    EnvelopeIcon,
-    ChatBubbleLeftEllipsisIcon,
-    ShareIcon,
-    GlobeAltIcon,
-    CheckBadgeIcon,
-    EyeIcon,
-    HeartIcon,
-    CalendarIcon,
-    CheckIcon,
-    XMarkIcon,
-    ClockIcon,
-    ChevronLeftIcon,
-    ChevronRightIcon,
-    PlayCircleIcon,
-    BuildingStorefrontIcon,
-    Squares2X2Icon,
-    ChevronUpDownIcon,
-    SparklesIcon,
-    ArrowRightIcon,
-} from '@heroicons/vue/24/outline';
-import { HeartIcon as HeartIconSolid, StarIcon } from '@heroicons/vue/24/solid';
+    IconMapPin,
+    IconPhone,
+    IconEnvelope,
+    IconChatText,
+    IconShare,
+    IconGlobe,
+    IconSealCheck,
+    IconEye,
+    IconHeart,
+    IconCalendarBlank,
+    IconCheck,
+    IconX,
+    IconClock,
+    IconCaretLeft,
+    IconCaretRight,
+    IconPlayCircle,
+    IconStorefront,
+    IconSquaresFour,
+    IconCaretUpDown,
+    IconSparkle,
+    IconArrowRight,
+    IconHeartFilled,
+    IconStarFilled,
+} from '@/icons';
 import ClientLayout from '@/Layouts/ClientLayout.vue';
+import AppHero from '@/Components/App/AppHero.vue';
+import { useAppScreen } from '@/Composables/useAppScreen';
 import DatePickerModal from '@/Components/DatePickerModal.vue';
+import RequestForm from '@/Components/Listing/RequestForm.vue';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
 import { useProviderFavoriteToggle } from '@/Composables/useProviderFavoriteToggle';
+
+const { goBack } = useAppScreen();
 
 const props = defineProps({
     provider: { type: Object, required: true },
     listings: { type: Array, default: () => [] },
     gallery: { type: Array, default: () => [] },
     reviews: { type: Array, default: () => [] },
+    showsAvailability: Boolean,
+    eventTypes: { type: Array, default: () => [] },
+    canContact: Boolean,
     unavailableDates: { type: Array, default: () => [] },
 });
 
@@ -55,6 +65,7 @@ const location = computed(() => [props.provider.locality, props.provider.county]
 
 const initials = (name) => (name || '')
     .split(' ')
+    .filter((part) => /^[\p{L}\p{N}]/u.test(part))
     .map((part) => part[0])
     .slice(0, 2)
     .join('')
@@ -157,16 +168,63 @@ const infoRows = computed(() => [
 </script>
 
 <template>
-    <ClientLayout full-bleed :title="$page.props.seo?.full_title ?? `${provider.company_name} — Invita`">
+    <ClientLayout full-bleed :title="$page.props.seo?.full_title ?? `${provider.company_name} — EventsHub`">
+        <AppHero>
+            <template #top>
+                <div class="safe-top">
+                    <div class="flex items-center justify-between pb-4 pt-1">
+                        <button type="button" class="pressable flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/20" aria-label="Înapoi" @click="goBack">
+                            <IconCaretLeft class="h-5 w-5" stroke-width="2.5" />
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <span v-if="shareCopied" class="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-ivt-ink" role="status">Link copiat</span>
+                            <button type="button" class="pressable flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white ring-1 ring-white/20" aria-label="Distribuie profilul" @click="shareProvider">
+                                <IconShare class="h-5 w-5" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <div class="flex flex-col items-center text-center">
+                <span class="flex h-24 w-24 items-center justify-center overflow-hidden rounded-[30px] bg-white font-display text-2xl font-bold text-primary shadow-ivt-deep ring-4 ring-white/25">
+                    <img v-if="provider.logo_url" :src="provider.logo_url" class="h-full w-full object-cover" alt="" />
+                    <template v-else>{{ initials(provider.company_name) }}</template>
+                </span>
+                <h1 class="mt-3 text-balance font-display text-[28px] font-bold leading-tight text-white">{{ provider.company_name }}</h1>
+                <p v-if="provider.categories.length" class="mt-1 text-[14px] text-white/75">{{ provider.categories.map((category) => category.name).join(' · ') }}</p>
+                <div class="mt-3 flex flex-wrap justify-center gap-2 text-[12.5px] font-semibold text-white">
+                    <span v-if="provider.is_verified" class="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/20"><IconSealCheck class="h-4 w-4 text-ivt-accent-light" /> Verificat ANAF</span>
+                    <span v-if="provider.is_featured" class="inline-flex items-center gap-1 rounded-full bg-ivt-accent-bright px-3 py-1.5 text-ivt-accent-ink"><IconSparkle class="h-4 w-4" /> Premium</span>
+                    <span v-if="location" class="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 ring-1 ring-white/20"><IconMapPin class="h-4 w-4" /> {{ location }}</span>
+                </div>
+            </div>
+
+            <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-2xl bg-white/10 py-2.5 ring-1 ring-white/15">
+                    <p class="flex items-center justify-center gap-1 font-display text-[20px] font-bold text-white"><IconStarFilled class="h-4 w-4 text-ivt-accent-bright" /> {{ provider.rating ?? '—' }}</p>
+                    <p class="text-[12px] text-white/70">rating</p>
+                </div>
+                <div class="rounded-2xl bg-white/10 py-2.5 ring-1 ring-white/15">
+                    <p class="font-display text-[20px] font-bold text-white">{{ provider.reviews_count }}</p>
+                    <p class="text-[12px] text-white/70">recenzii</p>
+                </div>
+                <div class="rounded-2xl bg-white/10 py-2.5 ring-1 ring-white/15">
+                    <p class="font-display text-[20px] font-bold text-white">{{ provider.listings_count }}</p>
+                    <p class="text-[12px] text-white/70">anunțuri</p>
+                </div>
+            </div>
+        </AppHero>
+
         <!-- PROFILE HERO -->
-        <section class="relative z-30 pb-8 pt-8 lg:pb-10 lg:pt-10">
+        <section class="relative z-30 hidden pb-8 pt-8 lg:block lg:pb-10 lg:pt-10">
             <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                 <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
-                <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-violet/15 blur-3xl animate-float-slower" />
+                <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
                 <div class="absolute bottom-0 left-1/3 h-[320px] w-[320px] rounded-full bg-ivt-accent-bright/15 blur-3xl animate-float-slower" />
                 <div
                     class="absolute inset-0 opacity-[0.35]"
-                    style="background-image: radial-gradient(rgba(26,20,51,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
+                    style="background-image: radial-gradient(rgba(11,16,32,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
                 />
             </div>
 
@@ -190,10 +248,10 @@ const infoRows = computed(() => [
                                 {{ provider.listings_count === 1 ? 'anunț activ' : 'anunțuri active' }}<template v-if="provider.categories.length"> · {{ provider.categories.map((category) => category.name).join(', ') }}</template>
                             </p>
                             <span v-if="provider.is_featured" class="inline-flex items-center gap-1 rounded-full bg-ivt-accent-soft px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-ivt-accent-ink">
-                                <SparklesIcon class="h-3.5 w-3.5" /> Premium
+                                <IconSparkle class="h-3.5 w-3.5" /> Premium
                             </span>
                             <span v-if="provider.is_verified" class="inline-flex items-center gap-1 rounded-full border border-ivt-line bg-white/80 px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.06em] text-ivt-teal backdrop-blur" title="CUI confirmat la ANAF">
-                                <CheckBadgeIcon class="h-3.5 w-3.5" /> Verificat ANAF
+                                <IconSealCheck class="h-3.5 w-3.5" /> Verificat ANAF
                             </span>
                         </div>
 
@@ -207,23 +265,23 @@ const infoRows = computed(() => [
                             </span>
                         </h1>
 
-                        <p v-if="provider.description" class="mt-6 max-w-[560px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p v-if="provider.description" class="mt-6 line-clamp-4 max-w-[560px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
                             {{ provider.description }}
                         </p>
 
                         <div class="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ivt-ink-soft">
                             <span v-if="provider.rating" class="inline-flex items-center gap-1.5 font-semibold text-ivt-ink">
-                                <StarIcon class="h-4 w-4 text-ivt-accent-bright" /> {{ provider.rating }}
+                                <IconStarFilled class="h-4 w-4 text-ivt-accent-bright" /> {{ provider.rating }}
                                 <span class="font-normal text-ivt-ink-faint">({{ provider.reviews_count }} recenzii)</span>
                             </span>
                             <span v-if="location" class="inline-flex items-center gap-1.5">
-                                <MapPinIcon class="h-4 w-4 text-primary" /> {{ location }}
+                                <IconMapPin class="h-4 w-4 text-primary" /> {{ location }}
                             </span>
                             <span v-if="provider.response_time_label" class="inline-flex items-center gap-1.5">
-                                <ClockIcon class="h-4 w-4 text-ivt-violet" /> {{ provider.response_time_label }}
+                                <IconClock class="h-4 w-4 text-ivt-blue" /> {{ provider.response_time_label }}
                             </span>
                             <span v-if="provider.member_since" class="inline-flex items-center gap-1.5">
-                                <SparklesIcon class="h-4 w-4 text-ivt-violet" /> pe platformă din {{ provider.member_since }}
+                                <IconSparkle class="h-4 w-4 text-ivt-blue" /> pe platformă din {{ provider.member_since }}
                             </span>
                         </div>
                     </div>
@@ -235,19 +293,19 @@ const infoRows = computed(() => [
                             aria-label="Distribuie profilul"
                             class="flex h-12 w-12 items-center justify-center rounded-2xl text-ivt-ink-soft transition-colors hover:bg-ivt-paper-2 hover:text-primary"
                         >
-                            <ShareIcon class="h-5 w-5" />
+                            <IconShare class="h-5 w-5" />
                         </button>
                         <button
                             type="button"
                             @click="toggleFavorite"
                             class="inline-flex h-12 items-center gap-2 rounded-2xl px-4 text-sm font-semibold text-ivt-ink transition-colors hover:bg-ivt-paper-2 hover:text-primary"
                         >
-                            <HeartIconSolid v-if="isFavorited" class="h-5 w-5 text-primary" />
-                            <HeartIcon v-else class="h-5 w-5" />
+                            <IconHeartFilled v-if="isFavorited" class="h-5 w-5 text-primary" />
+                            <IconHeart v-else class="h-5 w-5" />
                             {{ isFavorited ? 'Salvat' : 'Salvează' }}
                         </button>
                         <a href="#contact" class="btn-brand flex-1 justify-center whitespace-nowrap rounded-2xl px-7 py-3.5 text-sm font-bold sm:flex-none">
-                            Contactează <ArrowRightIcon class="h-4 w-4" stroke-width="2.5" />
+                            Contactează <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
                         </a>
                         <Transition
                             enter-from-class="opacity-0 translate-y-1"
@@ -262,7 +320,7 @@ const infoRows = computed(() => [
             </div>
         </section>
 
-        <div class="mx-auto max-w-[1600px] px-4 pb-5 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8">
+        <div class="mx-auto max-w-[1600px] px-4 pb-5 pt-4 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8 lg:pt-0">
         <div class="mt-2 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px] lg:gap-10">
             <!-- Main column -->
             <div class="min-w-0">
@@ -301,7 +359,7 @@ const infoRows = computed(() => [
                                 class="flex w-full items-center gap-3 rounded-2xl bg-white py-2 pl-2 pr-3.5 text-left ring-1 ring-ivt-line transition-all duration-150 hover:ring-primary/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:min-w-[260px]"
                             >
                                 <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                    <component :is="activeChip ? categoryIcon(activeChip.slug) : Squares2X2Icon" class="h-[18px] w-[18px]" />
+                                    <component :is="activeChip ? categoryIcon(activeChip.slug) : IconSquaresFour" class="h-[18px] w-[18px]" />
                                 </span>
                                 <span class="min-w-0 flex-1">
                                     <span class="block text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-soft">Serviciu</span>
@@ -310,7 +368,7 @@ const infoRows = computed(() => [
                                         <span class="font-normal text-ivt-ink-soft">· {{ activeChip?.count ?? listings.length }}</span>
                                     </span>
                                 </span>
-                                <ChevronUpDownIcon class="h-5 w-5 flex-none text-ivt-ink-soft" />
+                                <IconCaretUpDown class="h-5 w-5 flex-none text-ivt-ink-soft" />
                             </ListboxButton>
 
                             <Transition
@@ -337,11 +395,11 @@ const infoRows = computed(() => [
                                                 class="flex h-8 w-8 flex-none items-center justify-center rounded-lg transition-colors"
                                                 :class="selected ? 'bg-brand text-white' : 'bg-primary/10 text-primary'"
                                             >
-                                                <component :is="option.slug ? categoryIcon(option.slug) : Squares2X2Icon" class="h-4 w-4" />
+                                                <component :is="option.slug ? categoryIcon(option.slug) : IconSquaresFour" class="h-4 w-4" />
                                             </span>
                                             <span class="min-w-0 flex-1 truncate" :class="selected ? 'font-semibold text-ivt-ink' : 'font-medium text-ivt-ink-soft'">{{ option.name }}</span>
                                             <span class="rounded-full bg-primary/5 px-2 py-0.5 text-[11px] font-semibold text-ivt-ink-soft">{{ option.count }}</span>
-                                            <CheckIcon v-if="selected" class="h-4 w-4 flex-none text-primary" stroke-width="2.5" />
+                                            <IconCheck v-if="selected" class="h-4 w-4 flex-none text-primary" stroke-width="2.5" />
                                         </li>
                                     </ListboxOption>
                                 </ListboxOptions>
@@ -363,7 +421,7 @@ const infoRows = computed(() => [
                                 </div>
                                 <span v-if="item.is_featured" class="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[9px] sm:left-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-[10px] font-bold uppercase tracking-[0.07em] text-white shadow">Recomandat</span>
                                 <span v-if="item.rating" class="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[11px] sm:right-3 sm:top-3 sm:px-2.5 sm:py-1 sm:text-xs font-semibold text-ivt-ink shadow backdrop-blur">
-                                    <StarIcon class="h-3.5 w-3.5 text-primary" /> {{ item.rating }}
+                                    <IconStarFilled class="h-3.5 w-3.5 text-primary" /> {{ item.rating }}
                                     <span class="hidden font-normal text-ivt-ink-soft sm:inline">({{ item.reviews_count }})</span>
                                 </span>
                             </div>
@@ -377,7 +435,7 @@ const infoRows = computed(() => [
                                     <div class="flex items-center justify-between gap-2 border-t border-ivt-line pt-2.5 sm:gap-3 sm:pt-3.5">
                                         <span class="truncate text-[13px] font-bold text-primary sm:text-[15px]">{{ formatListingPrice(item) }}</span>
                                         <span class="hidden flex-none items-center gap-1 text-xs text-ivt-ink-soft sm:inline-flex">
-                                            <EyeIcon class="h-3.5 w-3.5" /> {{ item.views_count }}
+                                            <IconEye class="h-3.5 w-3.5" /> {{ item.views_count }}
                                         </span>
                                     </div>
                                 </div>
@@ -385,7 +443,7 @@ const infoRows = computed(() => [
                         </Link>
                     </div>
                     <div v-else class="flex flex-col items-center rounded-3xl border border-dashed border-ivt-line bg-white py-14 text-center">
-                        <BuildingStorefrontIcon class="h-8 w-8 text-primary/30" />
+                        <IconStorefront class="h-8 w-8 text-primary/30" />
                         <p class="mt-3 text-sm font-medium text-ivt-ink-soft">Niciun anunț în această categorie.</p>
                     </div>
                 </section>
@@ -394,22 +452,22 @@ const infoRows = computed(() => [
                 <section v-show="activeTab === 'despre'" class="lg:mb-14">
                     <h2 class="mb-4 font-display text-2xl text-ivt-ink">Despre {{ provider.company_name }}</h2>
 
-                    <p v-if="provider.description" class="whitespace-pre-line text-[15px] leading-[1.8] text-ivt-ink-soft">{{ provider.description }}</p>
+                    <RichContent v-if="provider.description_html" :html="provider.description_html" class="text-[15px] leading-[1.8] text-ivt-ink-soft" />
                     <p v-else class="text-[15px] leading-[1.8] text-ivt-ink-soft/70">Acest furnizor nu a adăugat încă o descriere.</p>
 
                     <div class="mt-7 grid grid-cols-3 gap-3 sm:gap-4">
                         <div class="rounded-3xl bg-primary/5 px-5 py-5 ring-1 ring-primary/10">
-                            <StarIcon class="h-5 w-5 text-primary" />
+                            <IconStarFilled class="h-5 w-5 text-primary" />
                             <p class="mt-2 font-display text-2xl text-ivt-ink">{{ provider.rating ?? '—' }}</p>
                             <span class="text-xs text-ivt-ink-soft">rating mediu</span>
                         </div>
                         <div class="rounded-3xl bg-primary/5 px-5 py-5 ring-1 ring-primary/10">
-                            <ChatBubbleLeftEllipsisIcon class="h-5 w-5 text-primary" />
+                            <IconChatText class="h-5 w-5 text-primary" />
                             <p class="mt-2 font-display text-2xl text-ivt-ink">{{ provider.reviews_count }}</p>
                             <span class="text-xs text-ivt-ink-soft">recenzii</span>
                         </div>
                         <div class="rounded-3xl bg-primary/5 px-5 py-5 ring-1 ring-primary/10">
-                            <Squares2X2Icon class="h-5 w-5 text-primary" />
+                            <IconSquaresFour class="h-5 w-5 text-primary" />
                             <p class="mt-2 font-display text-2xl text-ivt-ink">{{ provider.listings_count }}</p>
                             <span class="text-xs text-ivt-ink-soft">anunțuri active</span>
                         </div>
@@ -464,7 +522,7 @@ const infoRows = computed(() => [
                                 class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
                             <div v-else class="flex h-full w-full items-center justify-center bg-ivt-ink">
-                                <PlayCircleIcon class="h-9 w-9 text-white/80" />
+                                <IconPlayCircle class="h-9 w-9 text-white/80" />
                             </div>
                             <span
                                 v-if="media.listing_title"
@@ -483,7 +541,7 @@ const infoRows = computed(() => [
 
                     <div v-if="!reviews.length" class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-ivt-line bg-white px-5 py-14 text-center">
                         <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                            <StarIcon class="h-6 w-6" />
+                            <IconStarFilled class="h-6 w-6" />
                         </span>
                         <p class="mt-3 text-sm font-medium text-ivt-ink">Nicio recenzie încă</p>
                         <p class="mt-1 text-sm text-ivt-ink-soft">Acest furnizor nu a primit încă recenzii.</p>
@@ -494,7 +552,7 @@ const infoRows = computed(() => [
                             <div class="text-center">
                                 <p class="font-display text-5xl text-ivt-ink">{{ provider.rating }}</p>
                                 <div class="mt-1 flex justify-center gap-0.5">
-                                    <StarIcon v-for="n in 5" :key="n" class="h-4 w-4" :class="n <= Math.round(provider.rating ?? 0) ? 'text-primary' : 'text-primary/20'" />
+                                    <IconStarFilled v-for="n in 5" :key="n" class="h-4 w-4" :class="n <= Math.round(provider.rating ?? 0) ? 'text-primary' : 'text-primary/20'" />
                                 </div>
                                 <p class="mt-1.5 text-xs text-ivt-ink-soft">din {{ provider.reviews_count }} recenzii</p>
                             </div>
@@ -522,7 +580,7 @@ const infoRows = computed(() => [
                                         </p>
                                     </div>
                                     <span class="flex flex-none items-center gap-1 rounded-full bg-primary/5 px-2.5 py-1 text-xs font-semibold text-ivt-ink">
-                                        <StarIcon class="h-3.5 w-3.5 text-primary" /> {{ review.rating }}
+                                        <IconStarFilled class="h-3.5 w-3.5 text-primary" /> {{ review.rating }}
                                     </span>
                                 </div>
                                 <p v-if="review.comment" class="text-sm leading-relaxed text-ivt-ink-soft">{{ review.comment }}</p>
@@ -549,7 +607,7 @@ const infoRows = computed(() => [
             </div>
 
             <!-- Sidebar -->
-            <aside class="lg:sticky lg:top-24 lg:self-start">
+            <aside class="lg:sticky lg:top-32 lg:self-start">
                 <div class="space-y-4">
                     <div id="contact" class="scroll-mt-32 overflow-hidden rounded-3xl bg-white shadow-2xl shadow-primary/15 ring-1 ring-ivt-line">
                         <!-- Header -->
@@ -566,10 +624,10 @@ const infoRows = computed(() => [
                                     <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Contactează furnizorul</p>
                                     <h3 class="truncate font-display text-xl leading-tight !text-white">{{ provider.company_name }}</h3>
                                     <p v-if="provider.is_verified" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-white/85" title="CUI confirmat la ANAF">
-                                        <CheckBadgeIcon class="h-4 w-4" /> Firmă verificată ANAF
+                                        <IconSealCheck class="h-4 w-4" /> Firmă verificată ANAF
                                     </p>
                                     <p v-if="provider.response_time_label" class="mt-1 flex items-center gap-1 text-xs font-medium text-white/85">
-                                        <ClockIcon class="h-3.5 w-3.5" /> {{ provider.response_time_label }}
+                                        <IconClock class="h-3.5 w-3.5" /> {{ provider.response_time_label }}
                                     </p>
                                 </div>
                             </div>
@@ -577,18 +635,26 @@ const infoRows = computed(() => [
 
                         <!-- Body -->
                         <div class="relative -mt-6 space-y-4 rounded-t-3xl bg-white p-6">
+                            <RequestForm
+                                v-if="canContact"
+                                :listings="listings"
+                                :provider-name="provider.company_name"
+                                :event-types="eventTypes"
+                                :unavailable-dates="unavailableDates"
+                            />
+
                             <div v-if="provider.phone || provider.whatsapp || provider.email" class="space-y-2.5">
                                 <a
                                     v-if="provider.phone"
                                     :href="`tel:${provider.phone}`"
-                                    class="group flex items-center gap-3 rounded-2xl bg-brand p-3 text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-glow-violet hover:shadow-xl hover:shadow-primary/30"
+                                    class="group flex items-center gap-3 rounded-2xl bg-brand p-3 text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-glow-blue hover:shadow-xl hover:shadow-primary/30"
                                 >
-                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white/15"><PhoneIcon class="h-5 w-5" /></span>
+                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white/15"><IconPhone class="h-5 w-5" /></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">Sună acum</span>
                                         <span class="block truncate text-sm font-semibold">{{ provider.phone }}</span>
                                     </span>
-                                    <ChevronRightIcon class="h-4 w-4 flex-none text-white/60 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                    <IconCaretRight class="h-4 w-4 flex-none text-white/60 transition-transform duration-200 group-hover:translate-x-0.5" />
                                 </a>
                                 <a
                                     v-if="provider.whatsapp"
@@ -597,24 +663,24 @@ const infoRows = computed(() => [
                                     rel="noopener"
                                     class="group flex items-center gap-3 rounded-2xl p-3 ring-1 ring-ivt-line transition-all duration-200 hover:bg-success-50 hover:ring-success-200"
                                 >
-                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-success-50 text-success-700"><ChatBubbleLeftEllipsisIcon class="h-5 w-5" /></span>
+                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-success-50 text-success-700"><IconChatText class="h-5 w-5" /></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-[11px] font-medium uppercase tracking-[0.08em] text-ivt-ink-soft">WhatsApp</span>
                                         <span class="block truncate text-sm font-semibold text-ivt-ink">Scrie un mesaj</span>
                                     </span>
-                                    <ChevronRightIcon class="h-4 w-4 flex-none text-ivt-ink-soft/50 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                    <IconCaretRight class="h-4 w-4 flex-none text-ivt-ink-soft/50 transition-transform duration-200 group-hover:translate-x-0.5" />
                                 </a>
                                 <a
                                     v-if="provider.email"
                                     :href="`mailto:${provider.email}`"
                                     class="group flex items-center gap-3 rounded-2xl p-3 ring-1 ring-ivt-line transition-all duration-200 hover:bg-primary/5 hover:ring-primary/30"
                                 >
-                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary"><EnvelopeIcon class="h-5 w-5" /></span>
+                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary"><IconEnvelope class="h-5 w-5" /></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-[11px] font-medium uppercase tracking-[0.08em] text-ivt-ink-soft">Email</span>
                                         <span class="block truncate text-sm font-semibold text-ivt-ink">{{ provider.email }}</span>
                                     </span>
-                                    <ChevronRightIcon class="h-4 w-4 flex-none text-ivt-ink-soft/50 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                    <IconCaretRight class="h-4 w-4 flex-none text-ivt-ink-soft/50 transition-transform duration-200 group-hover:translate-x-0.5" />
                                 </a>
                             </div>
 
@@ -638,15 +704,15 @@ const infoRows = computed(() => [
                                     aria-label="Website"
                                     class="flex h-10 w-10 items-center justify-center rounded-full bg-primary/5 text-ivt-ink-soft ring-1 ring-primary/10 transition-all duration-200 hover:bg-brand hover:text-white hover:ring-transparent"
                                 >
-                                    <GlobeAltIcon class="h-4 w-4" />
+                                    <IconGlobe class="h-4 w-4" />
                                 </a>
                             </div>
                         </div>
                     </div>
 
                     <!-- Availability check -->
-                    <div class="rounded-3xl bg-white p-6 ring-1 ring-ivt-line">
-                        <p class="flex items-center gap-1.5 text-sm font-semibold text-ivt-ink"><CalendarIcon class="h-4 w-4 text-primary" /> Verifică disponibilitatea</p>
+                    <div v-if="showsAvailability" class="rounded-3xl bg-white p-6 ring-1 ring-ivt-line">
+                        <p class="flex items-center gap-1.5 text-sm font-semibold text-ivt-ink"><IconCalendarBlank class="h-4 w-4 text-primary" /> Verifică disponibilitatea</p>
                         <div class="mt-3">
                             <DatePickerModal
                                 v-model="checkDate"
@@ -662,8 +728,8 @@ const infoRows = computed(() => [
                             class="mt-3 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13.5px] font-medium"
                             :class="dateIsAvailable ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700'"
                         >
-                            <CheckIcon v-if="dateIsAvailable" class="h-4 w-4" />
-                            <XMarkIcon v-else class="h-4 w-4" />
+                            <IconCheck v-if="dateIsAvailable" class="h-4 w-4" />
+                            <IconX v-else class="h-4 w-4" />
                             {{ dateIsAvailable ? 'Disponibil în această dată' : 'Ocupat în această dată' }}
                         </p>
                     </div>
@@ -695,15 +761,15 @@ const infoRows = computed(() => [
                     class="flex h-12 w-12 flex-none items-center justify-center rounded-full ring-1 ring-ivt-line"
                     :class="isFavorited ? 'text-primary' : 'text-ivt-ink'"
                 >
-                    <HeartIconSolid v-if="isFavorited" class="h-5 w-5" />
-                    <HeartIcon v-else class="h-5 w-5" />
+                    <IconHeartFilled v-if="isFavorited" class="h-5 w-5" />
+                    <IconHeart v-else class="h-5 w-5" />
                 </button>
                 <a
                     v-if="provider.phone"
                     :href="`tel:${provider.phone}`"
                     class="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ivt-ink text-sm font-semibold text-white"
                 >
-                    <PhoneIcon class="h-4 w-4" /> Sună
+                    <IconPhone class="h-4 w-4" /> Sună
                 </a>
                 <a href="#contact" class="btn-brand h-12 flex-1 text-sm">
                     Contactează
@@ -720,7 +786,7 @@ const infoRows = computed(() => [
                 @click.self="closeLightbox"
             >
                 <button type="button" @click="closeLightbox" aria-label="Închide" class="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20">
-                    <XMarkIcon class="h-6 w-6" />
+                    <IconX class="h-6 w-6" />
                 </button>
                 <button
                     v-if="gallery.length > 1"
@@ -729,7 +795,7 @@ const infoRows = computed(() => [
                     aria-label="Fotografia anterioară"
                     class="absolute left-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 sm:left-8"
                 >
-                    <ChevronLeftIcon class="h-6 w-6" />
+                    <IconCaretLeft class="h-6 w-6" />
                 </button>
                 <button
                     v-if="gallery.length > 1"
@@ -738,7 +804,7 @@ const infoRows = computed(() => [
                     aria-label="Fotografia următoare"
                     class="absolute right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 sm:right-8"
                 >
-                    <ChevronRightIcon class="h-6 w-6" />
+                    <IconCaretRight class="h-6 w-6" />
                 </button>
                 <video v-if="activeLightboxMedia?.type === 'video'" :src="activeLightboxMedia.url" controls autoplay class="max-h-[85vh] max-w-full rounded-2xl" />
                 <img v-else :src="activeLightboxMedia?.url" :alt="activeLightboxMedia?.listing_title ?? provider.company_name" class="max-h-[85vh] max-w-full rounded-2xl object-contain" />

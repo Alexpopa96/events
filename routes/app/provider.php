@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Messages\Store as MessagesStore;
 use App\Http\Controllers\Provider\Availability\Destroy as AvailabilityDestroy;
+use App\Http\Controllers\Provider\Listings\Activate as ListingsActivate;
 use App\Http\Controllers\Provider\Availability\Index as AvailabilityIndex;
 use App\Http\Controllers\Provider\Availability\Store as AvailabilityStore;
 use App\Http\Controllers\Provider\DashboardController;
@@ -31,7 +32,10 @@ use App\Http\Controllers\Provider\Profile\Update as ProfileUpdate;
 use App\Http\Controllers\Provider\Reviews\DestroyReply as ReviewsDestroyReply;
 use App\Http\Controllers\Provider\Reviews\Index as ReviewsIndex;
 use App\Http\Controllers\Provider\Reviews\Reply as ReviewsReply;
+use App\Http\Controllers\Provider\Subscription\Checkout as SubscriptionCheckout;
 use App\Http\Controllers\Provider\Subscription\Index as SubscriptionIndex;
+use App\Http\Controllers\Provider\Subscription\Pay as SubscriptionPay;
+use App\Http\Controllers\Provider\Subscription\CancelRequest as SubscriptionCancelRequest;
 use App\Http\Controllers\Provider\Subscription\Update as SubscriptionUpdate;
 use App\Http\Middleware\EnsureProviderIsApproved;
 use Illuminate\Support\Facades\Route;
@@ -47,16 +51,17 @@ Route::middleware(['auth', 'can:view provider dashboard'])
 
             Route::prefix('anunturi')->as('listings.')->group(function () {
                 Route::get('', ListingsIndex::class)->name('index');
-                Route::get('creeaza', ListingsCreate::class)->name('create');
-                Route::post('', ListingsStore::class)->name('store');
+                Route::get('creeaza', ListingsCreate::class)->name('create')->middleware('email.verified');
+                Route::post('', ListingsStore::class)->name('store')->middleware('email.verified');
                 Route::get('{listing}/editeaza', ListingsEdit::class)->name('edit');
-                Route::put('{listing}', ListingsUpdate::class)->name('update');
+                Route::put('{listing}', ListingsUpdate::class)->name('update')->middleware('email.verified');
                 Route::delete('{listing}', ListingsDestroy::class)->name('destroy');
-                Route::post('{listing}/duplica', ListingsDuplicate::class)->name('duplicate');
-                Route::patch('{listing}/pret', ListingsUpdatePrice::class)->name('price');
+                Route::post('{listing}/duplica', ListingsDuplicate::class)->name('duplicate')->middleware('email.verified');
+                Route::post('{listing}/activeaza', ListingsActivate::class)->name('activate')->middleware('email.verified');
+                Route::patch('{listing}/pret', ListingsUpdatePrice::class)->name('price')->middleware('email.verified');
 
                 Route::prefix('{listing}/media')->as('media.')->group(function () {
-                    Route::post('', ListingsMediaStore::class)->name('store');
+                    Route::post('', ListingsMediaStore::class)->name('store')->middleware('email.verified');
                     Route::patch('reorder', ListingsMediaReorder::class)->name('reorder');
                     Route::patch('{media}/cover', ListingsMediaSetCover::class)->name('cover');
                     Route::delete('{media}', ListingsMediaDestroy::class)->name('destroy');
@@ -65,7 +70,7 @@ Route::middleware(['auth', 'can:view provider dashboard'])
 
             Route::prefix('recenzii')->as('reviews.')->group(function () {
                 Route::get('', ReviewsIndex::class)->name('index');
-                Route::put('{review}/raspuns', ReviewsReply::class)->middleware('throttle:30,1')->name('reply');
+                Route::put('{review}/raspuns', ReviewsReply::class)->middleware('throttle:30,1')->name('reply')->middleware('email.verified');
                 Route::delete('{review}/raspuns', ReviewsDestroyReply::class)->name('reply.destroy');
             });
 
@@ -77,20 +82,23 @@ Route::middleware(['auth', 'can:view provider dashboard'])
             Route::prefix('abonament')->as('subscription.')->group(function () {
                 Route::get('', SubscriptionIndex::class)->name('index');
                 Route::put('', SubscriptionUpdate::class)->name('update');
+                Route::get('plata/{plan}', SubscriptionCheckout::class)->name('checkout');
+                Route::post('plata/{plan}', SubscriptionPay::class)->middleware('throttle:10,1')->name('pay');
+                Route::delete('cerere/{planRequest}', SubscriptionCancelRequest::class)->name('request.cancel');
             });
 
             Route::get('facturi/{invoice}', InvoicesShow::class)->name('invoices.show');
 
             Route::prefix('mesaje')->as('messages.')->group(function () {
                 Route::get('{conversation?}', MessagesIndex::class)->name('index');
-                Route::post('{conversation}', MessagesStore::class)->middleware('throttle:60,1')->name('store');
+                Route::post('{conversation}', MessagesStore::class)->middleware('throttle:60,1')->name('store')->middleware('email.verified');
             });
 
             Route::prefix('cereri-oferta')->as('leads.')->group(function () {
                 Route::get('', LeadsIndex::class)->name('index');
                 Route::post('{lead}/contactat', MarkContacted::class)->name('contacted');
-                Route::post('{lead}/mesaj', LeadsSendMessage::class)->middleware('throttle:30,1')->name('message');
-                Route::post('{lead}/oferta', OffersStore::class)->middleware('throttle:20,1')->name('offer.store');
+                Route::post('{lead}/mesaj', LeadsSendMessage::class)->middleware('throttle:30,1')->name('message')->middleware('email.verified');
+                Route::post('{lead}/oferta', OffersStore::class)->middleware('throttle:20,1')->name('offer.store')->middleware('email.verified');
             });
 
             Route::prefix('oferte')->as('offers.')->group(function () {

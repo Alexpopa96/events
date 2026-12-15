@@ -24,6 +24,7 @@ class SubscriptionPlanSeeder extends Seeder
                 'max_listings' => 1,
                 'max_photos_per_listing' => 5,
                 'max_videos_per_listing' => 0,
+                'max_service_counties' => 1,
                 'allows_featured_placement' => false,
                 'features' => [
                     '1 anunț activ',
@@ -37,9 +38,13 @@ class SubscriptionPlanSeeder extends Seeder
                 'slug' => 'standard',
                 'description' => 'Pentru furnizori activi care vor vizibilitate constantă.',
                 'price' => 99,
+                // Two months free when paid for the year.
+                'yearly_price' => 990,
+                'is_highlighted' => true,
                 'max_listings' => 3,
                 'max_photos_per_listing' => 20,
                 'max_videos_per_listing' => 2,
+                'max_service_counties' => 5,
                 'allows_featured_placement' => false,
                 'features' => [
                     'Până la 3 anunțuri active',
@@ -53,9 +58,11 @@ class SubscriptionPlanSeeder extends Seeder
                 'slug' => 'premium',
                 'description' => 'Vizibilitate maximă pentru furnizorii care vor cele mai multe lead-uri.',
                 'price' => 249,
+                'yearly_price' => 2490,
                 'max_listings' => null,
                 'max_photos_per_listing' => null,
                 'max_videos_per_listing' => null,
+                'max_service_counties' => null,
                 'allows_featured_placement' => true,
                 'features' => [
                     'Anunțuri nelimitate',

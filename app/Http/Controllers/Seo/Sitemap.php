@@ -26,16 +26,18 @@ class Sitemap extends Controller
     {
         $entries = array_map(fn (array $url) => '<url><loc>'.e($url['loc']).'</loc>'
             .($url['lastmod'] ? "<lastmod>{$url['lastmod']}</lastmod>" : '')
-            ."<priority>{$url['priority']}</priority></url>", $urls);
+            ."<priority>{$url['priority']}</priority>"
+            .implode('', array_map(fn (string $image) => '<image:image><image:loc>'.e($image).'</image:loc></image:image>', $url['images'] ?? []))
+            .'</url>', $urls);
 
         return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
-            .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n"
+            .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'."\n"
             .implode("\n", $entries)."\n"
             .'</urlset>'."\n";
     }
 
     /**
-     * @return array<int, array{loc: string, lastmod: ?string, priority: string}>
+     * @return array<int, array{loc: string, lastmod: ?string, priority: string, images: array<int, string>}>
      */
     private function urls(): array
     {
@@ -55,26 +57,29 @@ class Sitemap extends Controller
         }
 
         $published = Listing::query()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->whereIn('category_id', $categories->keys())
-            ->with(['county:id,name,slug', 'locality:id,name,slug,county_id'])
+            ->with(['county:id,name,slug', 'locality:id,name,slug,county_id', 'servedCounties:id,name,slug'])
             ->get(['id', 'slug', 'category_id', 'county_id', 'locality_id', 'event_types', 'updated_at']);
 
         // Every indexable landing each listing appears on: its category in its county and
-        // locality, plus the event type variants it was explicitly tagged for (untagged
-        // listings show up on event pages too, but don't make those pages indexable).
+        // locality and in the counties it lists by choice, plus the event type variants it was
+        // explicitly tagged for (untagged listings show up on event pages too, but don't make
+        // those pages indexable). Serving the whole country adds no county pages: they would all
+        // be the same page.
         $landings = collect();
+        $landingTypes = array_intersect(EventTypes::landingValues(), EventTypes::values());
 
         foreach ($published as $listing) {
             $category = $categories[$listing->category_id];
             $locality = $listing->locality?->county_id === $listing->county_id ? $listing->locality : null;
-            $eventTypes = array_intersect($listing->event_types ?? [], EventTypes::landingValues());
+            $eventTypes = array_intersect($listing->event_types ?? [], $landingTypes);
 
             foreach ([null, ...$eventTypes] as $eventType) {
                 $candidates = $eventType ? [new Landing($category, eventType: $eventType)] : [];
 
-                if ($listing->county) {
-                    $candidates[] = new Landing($category, $listing->county, eventType: $eventType);
+                foreach (collect([$listing->county, ...$listing->servedCounties])->filter()->unique('id') as $county) {
+                    $candidates[] = new Landing($category, $county, eventType: $eventType);
                 }
 
                 if ($listing->county && $locality) {
@@ -90,9 +95,16 @@ class Sitemap extends Controller
 
         $landings->each(fn ($lastmod, string $url) => $urls->push([$url, $lastmod, '0.8']));
 
-        Listing::where('status', 'published')
-            ->get(['slug', 'updated_at'])
-            ->each(fn (Listing $listing) => $urls->push([route('listings.show', $listing->slug), $listing->updated_at, '0.7']));
+        Listing::publiclyVisible()
+            ->with(['media' => fn ($q) => $q->where('type', '!=', 'video')])
+            ->get(['id', 'slug', 'updated_at'])
+            ->each(fn (Listing $listing) => $urls->push([
+                route('listings.show', $listing->slug),
+                $listing->updated_at,
+                '0.7',
+                // Google accepts up to 1000 images per URL; the 20 first are plenty.
+                $listing->media->take(20)->map(fn ($m) => url("/storage/{$m->path}"))->all(),
+            ]));
 
         ProviderProfile::where('status', 'active')
             ->get(['slug', 'updated_at'])
@@ -103,6 +115,7 @@ class Sitemap extends Controller
                 'loc' => $url[0],
                 'lastmod' => $url[1]?->toAtomString(),
                 'priority' => $url[2],
+                'images' => $url[3] ?? [],
             ])
             ->unique('loc')
             ->values()

@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckBlocked
@@ -16,7 +17,7 @@ class CheckBlocked
     public function handle(Request $request, Closure $next): Response
     {
         if (auth()->check() && auth()->user()->status == false) {
-            auth()->logout();
+            Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
             abort(403, "Contul dvs. este suspendat");

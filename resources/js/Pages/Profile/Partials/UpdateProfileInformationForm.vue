@@ -2,14 +2,15 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import axios from 'axios';
 import { useForm } from '@inertiajs/vue3';
-import { EnvelopeIcon } from '@heroicons/vue/24/outline';
-import ActionMessage from '@/Components/ActionMessage.vue';
+import { IconEnvelope } from '@/icons';
+import { useToast } from 'vue-toastification';
 import InputError from '@/Components/InputError.vue';
 import InputLabel from '@/Components/InputLabel.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
 import SecondaryButton from '@/Components/SecondaryButton.vue';
 import TextInput from '@/Components/TextInput.vue';
 
+const toast = useToast();
 const props = defineProps({
     user: Object,
 });
@@ -86,6 +87,7 @@ const updateProfileInformation = () => {
         onSuccess: () => {
             resetChange();
             form.email = props.user.email;
+            toast.success('Profilul a fost salvat.');
         },
     });
 };
@@ -129,7 +131,7 @@ const updateProfileInformation = () => {
             <div v-if="emailChanged" class="col-span-6">
                 <div class="rounded-2xl bg-ivt-paper-2 px-4 py-4">
                     <div class="flex items-start gap-3">
-                        <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-white text-primary shadow-sm"><EnvelopeIcon class="h-5 w-5" /></span>
+                        <span class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-white text-primary shadow-sm"><IconEnvelope class="h-5 w-5" /></span>
                         <p class="text-sm text-ivt-ink-soft">
                             <template v-if="!codeSent">
                                 Pentru a schimba adresa în <strong class="break-all text-ivt-ink">{{ form.email }}</strong>, confirmă cu un cod trimis pe adresa curentă,
@@ -176,10 +178,6 @@ const updateProfileInformation = () => {
         </div>
 
         <div class="mt-6 flex items-center justify-end gap-3 border-t border-ivt-line pt-5">
-            <ActionMessage :on="form.recentlySuccessful" class="me-3">
-                Salvat.
-            </ActionMessage>
-
             <PrimaryButton :disabled="!canSave">
                 Salvează
             </PrimaryButton>

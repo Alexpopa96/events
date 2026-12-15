@@ -1,6 +1,6 @@
 <script setup>
 import { Link, router } from '@inertiajs/vue3';
-import { CurrencyDollarIcon, CheckCircleIcon, XCircleIcon, ClockIcon, PhoneIcon, EnvelopeIcon } from '@heroicons/vue/24/outline';
+import { IconCurrency, IconCheckCircle, IconXCircle, IconClock, IconPhone, IconEnvelope } from '@/icons';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
 
 const props = defineProps({
@@ -19,12 +19,12 @@ const tabs = [
 const setFilter = (filter) => router.get(route('provider.offers.index'), { filter }, { preserveScroll: true, replace: true });
 
 const statusMeta = {
-    sent: { label: 'Trimisă', class: 'bg-primary/10 text-primary', icon: CurrencyDollarIcon },
-    viewed: { label: 'Văzută', class: 'bg-primary/10 text-primary', icon: CurrencyDollarIcon },
-    accepted: { label: 'Acceptată', class: 'bg-success-100 text-success-700', icon: CheckCircleIcon },
-    declined: { label: 'Refuzată', class: 'bg-danger-100 text-danger-700', icon: XCircleIcon },
-    withdrawn: { label: 'Retrasă', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: XCircleIcon },
-    expired: { label: 'Expirată', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: ClockIcon },
+    sent: { label: 'Trimisă', class: 'bg-primary/10 text-primary', icon: IconCurrency },
+    viewed: { label: 'Văzută', class: 'bg-primary/10 text-primary', icon: IconCurrency },
+    accepted: { label: 'Acceptată', class: 'bg-success-100 text-success-700', icon: IconCheckCircle },
+    declined: { label: 'Refuzată', class: 'bg-danger-100 text-danger-700', icon: IconXCircle },
+    withdrawn: { label: 'Retrasă', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: IconXCircle },
+    expired: { label: 'Expirată', class: 'bg-ivt-paper-2 text-ivt-ink-soft', icon: IconClock },
 };
 </script>
 
@@ -51,11 +51,11 @@ const statusMeta = {
 
         <div v-if="!offers.length" class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-ivt-line bg-white px-5 py-14 text-center">
             <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <CurrencyDollarIcon class="h-6 w-6" />
+                <IconCurrency class="h-6 w-6" />
             </span>
             <p class="mt-3 text-sm font-medium text-ivt-ink">Nicio ofertă aici</p>
             <p class="mt-1 max-w-sm text-sm text-ivt-ink-soft">Trimite oferte direct din „Cereri clienți”, la cererea care te interesează.</p>
-            <Link :href="route('provider.leads.index')" class="mt-4 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 hover:brightness-110 hover:shadow-glow-violet">
+            <Link :href="route('provider.leads.index')" class="mt-4 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 hover:brightness-110 hover:shadow-glow-blue">
                 Vezi cererile clienților
             </Link>
         </div>
@@ -87,10 +87,10 @@ const statusMeta = {
                 <div v-if="offer.client" class="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-success-50 px-4 py-3">
                     <p class="text-sm font-semibold text-success-800">{{ offer.client.name }}</p>
                     <a v-if="offer.client.phone" :href="`tel:${offer.client.phone}`" class="inline-flex items-center gap-1.5 text-sm font-semibold text-success-700 hover:text-success-900">
-                        <PhoneIcon class="h-4 w-4" /> {{ offer.client.phone }}
+                        <IconPhone class="h-4 w-4" /> {{ offer.client.phone }}
                     </a>
                     <a :href="`mailto:${offer.client.email}`" class="inline-flex items-center gap-1.5 text-sm font-semibold text-success-700 hover:text-success-900">
-                        <EnvelopeIcon class="h-4 w-4" /> {{ offer.client.email }}
+                        <IconEnvelope class="h-4 w-4" /> {{ offer.client.email }}
                     </a>
                 </div>
 

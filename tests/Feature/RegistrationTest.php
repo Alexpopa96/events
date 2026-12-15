@@ -69,6 +69,7 @@ class RegistrationTest extends TestCase
 
         $this->seed(RoleSeeder::class);
         $this->fakeAnaf();
+        Notification::fake();
 
         $county = County::create(['name' => 'Cluj']);
         $locality = Locality::create(['county_id' => $county->id, 'name' => 'Cluj-Napoca']);
@@ -76,6 +77,7 @@ class RegistrationTest extends TestCase
         $response = $this->post('/register', [
             'name' => 'Test User',
             'email' => 'test@example.com',
+            'phone' => '0722 123 456',
             'password' => 'password',
             'password_confirmation' => 'password',
             'cui' => '12345678',
@@ -87,7 +89,11 @@ class RegistrationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('verification.notice'));
+        Notification::assertSentTo(auth()->user(), VerifyEmailCode::class);
+        $this->assertSame('+40722123456', auth()->user()->phone);
+        $this->assertSame('+40722123456', auth()->user()->providerProfile->phone);
+        $this->assertSame('test@example.com', auth()->user()->providerProfile->email);
     }
 
     public function test_client_registration_screen_can_be_rendered(): void
@@ -105,6 +111,7 @@ class RegistrationTest extends TestCase
         $response = $this->post('/register/client', [
             'name' => 'Test Client',
             'email' => 'client@example.com',
+            'phone' => '0722 123 458',
             'password' => 'password',
             'password_confirmation' => 'password',
         ]);

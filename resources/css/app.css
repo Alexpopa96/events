@@ -54,7 +54,8 @@ html {
     @media (max-width: 639px) {
         input:not([type='checkbox']):not([type='radio']):not([type='range']),
         select,
-        textarea {
+        textarea,
+        .tiptap {
             font-size: max(16px, 1em);
         }
     }
@@ -78,9 +79,9 @@ html {
 }
 
 @layer components {
-    /* Signature raspberry → violet gradient, as text. */
+    /* Signature violet → blue gradient, as text. */
     .text-gradient {
-        background-image: linear-gradient(110deg, theme(colors.primary.DEFAULT), theme(colors.ivt.violet), theme(colors.primary.bright), theme(colors.ivt.violet));
+        background-image: linear-gradient(110deg, theme(colors.primary.DEFAULT), theme(colors.ivt.blue), theme(colors.primary.bright), theme(colors.ivt.blue));
         background-size: 250% 100%;
         -webkit-background-clip: text;
         background-clip: text;
@@ -90,7 +91,7 @@ html {
 
     /* Lighter variant for dark surfaces. */
     .text-gradient-light {
-        background-image: linear-gradient(110deg, theme(colors.primary.bright), theme(colors.ivt.violet-bright), theme(colors.ivt.accent-light), theme(colors.ivt.violet-bright));
+        background-image: linear-gradient(110deg, theme(colors.primary.bright), theme(colors.ivt.blue-bright), theme(colors.ivt.accent-light), theme(colors.ivt.blue-bright));
         background-size: 250% 100%;
         -webkit-background-clip: text;
         background-clip: text;
@@ -100,7 +101,7 @@ html {
 
     /* Primary call-to-action: gradient fill with a light sweep on hover. */
     .btn-brand {
-        @apply relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-full bg-brand font-semibold text-white shadow-glow-primary transition-all duration-300 hover:-translate-y-0.5 hover:shadow-glow-violet focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 disabled:shadow-none;
+        @apply relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-full bg-brand font-semibold text-white shadow-glow-primary transition-all duration-300 hover:-translate-y-0.5 hover:shadow-glow-blue focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 disabled:shadow-none;
     }
 
     .btn-brand::after {
@@ -129,7 +130,7 @@ html {
         inset: 0;
         z-index: 1;
         border-radius: inherit;
-        background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), theme(colors.ivt.violet / 10%), theme(colors.primary.DEFAULT / 6%) 35%, transparent 65%);
+        background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), theme(colors.ivt.blue / 10%), theme(colors.primary.DEFAULT / 6%) 35%, transparent 65%);
         opacity: 0;
         transition: opacity 0.35s ease;
     }
@@ -157,7 +158,7 @@ html {
         inset: 0;
         border-radius: inherit;
         padding: 1.5px;
-        background: linear-gradient(135deg, theme(colors.primary.DEFAULT), theme(colors.ivt.violet), theme(colors.ivt.accent-bright));
+        background: linear-gradient(135deg, theme(colors.primary.DEFAULT), theme(colors.ivt.blue), theme(colors.ivt.accent-bright));
         -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
         -webkit-mask-composite: xor;
         mask-composite: exclude;
@@ -200,6 +201,13 @@ html {
         @apply bg-white/80 backdrop-blur-xl backdrop-saturate-150;
     }
 
+    /* Phone screens slide up into place, like pushing a view in a native app. */
+    @media (max-width: 1023px) {
+        .app-rise {
+            animation: app-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+        }
+    }
+
     .safe-top {
         padding-top: env(safe-area-inset-top);
     }
@@ -236,6 +244,11 @@ html {
     transform: none;
 }
 
+@keyframes app-rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+
 @keyframes float-slow {
     0%, 100% { transform: translate(0, 0) scale(1); }
     50% { transform: translate(20px, -30px) scale(1.05); }
@@ -253,7 +266,7 @@ html {
 
 @keyframes pulse-glow {
     0%, 100% { box-shadow: 0 0 0 0 theme(colors.primary.DEFAULT / 35%), 0 10px 40px -10px theme(colors.primary.DEFAULT / 35%); }
-    50% { box-shadow: 0 0 0 10px theme(colors.primary.DEFAULT / 0%), 0 10px 40px -5px theme(colors.ivt.violet / 45%); }
+    50% { box-shadow: 0 0 0 10px theme(colors.primary.DEFAULT / 0%), 0 10px 40px -5px theme(colors.ivt.blue / 45%); }
 }
 
 @keyframes gradient-x {
@@ -289,6 +302,7 @@ html {
         transition: none;
     }
 
+    .app-rise,
     .animate-float-slow,
     .animate-float-slower,
     .animate-spin-slow,
@@ -310,5 +324,80 @@ html {
 
     html {
         scroll-behavior: auto;
+    }
+}
+
+/* Hugeicons gratuit are doar contur; inimile și stelele pline se umplu de aici. */
+.icon-filled path {
+    fill: currentColor;
+}
+
+/* Toasts on phones: a floating dark card under the status bar instead of the library's
+   full-width block. The extra selectors outrank vue-toastification, loaded after this file. */
+@media (max-width: 600px) {
+    body .Vue-Toastification__container.Vue-Toastification__container {
+        top: calc(env(safe-area-inset-top) + 0.5rem);
+        bottom: auto;
+        padding: 0 0.75rem;
+    }
+
+    body .Vue-Toastification__container .Vue-Toastification__toast {
+        align-items: center;
+        gap: 0.75rem;
+        min-height: 0;
+        margin-bottom: 0.5rem;
+        padding: 0.75rem 0.875rem;
+        border-radius: 1.25rem;
+        font-family: inherit;
+        @apply bg-ivt-ink/95 text-white shadow-ivt-deep ring-1 ring-white/10 backdrop-blur-xl;
+    }
+
+    body .Vue-Toastification__container .Vue-Toastification__toast-body {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 20px;
+    }
+
+    /* The type icon sits in a coloured circle. */
+    body .Vue-Toastification__container .Vue-Toastification__icon {
+        width: 2rem;
+        height: 2rem;
+        margin: 0;
+        padding: 0.5rem;
+        border-radius: 9999px;
+        @apply bg-primary text-white;
+    }
+
+    body .Vue-Toastification__container .Vue-Toastification__toast--success .Vue-Toastification__icon {
+        @apply bg-success-500;
+    }
+
+    body .Vue-Toastification__container .Vue-Toastification__toast--error .Vue-Toastification__icon {
+        @apply bg-danger-500;
+    }
+
+    body .Vue-Toastification__container .Vue-Toastification__toast--warning .Vue-Toastification__icon {
+        @apply bg-warning-500;
+    }
+
+    body .Vue-Toastification__container .Vue-Toastification__close-button {
+        align-self: center;
+        padding: 0;
+        font-size: 20px;
+    }
+
+    body .Vue-Toastification__container .Vue-Toastification__progress-bar {
+        left: 1.25rem;
+        right: 1.25rem;
+        width: auto;
+        height: 2px;
+        @apply bg-white/30;
+    }
+}
+
+/* An open conversation on phones draws its own header (Messages/Inbox.vue). */
+@media (max-width: 1023px) {
+    body.chat-open header.safe-top {
+        display: none;
     }
 }

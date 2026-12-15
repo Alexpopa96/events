@@ -37,7 +37,7 @@ class Index extends Controller
                 'author' => $review->user->name,
                 'author_email' => $review->user->email,
                 'listing_title' => $review->listing?->title,
-                'listing_slug' => $review->listing?->slug,
+                'listing_id' => $review->listing?->id,
                 'provider' => $review->providerProfile?->company_name,
                 'created_at' => $review->created_at->format('d.m.Y H:i'),
             ]);

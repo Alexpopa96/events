@@ -19,7 +19,7 @@ class EmailVerificationCodeController extends Controller
     public function show(Request $request): Response|RedirectResponse
     {
         if ($request->user()->email_verified_at !== null) {
-            return redirect()->intended(route('dashboard', absolute: false));
+            return redirect()->intended(route('home', absolute: false));
         }
 
         return Inertia::render('Auth/VerifyEmailCode', [
@@ -43,13 +43,17 @@ class EmailVerificationCodeController extends Controller
             ]);
         }
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        // A new client is taken to the questionnaire (which they may skip).
+        $user = $request->user();
+        $next = $user->hasRole('client') && ! $user->clientEvent ? 'my-event.edit' : 'home';
+
+        return redirect()->intended(route($next, absolute: false));
     }
 
     public function resend(Request $request): RedirectResponse
     {
         if ($request->user()->email_verified_at !== null) {
-            return redirect()->intended(route('dashboard', absolute: false));
+            return redirect()->intended(route('home', absolute: false));
         }
 
         $this->codes->send($request->user());

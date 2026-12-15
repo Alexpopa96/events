@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\QuoteRequests;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\County;
 use App\Models\Locality;
@@ -10,6 +11,7 @@ use App\Notifications\NewQuoteRequestPendingApproval;
 use App\Notifications\QuoteRequestPackageReceived;
 use App\Notifications\QuoteRequestReceived;
 use App\Rules\RomanianPhone;
+use App\Support\Moderators;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
@@ -25,13 +27,16 @@ class Store extends Controller
             'category_ids' => ['required', 'array', 'min:1', 'max:5'],
             'category_ids.*' => ['integer', 'distinct', 'exists:categories,id'],
             'title' => ['required', 'string', 'max:150'],
-            'message' => ['required', 'string', 'max:2000'],
+            'message' => RichText::rules(2000),
             'event_type' => ['nullable', 'string', 'max:50'],
             'event_date' => ['nullable', 'date', 'after:today'],
             'county_id' => ['nullable', 'integer', 'exists:counties,id'],
             'locality_id' => ['nullable', 'integer', 'exists:localities,id'],
             'guest_count' => ['nullable', 'string', 'max:50'],
             'budget_range' => ['nullable', 'string', 'max:50'],
+            // Optional per-service budgets (category id => range) for a package.
+            'category_budgets' => ['nullable', 'array'],
+            'category_budgets.*' => ['nullable', 'string', 'max:50'],
             'preferences' => ['nullable', 'array'],
             'preferences.*' => ['string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:1000'],
@@ -42,8 +47,11 @@ class Store extends Controller
             'platform_only' => ['nullable', 'boolean'],
         ]);
 
+        $data['message'] = RichText::store($data['message']);
+
         $categoryIds = $data['category_ids'];
-        unset($data['category_ids']);
+        $categoryBudgets = $data['category_budgets'] ?? [];
+        unset($data['category_ids'], $data['category_budgets']);
 
         $shared = [
             ...$data,
@@ -57,7 +65,11 @@ class Store extends Controller
         ];
 
         $created = collect($categoryIds)->map(
-            fn ($categoryId) => QuoteRequest::create([...$shared, 'category_id' => $categoryId])
+            fn ($categoryId) => QuoteRequest::create([
+                ...$shared,
+                'category_id' => $categoryId,
+                'budget_range' => ($categoryBudgets[$categoryId] ?? null) ?: ($shared['budget_range'] ?? null),
+            ])
         );
 
         // Reloaded as a proper Eloquent collection (the one above is a plain Support
@@ -65,8 +77,7 @@ class Store extends Controller
         $quoteRequests = QuoteRequest::whereIn('id', $created->pluck('id'))->with('category')->get();
 
         $quoteRequests->each(
-            fn (QuoteRequest $quoteRequest) => Notification::route('mail', config('mail.support_address'))
-                ->notify(new NewQuoteRequestPendingApproval($quoteRequest))
+            fn (QuoteRequest $quoteRequest) => Moderators::notify(new NewQuoteRequestPendingApproval($quoteRequest))
         );
 
         if ($quoteRequests->count() > 1) {

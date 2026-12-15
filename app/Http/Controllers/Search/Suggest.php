@@ -46,7 +46,7 @@ class Suggest extends Controller
     private function listings(string $term): Collection
     {
         $query = Listing::query()
-            ->where('status', 'published')
+            ->publiclyVisible()
             ->with([
                 'category:id,name,slug',
                 'locality:id,name',
@@ -56,6 +56,7 @@ class Suggest extends Controller
 
         return FuzzySearch::apply($query, $term, ['title', 'category.name', 'providerProfile.company_name', 'locality.name', 'description'])
             ->orderByDesc('is_featured')
+            ->orderByPlanPriority()
             ->take(30)
             ->get()
             ->sortByDesc(fn (Listing $listing) => [
@@ -69,7 +70,7 @@ class Suggest extends Controller
                 'type' => 'listing',
                 'id' => $listing->id,
                 'title' => $listing->title,
-                'subtitle' => collect([$listing->category?->name, $listing->locality?->name])->filter()->implode(' · '),
+                'subtitle' => collect([$listing->is_promoted ? 'Promovat' : null, $listing->category?->name, $listing->locality?->name])->filter()->implode(' · '),
                 'meta' => $listing->price_from ? 'de la '.number_format((float) $listing->price_from, 0, ',', '.').' '.($listing->currency ?: 'RON') : null,
                 'url' => route('listings.show', $listing->slug),
                 'image' => $listing->media->first() ? "/storage/{$listing->media->first()->path}" : null,
@@ -83,6 +84,7 @@ class Suggest extends Controller
             ->with('locality:id,name');
 
         return FuzzySearch::apply($query, $term, ['company_name', 'locality.name', 'description'])
+            ->orderByPlanPriority()
             ->take(20)
             ->get()
             ->sortByDesc(fn (ProviderProfile $provider) => FuzzySearch::score($provider->company_name, $term) * 3
@@ -93,7 +95,7 @@ class Suggest extends Controller
                 'type' => 'provider',
                 'id' => $provider->id,
                 'title' => $provider->company_name,
-                'subtitle' => collect(['Furnizor', $provider->locality?->name])->filter()->implode(' · '),
+                'subtitle' => collect([$provider->is_promoted ? 'Promovat' : null, 'Furnizor', $provider->locality?->name])->filter()->implode(' · '),
                 'url' => route('providers.show', $provider->slug),
                 'image' => $provider->logoUrl(),
             ]);
@@ -104,7 +106,7 @@ class Suggest extends Controller
         $query = Category::query()
             ->where('is_active', true)
             ->with('parent:id,name')
-            ->withCount(['listings' => fn ($query) => $query->where('status', 'published')]);
+            ->withCount(['listings' => fn ($query) => $query->publiclyVisible()]);
 
         return FuzzySearch::apply($query, $term, ['name', 'parent.name'], matchAll: false)
             ->get()
@@ -273,7 +275,7 @@ class Suggest extends Controller
     {
         return Category::query()
             ->where('is_active', true)
-            ->withCount(['listings' => fn ($query) => $query->where('status', 'published')])
+            ->withCount(['listings' => fn ($query) => $query->publiclyVisible()])
             ->orderByDesc('listings_count')
             ->take(8)
             ->get(['id', 'name', 'slug'])

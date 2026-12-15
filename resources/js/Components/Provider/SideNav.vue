@@ -2,28 +2,16 @@
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
-    HomeIcon,
-    RectangleStackIcon,
-    CreditCardIcon,
-    InboxArrowDownIcon,
-    BuildingStorefrontIcon,
-    CalendarDaysIcon,
-    ChatBubbleLeftRightIcon,
-    CurrencyDollarIcon,
-    StarIcon,
-} from '@heroicons/vue/24/outline';
-import {
-    HomeIcon as HomeSolid,
-    RectangleStackIcon as RectangleStackSolid,
-    CreditCardIcon as CreditCardSolid,
-    InboxArrowDownIcon as InboxSolid,
-    ChatBubbleLeftRightIcon as ChatSolid,
-    BuildingStorefrontIcon as StoreSolid,
-    StarIcon as StarSolid,
-    CurrencyDollarIcon as CurrencyDollarSolid,
-    CalendarDaysIcon as CalendarDaysSolid,
-} from '@heroicons/vue/24/solid';
-
+    IconHome,
+    IconStack,
+    IconCreditCard,
+    IconInboxArrowDown,
+    IconStorefront,
+    IconCalendarDays,
+    IconChats,
+    IconCurrency,
+    IconStar,
+} from '@/icons';
 defineEmits(['navigate']);
 
 const page = usePage();
@@ -32,41 +20,56 @@ const unreadMessages = computed(() => page.props.unreadMessages ?? 0);
 const unansweredReviews = computed(() => page.props.providerNav?.unanswered_reviews ?? 0);
 const awaitingOffers = computed(() => page.props.providerNav?.awaiting_offers ?? 0);
 
-const items = computed(() => [
-    { label: 'Prezentare', icon: HomeIcon, active: HomeSolid, href: route('provider.dashboard'), current: route().current('provider.dashboard') },
-    { label: 'Anunțurile mele', icon: RectangleStackIcon, active: RectangleStackSolid, href: route('provider.listings.index'), current: route().current('provider.listings.*') },
-    { label: 'Mesaje', icon: ChatBubbleLeftRightIcon, active: ChatSolid, href: route('provider.messages.index'), current: route().current('provider.messages.*'), badge: unreadMessages.value },
-    { label: 'Cereri clienți', icon: InboxArrowDownIcon, active: InboxSolid, href: route('provider.leads.index'), current: route().current('provider.leads.*'), badge: newLeads.value },
-    { label: 'Ofertele mele', icon: CurrencyDollarIcon, active: CurrencyDollarSolid, href: route('provider.offers.index'), current: route().current('provider.offers.*'), badge: awaitingOffers.value },
-    { label: 'Calendar', icon: CalendarDaysIcon, active: CalendarDaysSolid, href: route('provider.availability.index'), current: route().current('provider.availability.*') },
-    { label: 'Recenzii', icon: StarIcon, active: StarSolid, href: route('provider.reviews.index'), current: route().current('provider.reviews.*'), badge: unansweredReviews.value },
-    { label: 'Abonament & facturi', icon: CreditCardIcon, active: CreditCardSolid, href: route('provider.subscription.index'), current: route().current('provider.subscription.*') },
-    { label: 'Profil companie', icon: BuildingStorefrontIcon, active: StoreSolid, href: route('provider.profile.edit'), current: route().current('provider.profile.*') },
+const sections = computed(() => [
+    { title: 'Meniu', items: [
+        { label: 'Prezentare', icon: IconHome, href: route('provider.dashboard'), current: route().current('provider.dashboard') },
+    ] },
+    { title: 'Activitate', items: [
+        { label: 'Anunțurile mele', icon: IconStack, href: route('provider.listings.index'), current: route().current('provider.listings.*') },
+        { label: 'Mesaje', icon: IconChats, href: route('provider.messages.index'), current: route().current('provider.messages.*'), badge: unreadMessages.value },
+        { label: 'Cereri clienți', icon: IconInboxArrowDown, href: route('provider.leads.index'), current: route().current('provider.leads.*'), badge: newLeads.value },
+        { label: 'Ofertele mele', icon: IconCurrency, href: route('provider.offers.index'), current: route().current('provider.offers.*'), badge: awaitingOffers.value },
+        { label: 'Calendar', icon: IconCalendarDays, href: route('provider.availability.index'), current: route().current('provider.availability.*') },
+        { label: 'Recenzii', icon: IconStar, href: route('provider.reviews.index'), current: route().current('provider.reviews.*'), badge: unansweredReviews.value },
+    ] },
+    { title: 'Companie', items: [
+        { label: 'Abonament & facturi', icon: IconCreditCard, href: route('provider.subscription.index'), current: route().current('provider.subscription.*') },
+        { label: 'Profil companie', icon: IconStorefront, href: route('provider.profile.edit'), current: route().current('provider.profile.*') },
+    ] },
 ]);
 </script>
 
 <template>
-    <nav class="flex-1 space-y-1 overflow-y-auto" aria-label="Navigare principală">
-        <Link
-            v-for="item in items"
-            :key="item.label"
-            :href="item.href"
-            @click="$emit('navigate')"
-            class="group flex items-center gap-4 rounded-2xl px-4 py-3 text-[15px] transition-colors duration-150"
-            :class="item.current
-                ? 'font-semibold text-white bg-primary shadow-glow-primary'
-                : 'font-medium text-ivt-ink hover:bg-ivt-paper-2'"
-            :aria-current="item.current ? 'page' : undefined"
-        >
-            <span class="relative flex-none">
-                <component :is="item.current ? item.active : item.icon" class="h-6 w-6" />
-                <span
-                    v-if="item.badge"
-                    class="absolute -top-1.5 -right-2 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full text-[10px] font-semibold flex items-center justify-center ring-2"
-                    :class="item.current ? 'bg-white text-primary ring-primary' : 'bg-primary text-white ring-white'"
-                >{{ item.badge > 99 ? '99+' : item.badge }}</span>
-            </span>
-            <span class="flex-1 truncate">{{ item.label }}</span>
-        </Link>
+    <nav class="flex-1 min-h-0 overflow-y-auto" aria-label="Navigare principală">
+        <div v-for="(section, index) in sections" :key="section.title" :class="index > 0 ? 'mt-5' : ''">
+            <p class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-ivt-ink-faint">{{ section.title }}</p>
+            <div class="space-y-0.5">
+                <Link
+                    v-for="item in section.items"
+                    :key="item.label"
+                    :href="item.href"
+                    @click="$emit('navigate')"
+                    class="group relative flex items-center gap-3 rounded-2xl px-2 py-1.5 text-sm transition-colors duration-200"
+                    :class="item.current
+                        ? 'bg-primary/10 font-semibold text-primary'
+                        : 'font-medium text-ivt-ink-soft hover:bg-ivt-paper-2 hover:text-ivt-ink'"
+                    :aria-current="item.current ? 'page' : undefined"
+                >
+                    <span
+                        class="flex h-8 w-8 flex-none items-center justify-center rounded-xl transition-all duration-200"
+                        :class="item.current
+                            ? 'bg-gradient-to-b from-primary-bright to-primary text-white shadow-glow-primary'
+                            : 'bg-ivt-paper-2 group-hover:bg-white group-hover:text-primary group-hover:shadow-sm'"
+                    >
+                        <component :is="item.icon" class="h-[18px] w-[18px]" />
+                    </span>
+                    <span class="flex-1 truncate">{{ item.label }}</span>
+                    <span
+                        v-if="item.badge"
+                        class="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-white"
+                    >{{ item.badge > 99 ? '99+' : item.badge }}</span>
+                </Link>
+            </div>
+        </div>
     </nav>
 </template>

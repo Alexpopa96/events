@@ -5,20 +5,18 @@ import ProviderLayout from '@/Layouts/ProviderLayout.vue';
 import DetailsSection from './Partials/Sections/DetailsSection.vue';
 import PriceSection from './Partials/Sections/PriceSection.vue';
 import LocationSection from './Partials/Sections/LocationSection.vue';
+import AvailabilitySection from './Partials/Sections/AvailabilitySection.vue';
 import MediaManager from './Partials/MediaManager.vue';
 import ListingPost from '@/Components/Provider/ListingPost.vue';
 import TrendChart from '@/Components/Provider/TrendChart.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
-import {
-    CalendarIcon, EyeIcon, ExclamationTriangleIcon, PhotoIcon, SparklesIcon,
-    PhoneIcon, ChatBubbleLeftRightIcon, ChartBarIcon, TagIcon, CurrencyDollarIcon,
-    MapPinIcon, CheckCircleIcon,
-} from '@heroicons/vue/24/outline';
+import { IconCalendarBlank, IconEye, IconWarning, IconImage, IconSparkle, IconPhone, IconChats, IconChartBar, IconTag, IconCurrency, IconMapPin, IconCheckCircle, IconCircleNotch, IconArrowLeft } from '@/icons';
 
 const props = defineProps({
     listing: Object,
     categories: Array,
     counties: Array,
+    serviceArea: { type: Object, default: () => ({ max: null, plan_name: null }) },
     eventTypes: { type: Array, default: () => [] },
     mediaLimits: Object,
     stats: Object,
@@ -28,19 +26,33 @@ const props = defineProps({
 const form = useForm({
     title: props.listing.title,
     category_id: props.listing.category_id,
+    new_category: '',
     description: props.listing.description ?? '',
     price_type: props.listing.price_type,
     price_from: props.listing.price_from ?? '',
     price_to: props.listing.price_to ?? '',
     benefits: props.listing.benefits ?? [],
     event_types: props.listing.event_types ?? [],
+    new_event_type: '',
     county_id: props.listing.county_id,
     locality_id: props.listing.locality_id,
+    service_county_ids: props.listing.service_county_ids ?? [],
+    serves_nationwide: props.listing.serves_nationwide ?? false,
+    shows_availability: props.listing.shows_availability,
+    availability_note: props.listing.availability_note ?? '',
     action: 'save',
 });
 
 const submitWithAction = (action) => {
-    form.transform((data) => ({ ...data, action })).put(route('provider.listings.update', props.listing.id));
+    form.transform((data) => ({ ...data, action })).put(route('provider.listings.update', props.listing.id), {
+        // A saved proposal is now a real category or event type on the listing.
+        onSuccess: () => {
+            form.new_category = '';
+            form.category_id = props.listing.category_id;
+            form.new_event_type = '';
+            form.event_types = props.listing.event_types ?? [];
+        },
+    });
 };
 
 const confirmUnpublishOpen = ref(false);
@@ -50,18 +62,18 @@ const confirmUnpublish = () => {
 };
 
 const statusMeta = {
-    draft: { label: 'Ciornă', class: 'bg-ivt-paper-2 text-ivt-ink-soft' },
-    pending_review: { label: 'În verificare', class: 'bg-ivt-violet/20 text-ivt-violet' },
-    published: { label: 'Publicat', class: 'bg-success-100 text-success-700' },
-    rejected: { label: 'Respins', class: 'bg-danger-100 text-danger-700' },
-    archived: { label: 'Arhivat', class: 'bg-ivt-paper-2 text-ivt-ink-soft' },
+    draft: { label: 'Ciornă', dot: 'bg-white/40' },
+    pending_review: { label: 'În verificare', dot: 'bg-warning-400' },
+    published: { label: 'Publicat', dot: 'bg-success-400' },
+    rejected: { label: 'Respins', dot: 'bg-danger-400' },
+    archived: { label: 'Arhivat', dot: 'bg-white/40' },
 };
 
-const status = computed(() => statusMeta[props.listing.status] ?? { label: props.listing.status, class: 'bg-ivt-paper-2 text-ivt-ink-soft' });
+const status = computed(() => statusMeta[props.listing.status] ?? { label: props.listing.status, dot: 'bg-white/40' });
 
 const previewListing = computed(() => ({
     title: form.title,
-    category: props.categories.find((c) => c.id === form.category_id)?.name ?? 'Categorie',
+    category: form.new_category || (props.categories.find((c) => c.id === form.category_id)?.name ?? 'Categorie'),
     category_slug: props.categories.find((c) => c.id === form.category_id)?.slug ?? null,
     price_type: form.price_type,
     price_from: form.price_from,
@@ -77,21 +89,79 @@ const previewListing = computed(() => ({
 
 const coverUrl = computed(() => previewListing.value.cover_url);
 
+const card = 'rounded-3xl border border-ivt-line/70 bg-white shadow-ivt-soft';
+
 const statCards = computed(() => [
-    { label: 'Vizualizări', value: props.stats.views, icon: EyeIcon },
-    { label: 'Click-uri telefon', value: props.stats.phone_clicks, icon: PhoneIcon },
-    { label: 'Click-uri WhatsApp', value: props.stats.whatsapp_clicks, icon: ChatBubbleLeftRightIcon },
-    { label: 'Rată de conversie', value: `${props.stats.conversion_rate}%`, icon: ChartBarIcon },
+    { label: 'Vizualizări', value: props.stats.views, icon: IconEye },
+    { label: 'Click-uri telefon', value: props.stats.phone_clicks, icon: IconPhone },
+    { label: 'Click-uri WhatsApp', value: props.stats.whatsapp_clicks, icon: IconChats },
+    { label: 'Rată de conversie', value: `${props.stats.conversion_rate}%`, icon: IconChartBar },
 ]);
 
-// Tabs
+const files = computed(() => props.listing.media.length);
+const hasPrice = computed(() => form.price_type === 'on_request' || !!form.price_from);
+const placeName = computed(() => [previewListing.value.locality?.name, previewListing.value.county?.name].filter(Boolean).join(', '));
+
+// Tabs; each one shows what is filled in so far.
 const activeTab = ref('details');
 const tabs = computed(() => [
-    { key: 'details', label: 'Detalii', icon: TagIcon, hasError: !!(form.errors.title || form.errors.category_id) },
-    { key: 'price', label: 'Preț', icon: CurrencyDollarIcon, hasError: !!(form.errors.price_from || form.errors.price_to || Object.keys(form.errors).some((key) => key.startsWith('benefits'))) },
-    { key: 'location', label: 'Locație', icon: MapPinIcon, hasError: !!(form.errors.county_id || form.errors.locality_id) },
-    { key: 'media', label: 'Media', icon: PhotoIcon, hasError: false },
+    {
+        key: 'details',
+        label: 'Detalii',
+        icon: IconTag,
+        title: 'Detalii despre serviciu',
+        hint: 'Titlul, categoria și descrierea pe care le văd clienții.',
+        summary: previewListing.value.category,
+        hasError: !!(form.errors.title || form.errors.category_id || form.errors.new_category || form.errors.new_event_type),
+    },
+    {
+        key: 'price',
+        label: 'Preț',
+        icon: IconCurrency,
+        title: 'Preț și beneficii',
+        hint: 'Cât costă serviciul și ce include.',
+        summary: form.price_type === 'on_request' ? 'La cerere' : form.price_from ? `${Number(form.price_from).toLocaleString('ro-RO')} RON` : 'Necompletat',
+        hasError: !!(form.errors.price_from || form.errors.price_to || Object.keys(form.errors).some((key) => key.startsWith('benefits'))),
+    },
+    {
+        key: 'location',
+        label: 'Locație',
+        icon: IconMapPin,
+        title: 'Locație',
+        hint: 'Unde oferi serviciul.',
+        summary: placeName.value || 'Necompletată',
+        hasError: !!(form.errors.county_id || form.errors.locality_id || form.errors.serves_nationwide || Object.keys(form.errors).some((key) => key.startsWith('service_county_ids'))),
+    },
+    {
+        key: 'availability',
+        label: 'Calendar',
+        icon: IconCalendarBlank,
+        title: 'Disponibilitate',
+        hint: 'Ce vede clientul când verifică o dată.',
+        summary: form.shows_availability ? 'Afișat' : 'Ascuns',
+        hasError: !!(form.errors.shows_availability || form.errors.availability_note),
+    },
+    {
+        key: 'media',
+        label: 'Media',
+        icon: IconImage,
+        title: 'Fotografii și videoclipuri',
+        hint: 'Se salvează imediat ce le încarci.',
+        summary: files.value === 1 ? '1 fișier' : `${files.value} fișiere`,
+        hasError: false,
+    },
 ]);
+const currentTab = computed(() => tabs.value.find((tab) => tab.key === activeTab.value));
+
+const checklist = computed(() => [
+    { label: 'Titlu', done: !!form.title?.trim(), tab: 'details' },
+    { label: 'Categorie', done: !!(form.category_id || form.new_category), tab: 'details' },
+    { label: 'Descriere', done: !!previewListing.value.excerpt, tab: 'details' },
+    { label: 'Preț', done: hasPrice.value, tab: 'price' },
+    { label: 'Locație', done: !!form.county_id, tab: 'location' },
+    { label: 'Fotografii', done: props.listing.media.some((m) => m.type === 'photo'), tab: 'media' },
+]);
+const progress = computed(() => Math.round((checklist.value.filter((item) => item.done).length / checklist.value.length) * 100));
 
 watch(() => form.errors, (errors) => {
     if (!Object.keys(errors).length) return;
@@ -103,24 +173,56 @@ watch(() => form.errors, (errors) => {
 <template>
     <ProviderLayout title="Editează anunț">
         <!-- Hero -->
-        <div class="mb-5 flex items-center gap-4 rounded-2xl border border-ivt-line bg-white p-4 shadow-sm shadow-ivt-ink/5">
-            <div class="h-20 w-24 sm:h-24 sm:w-32 flex-none overflow-hidden rounded-xl bg-gradient-to-br from-ivt-paper-2 to-ivt-paper-3">
-                <img v-if="coverUrl" :src="coverUrl" alt="" class="h-full w-full object-cover" />
-                <div v-else class="flex h-full w-full items-center justify-center"><PhotoIcon class="h-8 w-8 text-primary/30" /></div>
-            </div>
-            <div class="min-w-0 flex-1">
-                <span class="inline-block rounded-full px-2.5 py-1 text-xs font-semibold" :class="status.class">{{ status.label }}</span>
-                <h2 class="mt-1.5 truncate font-display text-xl sm:text-2xl text-ivt-ink">{{ listing.title || 'Anunț fără titlu' }}</h2>
-                <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ivt-ink-soft">
-                    <span class="flex items-center gap-1"><EyeIcon class="w-3.5 h-3.5" /> {{ listing.views_count }} vizualizări</span>
-                    <span class="flex items-center gap-1"><CalendarIcon class="w-3.5 h-3.5" /> creat pe {{ listing.created_at }}</span>
-                    <span v-if="listing.published_at" class="flex items-center gap-1"><SparklesIcon class="w-3.5 h-3.5" /> publicat pe {{ listing.published_at }}</span>
+        <header class="relative mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-ivt-ink-2 via-ivt-ink to-primary-night p-5 text-ivt-on-dark sm:p-8">
+            <div class="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-ivt-violet/30 blur-3xl"></div>
+            <div class="relative">
+                <Link :href="route('provider.listings.index')" class="group inline-flex items-center gap-1.5 text-xs font-semibold text-ivt-on-dark-dim transition-colors hover:text-white">
+                    <IconArrowLeft class="h-3.5 w-3.5 transition-transform group-hover:-translate-x-0.5" /> Toate anunțurile
+                </Link>
+
+                <div class="mt-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+                    <div class="h-24 w-32 flex-none overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15">
+                        <img v-if="coverUrl" :src="coverUrl" alt="" class="h-full w-full object-cover" />
+                        <div v-else class="flex h-full w-full items-center justify-center"><IconImage class="h-8 w-8 text-ivt-on-dark-dim" /></div>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+                            <span class="h-1.5 w-1.5 rounded-full" :class="status.dot"></span> {{ status.label }}
+                        </span>
+                        <h2 class="mt-2 break-words font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">{{ form.title || 'Anunț fără titlu' }}</h2>
+                        <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ivt-on-dark-dim">
+                            <span class="flex items-center gap-1"><IconEye class="h-3.5 w-3.5" /> {{ listing.views_count }} vizualizări</span>
+                            <span class="flex items-center gap-1"><IconCalendarBlank class="h-3.5 w-3.5" /> creat pe {{ listing.created_at }}</span>
+                            <span v-if="listing.published_at" class="flex items-center gap-1"><IconSparkle class="h-3.5 w-3.5" /> publicat pe {{ listing.published_at }}</span>
+                        </div>
+                    </div>
                 </div>
+            </div>
+        </header>
+
+        <div v-if="listing.status === 'published' && listing.hidden_by_plan" class="flex items-start gap-3 rounded-2xl border border-warning-100 bg-warning-50 px-5 py-4 mb-5">
+            <IconWarning class="w-5 h-5 text-warning-600 flex-none mt-0.5" />
+            <div>
+                <p class="text-sm font-semibold text-warning-700">Anunțul nu este vizibil pe site</p>
+                <p class="text-sm text-warning-700 mt-0.5">
+                    Planul tău nu îl acoperă. Reapare dacă treci la un
+                    <Link :href="route('provider.subscription.index')" class="font-semibold underline">plan superior</Link>
+                    sau dacă îl activezi în locul altuia.
+                </p>
+                <Link
+                    :href="route('provider.listings.activate', listing.id)"
+                    method="post"
+                    as="button"
+                    preserve-scroll
+                    class="mt-3 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-primary-bright"
+                >
+                    Activează acest anunț
+                </Link>
             </div>
         </div>
 
         <div v-if="listing.status === 'rejected' && listing.rejection_reason" class="flex items-start gap-3 rounded-2xl border border-danger-200 bg-danger-50 px-5 py-4 mb-5">
-            <ExclamationTriangleIcon class="w-5 h-5 text-danger-500 flex-none mt-0.5" />
+            <IconWarning class="w-5 h-5 text-danger-500 flex-none mt-0.5" />
             <div>
                 <p class="text-sm font-semibold text-danger-700">Anunțul a fost respins</p>
                 <p class="text-sm text-danger-600 mt-0.5">{{ listing.rejection_reason }}</p>
@@ -129,29 +231,35 @@ watch(() => form.errors, (errors) => {
 
         <div class="grid xl:grid-cols-[1fr_22rem] gap-5 items-start">
             <div class="space-y-5 min-w-0">
-                <!-- Tabbed edit form -->
-                <div class="rounded-2xl border border-ivt-line bg-white shadow-sm shadow-ivt-ink/5">
-                    <div class="p-3 border-b border-ivt-line">
-                        <div class="flex items-center gap-1 rounded-full bg-ivt-paper-2 p-1 overflow-x-auto" role="tablist">
-                            <button
-                                v-for="tab in tabs"
-                                :key="tab.key"
-                                type="button"
-                                role="tab"
-                                :aria-selected="activeTab === tab.key"
-                                @click="activeTab = tab.key"
-                                class="flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-all duration-150"
-                                :class="activeTab === tab.key ? 'bg-white text-primary shadow-sm shadow-ivt-ink/10' : 'text-ivt-ink-soft hover:text-ivt-ink'"
-                            >
-                                <component :is="tab.icon" class="w-4 h-4" />
-                                {{ tab.label }}
-                                <span v-if="tab.hasError" class="w-1.5 h-1.5 rounded-full bg-danger-500"></span>
-                            </button>
-                        </div>
+                <!-- Section switcher -->
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-5" role="tablist">
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.key"
+                        type="button"
+                        role="tab"
+                        :aria-selected="activeTab === tab.key"
+                        class="relative min-w-0 rounded-2xl border bg-white p-4 text-left transition-all duration-200 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/20"
+                        :class="activeTab === tab.key ? 'border-primary ring-4 ring-primary/10' : 'border-ivt-line hover:border-primary/30'"
+                        @click="activeTab = tab.key"
+                    >
+                        <span class="flex h-10 w-10 items-center justify-center rounded-xl transition-colors" :class="activeTab === tab.key ? 'bg-primary text-white' : 'bg-ivt-paper-2 text-primary'">
+                            <component :is="tab.icon" class="h-5 w-5" />
+                        </span>
+                        <span class="mt-3 block text-sm font-semibold text-ivt-ink">{{ tab.label }}</span>
+                        <span class="block truncate text-xs text-ivt-ink-faint">{{ tab.summary }}</span>
+                        <span v-if="tab.hasError" class="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-danger-500" aria-label="Are erori"></span>
+                    </button>
+                </div>
+
+                <div :class="card">
+                    <div class="border-b border-ivt-line px-5 py-4 sm:px-7">
+                        <h3 class="font-display text-lg text-ivt-ink">{{ currentTab.title }}</h3>
+                        <p class="text-xs text-ivt-ink-faint">{{ currentTab.hint }}</p>
                     </div>
 
                     <form @submit.prevent="submitWithAction('save')">
-                        <div class="p-5 sm:p-6">
+                        <div class="p-5 sm:p-7">
                             <div v-show="activeTab === 'details'">
                                 <DetailsSection :form="form" :categories="categories" :event-types="eventTypes" :heading="false" />
                             </div>
@@ -159,7 +267,10 @@ watch(() => form.errors, (errors) => {
                                 <PriceSection :form="form" :heading="false" />
                             </div>
                             <div v-show="activeTab === 'location'">
-                                <LocationSection :form="form" :counties="counties" :heading="false" />
+                                <LocationSection :form="form" :counties="counties" :service-area="serviceArea" :heading="false" />
+                            </div>
+                            <div v-show="activeTab === 'availability'">
+                                <AvailabilitySection :form="form" />
                             </div>
                             <div v-show="activeTab === 'media'">
                                 <MediaManager :listing-id="listing.id" :media="listing.media" :limits="mediaLimits" />
@@ -167,16 +278,13 @@ watch(() => form.errors, (errors) => {
                         </div>
 
                         <!-- Sticky action bar -->
-                        <div class="sticky bottom-[4.5rem] lg:bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-b-2xl border-t border-ivt-line bg-white/90 px-5 sm:px-6 py-4 backdrop-blur-xl">
+                        <div class="sticky bottom-[4.5rem] lg:bottom-0 z-10 flex flex-wrap items-center gap-3 rounded-b-3xl border-t border-ivt-line bg-white/90 px-5 py-4 sm:px-7 backdrop-blur-xl">
                             <button
                                 type="submit"
                                 :disabled="form.processing"
                                 class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white px-5 py-2.5 text-sm font-semibold text-ivt-ink shadow-sm shadow-ivt-ink/5 transition-all duration-200 hover:bg-ivt-paper-2 disabled:opacity-60 disabled:pointer-events-none"
                             >
-                                <svg v-if="form.processing" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                </svg>
+                                <IconCircleNotch v-if="form.processing" class="h-4 w-4 animate-spin" />
                                 Salvează modificările
                             </button>
 
@@ -185,7 +293,7 @@ watch(() => form.errors, (errors) => {
                                 type="button"
                                 :disabled="form.processing"
                                 @click="submitWithAction('submit')"
-                                class="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-violet hover:shadow-glow-primary active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none"
+                                class="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue hover:shadow-glow-primary active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none"
                             >
                                 Trimite spre verificare
                             </button>
@@ -201,26 +309,28 @@ watch(() => form.errors, (errors) => {
                             </button>
 
                             <span v-if="form.recentlySuccessful" class="inline-flex items-center gap-1.5 text-sm text-success-600">
-                                <CheckCircleIcon class="h-4 w-4" /> Salvat.
+                                <IconCheckCircle class="h-4 w-4" /> Salvat.
                             </span>
                         </div>
                     </form>
                 </div>
 
                 <!-- Performance -->
-                <div class="rounded-2xl border border-ivt-line bg-white p-5 sm:p-6 shadow-sm shadow-ivt-ink/5">
-                    <h3 class="flex items-center gap-2 text-sm font-semibold text-ivt-ink mb-4">
-                        <span class="w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex items-center justify-center flex-none"><ChartBarIcon class="w-4 h-4" /></span>
-                        Performanță (ultimele 30 de zile)
-                    </h3>
+                <div :class="card" class="p-5 sm:p-7">
+                    <div class="mb-5 flex items-center gap-3">
+                        <span class="flex h-10 w-10 flex-none items-center justify-center rounded-2xl bg-primary/10 text-primary"><IconChartBar class="h-5 w-5" /></span>
+                        <div>
+                            <h3 class="font-display text-lg text-ivt-ink">Performanță</h3>
+                            <p class="text-xs text-ivt-ink-faint">Cardurile arată totalul de la publicare, iar graficul perioada aleasă.</p>
+                        </div>
+                    </div>
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-                        <div v-for="stat in statCards" :key="stat.label" class="rounded-2xl bg-ivt-paper-2/70 px-4 py-3">
-                            <span class="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-primary shadow-sm shadow-ivt-ink/5">
-                                <component :is="stat.icon" class="w-4 h-4" />
-                            </span>
-                            <p class="text-xl font-semibold text-ivt-ink tabular-nums">{{ stat.value }}</p>
-                            <p class="text-xs text-ivt-ink-soft">{{ stat.label }}</p>
+                    <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div v-for="stat in statCards" :key="stat.label" class="rounded-2xl border border-ivt-line p-4">
+                            <p class="flex items-center gap-1.5 text-xs text-ivt-ink-soft">
+                                <component :is="stat.icon" class="h-3.5 w-3.5 flex-none text-primary" /> {{ stat.label }}
+                            </p>
+                            <p class="mt-2 font-display text-2xl font-semibold tabular-nums text-ivt-ink">{{ stat.value }}</p>
                         </div>
                     </div>
 
@@ -228,9 +338,29 @@ watch(() => form.errors, (errors) => {
                 </div>
             </div>
 
-            <div class="xl:sticky xl:top-20 space-y-3">
+            <div class="space-y-5 xl:sticky xl:top-20">
+                <div :class="card" class="p-5">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <p class="font-display text-lg text-ivt-ink">Completare anunț</p>
+                        <p class="text-lg font-bold tabular-nums text-ivt-ink">{{ progress }}%</p>
+                    </div>
+                    <div class="mt-3 h-2 overflow-hidden rounded-full bg-ivt-paper-2">
+                        <div class="h-full rounded-full transition-all duration-500" :class="progress === 100 ? 'bg-success-500' : 'bg-primary'" :style="{ width: progress + '%' }"></div>
+                    </div>
+                    <ul class="mt-4 space-y-1">
+                        <li v-for="item in checklist" :key="item.label">
+                            <button type="button" class="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm transition-colors hover:bg-ivt-paper-2/60" @click="activeTab = item.tab">
+                                <IconCheckCircle v-if="item.done" class="h-4 w-4 flex-none text-success-600" />
+                                <span v-else class="h-4 w-4 flex-none rounded-full border-2 border-dashed border-ivt-line"></span>
+                                <span :class="item.done ? 'text-ivt-ink-soft' : 'font-semibold text-ivt-ink'">{{ item.label }}</span>
+                                <span v-if="!item.done" class="ml-auto text-xs font-semibold text-primary">Adaugă</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+
                 <p class="flex items-center gap-1.5 text-xs font-semibold text-ivt-ink-soft uppercase tracking-wide px-1">
-                    <SparklesIcon class="w-3.5 h-3.5" /> Previzualizare live
+                    <IconSparkle class="w-3.5 h-3.5" /> Previzualizare live
                 </p>
                 <ListingPost :listing="previewListing" preview />
             </div>

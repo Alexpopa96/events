@@ -20,11 +20,9 @@ class SendMessage extends Controller
     {
         $profile = $request->user()->providerProfile;
 
-        // Same visibility rule as the leads list: open requests in a category the provider sells in.
+        // Same visibility rule as the leads list.
         abort_unless(
-            $lead->status === 'open'
-                && $lead->user_id
-                && $profile->listings()->where('category_id', $lead->category_id)->exists(),
+            $lead->user_id && QuoteRequest::visibleTo($profile)->whereKey($lead->id)->exists(),
             404,
         );
 
@@ -34,7 +32,8 @@ class SendMessage extends Controller
                 Rule::exists('listings', 'id')
                     ->where('provider_profile_id', $profile->id)
                     ->where('category_id', $lead->category_id)
-                    ->where('status', 'published'),
+                    ->where('status', 'published')
+                    ->where('hidden_by_plan', 0),
             ],
             'body' => ['required', 'string', 'max:2000'],
         ]);

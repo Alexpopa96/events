@@ -64,7 +64,7 @@ class EmailTwoFactorCode extends Notification
                 'validMinutes' => $this->validMinutes,
                 'footnotes' => [
                     $note,
-                    'Din motive de securitate, nu împărtăși codul cu nimeni. Echipa EventHub nu ți-l va cere niciodată.',
+                    'Din motive de securitate, nu împărtăși codul cu nimeni. Echipa EventsHub nu ți-l va cere niciodată.',
                 ],
             ]);
     }

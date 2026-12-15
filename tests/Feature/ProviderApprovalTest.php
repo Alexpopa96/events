@@ -73,6 +73,7 @@ class ProviderApprovalTest extends TestCase
         $admin->assignRole('admin');
 
         $response = $this->actingAs($admin)
+            ->from(route('administration.providers.index'))
             ->post(route('administration.providers.approve', $provider->providerProfile));
 
         $response->assertRedirect(route('administration.providers.index'));
@@ -95,11 +96,13 @@ class ProviderApprovalTest extends TestCase
         $admin->assignRole('admin');
 
         $response = $this->actingAs($admin)
-            ->post(route('administration.providers.reject', $provider->providerProfile));
+            ->from(route('administration.providers.index'))
+            ->post(route('administration.providers.reject', $provider->providerProfile), ['reason' => 'Date incomplete.']);
 
         $response->assertRedirect(route('administration.providers.index'));
 
-        $this->assertSame('suspended', $provider->providerProfile->fresh()->status);
+        $this->assertSame('rejected', $provider->providerProfile->fresh()->status);
+        $this->assertSame('Date incomplete.', $provider->providerProfile->fresh()->rejection_reason);
 
         Notification::assertSentTo($provider, \App\Notifications\ProviderRejected::class);
     }

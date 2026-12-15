@@ -13,6 +13,13 @@ const read = () => {
     }
 };
 
+// Where "minimize" sends the client back: the last page that wasn't the inbox.
+let pageBeforeInbox = null;
+export const trackPage = (url) => {
+    if (!url.startsWith('/contul-meu/mesaje')) pageBeforeInbox = url;
+};
+export const lastPageBeforeInbox = () => pageBeforeInbox;
+
 /**
  * Remembers the chat the client last opened, so it can be reopened from a floating
  * bubble on any other page. Persisted in localStorage; every access is guarded because

@@ -5,18 +5,18 @@ import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessu
 import axios from 'axios';
 import debounce from 'lodash/debounce';
 import {
-    MagnifyingGlassIcon,
-    XMarkIcon,
-    TagIcon,
-    BuildingStorefrontIcon,
-    Squares2X2Icon,
-    MapPinIcon,
-    DocumentTextIcon,
-    ClockIcon,
-    ArrowRightIcon,
-    ArrowTurnDownLeftIcon,
-    SparklesIcon,
-} from '@heroicons/vue/24/outline';
+    IconMagnifyingGlass,
+    IconX,
+    IconTag,
+    IconStorefront,
+    IconSquaresFour,
+    IconMapPin,
+    IconFileText,
+    IconClock,
+    IconArrowRight,
+    IconArrowTurnDownLeft,
+    IconSparkle,
+} from '@/icons';
 
 const show = defineModel('show', { default: false });
 
@@ -34,11 +34,11 @@ const term = computed(() => query.value.trim());
 const hasTerm = computed(() => term.value.length >= 2);
 
 const groups = {
-    category: { label: 'Categorii', icon: Squares2X2Icon },
-    location: { label: 'Locații', icon: MapPinIcon },
-    listing: { label: 'Anunțuri', icon: TagIcon },
-    provider: { label: 'Furnizori', icon: BuildingStorefrontIcon },
-    page: { label: 'Pagini', icon: DocumentTextIcon },
+    category: { label: 'Categorii', icon: IconSquaresFour },
+    location: { label: 'Locații', icon: IconMapPin },
+    listing: { label: 'Anunțuri', icon: IconTag },
+    provider: { label: 'Furnizori', icon: IconStorefront },
+    page: { label: 'Pagini', icon: IconFileText },
 };
 
 /* ---------- Recent searches (per browser, best effort) ---------- */
@@ -236,7 +236,7 @@ const highlight = (text) => {
                     <DialogPanel class="flex max-h-[100dvh] w-full flex-col overflow-hidden bg-white font-invita shadow-ivt-deep ring-1 ring-ivt-line sm:max-h-[75vh] sm:max-w-2xl sm:rounded-3xl">
                         <!-- Input -->
                         <div class="relative flex items-center gap-3 px-5 py-4 sm:px-6">
-                            <MagnifyingGlassIcon class="h-5 w-5 flex-none text-primary" />
+                            <IconMagnifyingGlass class="h-5 w-5 flex-none text-primary" />
                             <input
                                 ref="inputRef"
                                 v-model="query"
@@ -261,7 +261,7 @@ const highlight = (text) => {
                                 Șterge
                             </button>
                             <button type="button" aria-label="Închide" class="flex-none rounded-full p-1.5 text-ivt-ink-soft hover:bg-ivt-paper-2 hover:text-ivt-ink" @click="show = false">
-                                <XMarkIcon class="h-5 w-5" />
+                                <IconX class="h-5 w-5" />
                             </button>
                             <!-- Thin progress line while a request is in flight -->
                             <div class="absolute inset-x-0 bottom-0 h-px bg-ivt-line">
@@ -285,8 +285,8 @@ const highlight = (text) => {
                             <template v-else>
                                 <!-- No matches -->
                                 <div v-if="hasTerm && searched && !results.length" class="flex flex-col items-center px-6 pb-4 pt-8 text-center">
-                                    <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-ivt-violet-soft text-ivt-violet">
-                                        <MagnifyingGlassIcon class="h-6 w-6" />
+                                    <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-ivt-blue-soft text-ivt-blue">
+                                        <IconMagnifyingGlass class="h-6 w-6" />
                                     </span>
                                     <p class="mt-3 text-[15px] font-semibold text-ivt-ink">Nimic direct pentru „{{ term }}”</p>
                                     <p class="mt-1 text-sm text-ivt-ink-soft">Încearcă un cuvânt mai scurt sau caută în toate anunțurile.</p>
@@ -319,7 +319,7 @@ const highlight = (text) => {
                                             @mouseenter="active = item.index"
                                             @click="choose(item)"
                                         >
-                                            <SparklesIcon class="h-3.5 w-3.5" />
+                                            <IconSparkle class="h-3.5 w-3.5" />
                                             {{ item.title }}
                                         </button>
                                     </div>
@@ -338,17 +338,17 @@ const highlight = (text) => {
                                             >
                                                 <!-- Recent search -->
                                                 <template v-if="item.kind === 'recent'">
-                                                    <ClockIcon class="h-4.5 w-4.5 flex-none text-ivt-ink-faint" />
+                                                    <IconClock class="h-4.5 w-4.5 flex-none text-ivt-ink-faint" />
                                                     <span class="flex-1 truncate text-sm text-ivt-ink">{{ item.title }}</span>
                                                 </template>
 
                                                 <!-- "Search everywhere" actions -->
                                                 <template v-else-if="item.kind === 'all'">
                                                     <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-sand text-primary">
-                                                        <MagnifyingGlassIcon class="h-4.5 w-4.5" />
+                                                        <IconMagnifyingGlass class="h-4.5 w-4.5" />
                                                     </span>
                                                     <span class="flex-1 truncate text-sm font-medium text-ivt-ink">{{ item.title }}</span>
-                                                    <ArrowRightIcon class="h-4 w-4 flex-none text-ivt-ink-faint transition-transform group-hover:translate-x-0.5" />
+                                                    <IconArrowRight class="h-4 w-4 flex-none text-ivt-ink-faint transition-transform group-hover:translate-x-0.5" />
                                                 </template>
 
                                                 <!-- Result -->
@@ -374,7 +374,7 @@ const highlight = (text) => {
                                                         <span class="block truncate text-xs text-ivt-ink-soft">{{ item.subtitle }}</span>
                                                     </span>
                                                     <span v-if="item.meta" class="hidden flex-none text-xs font-medium text-ivt-ink-soft sm:block">{{ item.meta }}</span>
-                                                    <ArrowTurnDownLeftIcon
+                                                    <IconArrowTurnDownLeft
                                                         class="h-4 w-4 flex-none text-ivt-ink-faint transition-opacity"
                                                         :class="active === item.index ? 'opacity-100' : 'opacity-0'"
                                                     />
@@ -390,16 +390,6 @@ const highlight = (text) => {
                                 </div>
                             </template>
                         </div>
-
-                        <!-- Footer hints -->
-                        <div class="hidden items-center justify-between border-t border-ivt-line bg-ivt-paper-2/60 px-5 py-2.5 text-[11px] text-ivt-ink-faint sm:flex">
-                            <div class="flex items-center gap-3">
-                                <span class="flex items-center gap-1"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd> navighează</span>
-                                <span class="flex items-center gap-1"><kbd class="kbd">↵</kbd> deschide</span>
-                                <span class="flex items-center gap-1"><kbd class="kbd">esc</kbd> închide</span>
-                            </div>
-                            <span>Nu contează diacriticele sau pluralul</span>
-                        </div>
                     </DialogPanel>
                 </TransitionChild>
             </div>
@@ -408,10 +398,6 @@ const highlight = (text) => {
 </template>
 
 <style scoped>
-.kbd {
-    @apply inline-flex min-w-[20px] items-center justify-center rounded-md border border-ivt-line bg-white px-1 py-px font-invita text-[10px] font-medium text-ivt-ink-soft shadow-[0_1px_0_rgba(26,20,51,0.08)];
-}
-
 .progress {
     animation: search-progress 1s ease-in-out infinite;
 }

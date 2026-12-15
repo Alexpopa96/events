@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { EnvelopeIcon, LockClosedIcon, PhoneIcon, UserIcon } from '@heroicons/vue/24/outline';
+import { IconEnvelope, IconLock, IconPhone, IconUser } from '@/icons';
 import GuestAuthLayout from '@/Layouts/GuestAuthLayout.vue';
 import IconField from '@/Components/Auth/IconField.vue';
 import GoogleAuthButton from '@/Components/Auth/GoogleAuthButton.vue';
@@ -44,7 +44,7 @@ const submit = () => {
                 id="name"
                 v-model="form.name"
                 type="text"
-                :icon="UserIcon"
+                :icon="IconUser"
                 autofocus
                 autocomplete="name"
                 placeholder="Nume"
@@ -55,7 +55,7 @@ const submit = () => {
                 id="email"
                 v-model="form.email"
                 type="email"
-                :icon="EnvelopeIcon"
+                :icon="IconEnvelope"
                 autocomplete="username"
                 placeholder="Adresă de email"
                 :error="form.errors.email"
@@ -65,9 +65,9 @@ const submit = () => {
                 id="phone"
                 v-model="form.phone"
                 type="tel"
-                :icon="PhoneIcon"
+                :icon="IconPhone"
                 autocomplete="tel"
-                placeholder="Telefon, ex. 0722 123 456 (opțional)"
+                placeholder="Telefon (ex. 0722 123 456)"
                 :error="form.errors.phone"
             />
 
@@ -75,7 +75,7 @@ const submit = () => {
                 id="password"
                 v-model="form.password"
                 type="password"
-                :icon="LockClosedIcon"
+                :icon="IconLock"
                 autocomplete="new-password"
                 placeholder="Parolă"
                 :error="form.errors.password"
@@ -85,7 +85,7 @@ const submit = () => {
                 id="password_confirmation"
                 v-model="form.password_confirmation"
                 type="password"
-                :icon="LockClosedIcon"
+                :icon="IconLock"
                 autocomplete="new-password"
                 placeholder="Confirmă parola"
                 :error="form.errors.password_confirmation"
@@ -94,7 +94,7 @@ const submit = () => {
             <button
                 type="submit"
                 :disabled="form.processing"
-                class="w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(225,29,99,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
+                class="w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
             >
                 Creează cont
             </button>

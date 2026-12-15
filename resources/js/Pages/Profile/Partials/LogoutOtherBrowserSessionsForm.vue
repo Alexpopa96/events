@@ -1,8 +1,8 @@
 <script setup>
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
-import { ArrowRightStartOnRectangleIcon, ComputerDesktopIcon, DevicePhoneMobileIcon } from '@heroicons/vue/24/outline';
-import ActionMessage from '@/Components/ActionMessage.vue';
+import { IconSignOut, IconDesktop, IconDeviceMobile } from '@/icons';
+import { useToast } from 'vue-toastification';
 import DialogModal from '@/Components/DialogModal.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
@@ -13,6 +13,7 @@ defineProps({
     sessions: Array,
 });
 
+const toast = useToast();
 const confirmingLogout = ref(false);
 const passwordInput = ref(null);
 
@@ -29,7 +30,10 @@ const confirmLogout = () => {
 const logoutOtherBrowserSessions = () => {
     form.delete(route('other-browser-sessions.destroy'), {
         preserveScroll: true,
-        onSuccess: () => closeModal(),
+        onSuccess: () => {
+            closeModal();
+            toast.success('Te-am deconectat de pe celelalte dispozitive.');
+        },
         onError: () => passwordInput.value.focus(),
         onFinish: () => form.reset(),
     });
@@ -51,7 +55,7 @@ const closeModal = () => {
         <ul v-if="sessions.length > 0" class="mt-4 divide-y divide-ivt-line overflow-hidden rounded-2xl border border-ivt-line">
             <li v-for="(session, i) in sessions" :key="i" class="flex items-center gap-3 px-4 py-3" :class="session.is_current_device ? 'bg-success-50/50' : 'bg-white'">
                 <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl" :class="session.is_current_device ? 'bg-success-100 text-success-700' : 'bg-ivt-paper-2 text-ivt-ink-soft'">
-                    <component :is="session.agent.is_desktop ? ComputerDesktopIcon : DevicePhoneMobileIcon" class="h-5 w-5" />
+                    <component :is="session.agent.is_desktop ? IconDesktop : IconDeviceMobile" class="h-5 w-5" />
                 </span>
                 <div class="min-w-0 flex-1">
                     <p class="truncate text-sm font-medium text-ivt-ink">
@@ -72,13 +76,9 @@ const closeModal = () => {
 
         <div class="mt-5 flex items-center gap-3">
             <SecondaryButton :disabled="sessions.length <= 1" @click="confirmLogout">
-                <ArrowRightStartOnRectangleIcon class="h-4 w-4" />
+                <IconSignOut class="h-4 w-4" />
                 Deconectează celelalte sesiuni
             </SecondaryButton>
-
-            <ActionMessage :on="form.recentlySuccessful">
-                Gata.
-            </ActionMessage>
         </div>
 
         <!-- Log Out Other Devices Confirmation Modal -->

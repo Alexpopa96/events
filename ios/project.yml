@@ -1,0 +1,49 @@
+name: EventsHub
+options:
+  bundleIdPrefix: ro.eventshub
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""   # pune Team ID-ul tău Apple
+configs:
+  Debug: debug
+  Release: release
+targets:
+  EventsHub:
+    type: application
+    platform: iOS
+    sources: [EventsHub]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ro.eventshub.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        # URL-ul aplicației web încărcate în aplicație (fără https://)
+        APP_HOST: events.test
+      configs:
+        Debug:
+          APP_SCHEME: http
+        Release:
+          APP_SCHEME: https
+          APP_HOST: events.example.com   # <-- domeniul de producție
+    info:
+      path: EventsHub/Info.plist
+      properties:
+        CFBundleDisplayName: EventsHub
+        AppScheme: $(APP_SCHEME)
+        AppHost: $(APP_HOST)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        UIStatusBarStyle: UIStatusBarStyleDarkContent
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true   # doar pentru dev (http://events.test); scoate-l la Release
+        NSCameraUsageDescription: Pentru a face poze la anunțurile tale.
+        NSPhotoLibraryUsageDescription: Pentru a încărca poze în anunțuri și profil.
+        NSLocationWhenInUseUsageDescription: Pentru a găsi furnizori aproape de tine.

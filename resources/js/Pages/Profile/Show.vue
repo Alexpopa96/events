@@ -2,17 +2,17 @@
 import { computed, ref } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
 import {
-    ArrowRightIcon,
-    CheckBadgeIcon,
-    CheckIcon,
-    ExclamationTriangleIcon,
-    ChevronDownIcon,
-    ComputerDesktopIcon,
-    KeyIcon,
-    ShieldCheckIcon,
-    TrashIcon,
-    UserCircleIcon,
-} from '@heroicons/vue/24/outline';
+    IconArrowRight,
+    IconSealCheck,
+    IconCheck,
+    IconWarning,
+    IconCaretDown,
+    IconDesktop,
+    IconKey,
+    IconShieldCheck,
+    IconTrash,
+    IconUserCircle,
+} from '@/icons';
 import DeleteUserForm from '@/Pages/Profile/Partials/DeleteUserForm.vue';
 import LogoutOtherBrowserSessionsForm from '@/Pages/Profile/Partials/LogoutOtherBrowserSessionsForm.vue';
 import TwoFactorAuthenticationForm from '@/Pages/Profile/Partials/TwoFactorAuthenticationForm.vue';
@@ -70,7 +70,7 @@ const groups = computed(() => [
         rows: [
             {
                 key: 'date',
-                icon: UserCircleIcon,
+                icon: IconUserCircle,
                 label: 'Nume și email',
                 summary: `${user.value?.name ?? ''} · ${user.value?.email ?? ''}`,
                 action: 'Editează',
@@ -83,7 +83,7 @@ const groups = computed(() => [
         rows: [
             {
                 key: 'parola',
-                icon: KeyIcon,
+                icon: IconKey,
                 label: 'Parolă',
                 summary: 'Folosește o parolă lungă, pe care nu o mai ai în alt cont.',
                 action: 'Schimbă',
@@ -91,7 +91,7 @@ const groups = computed(() => [
             },
             {
                 key: '2fa',
-                icon: ShieldCheckIcon,
+                icon: IconShieldCheck,
                 label: 'Autentificare în 2 pași',
                 summary: twoFactorOn.value ? 'Îți cerem un cod pe email la fiecare conectare.' : 'Adaugă un cod pe email peste parolă.',
                 status: twoFactorOn.value ? 'on' : 'off',
@@ -100,7 +100,7 @@ const groups = computed(() => [
             },
             {
                 key: 'sesiuni',
-                icon: ComputerDesktopIcon,
+                icon: IconDesktop,
                 label: 'Sesiuni active',
                 summary: sessionCount.value === 1 ? 'Doar acest dispozitiv' : `${sessionCount.value} dispozitive conectate`,
                 action: 'Vezi',
@@ -114,10 +114,10 @@ const groups = computed(() => [
         rows: [
             {
                 key: 'sterge',
-                icon: TrashIcon,
-                label: 'Șterge contul',
-                summary: 'Șterge definitiv contul și toate datele lui.',
-                action: 'Șterge',
+                icon: IconTrash,
+                label: page.props.auth.isProvider ? 'Dezactivează contul' : 'Șterge contul',
+                summary: page.props.auth.isProvider ? 'Contul și anunțurile nu mai sunt active.' : 'Șterge definitiv contul și toate datele lui.',
+                action: page.props.auth.isProvider ? 'Dezactivează' : 'Șterge',
                 show: jetstream.value.hasAccountDeletionFeatures,
             },
         ],
@@ -155,7 +155,7 @@ const jumpTo = (key) => {
     <component :is="shell.component" v-bind="shell.props">
         <div class="grid gap-8 lg:grid-cols-[340px_1fr] lg:items-start xl:gap-10">
             <!-- SIDE: identity (non-client shells) + security status + quick nav -->
-            <aside class="space-y-5 lg:sticky lg:top-24">
+            <aside class="space-y-5 lg:sticky lg:top-32">
                 <div v-if="shell.component !== ClientAccountLayout" class="flex items-center gap-4 rounded-[22px] border-2 border-ivt-line bg-white p-5">
                     <span class="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-ivt-ink text-lg font-semibold tracking-wide text-white">
                         {{ initials }}
@@ -163,7 +163,7 @@ const jumpTo = (key) => {
                     <div class="min-w-0 flex-1">
                         <p class="flex items-center gap-1.5 font-semibold text-ivt-ink">
                             <span class="truncate">{{ user?.name }}</span>
-                            <CheckBadgeIcon v-if="user?.email_verified_at" class="h-5 w-5 flex-none text-primary" title="Email verificat" />
+                            <IconSealCheck v-if="user?.email_verified_at" class="h-5 w-5 flex-none text-primary" title="Email verificat" />
                         </p>
                         <p class="truncate text-sm text-ivt-ink-soft">{{ user?.email }}</p>
                         <p v-if="memberSince" class="mt-0.5 text-xs text-ivt-ink-faint">Membru din {{ memberSince }}</p>
@@ -172,7 +172,7 @@ const jumpTo = (key) => {
 
                 <!-- Security status -->
                 <div class="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-ivt-ink-2 to-ivt-ink p-6 text-ivt-on-dark">
-                    <span class="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full" style="background: radial-gradient(circle, rgba(124,58,237,0.28), transparent 70%);" />
+                    <span class="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full" style="background: radial-gradient(circle, rgba(21,99,214,0.28), transparent 70%);" />
 
                     <div class="relative flex items-center gap-5">
                         <div class="relative h-24 w-24 flex-none">
@@ -211,11 +211,11 @@ const jumpTo = (key) => {
                                     class="flex h-6 w-6 flex-none items-center justify-center rounded-full"
                                     :class="check.done ? 'bg-success-400/20 text-success-300' : 'bg-warning-400/20 text-warning-300'"
                                 >
-                                    <CheckIcon v-if="check.done" class="h-3.5 w-3.5" stroke-width="3" />
-                                    <ExclamationTriangleIcon v-else class="h-3.5 w-3.5" stroke-width="2.5" />
+                                    <IconCheck v-if="check.done" class="h-3.5 w-3.5" stroke-width="3" />
+                                    <IconWarning v-else class="h-3.5 w-3.5" stroke-width="2.5" />
                                 </span>
                                 <span class="flex-1" :class="check.done ? 'text-ivt-on-dark' : 'text-ivt-on-dark-dim'">{{ check.label }}</span>
-                                <ArrowRightIcon v-if="check.key && !check.done" class="h-3.5 w-3.5 text-ivt-accent-bright" stroke-width="2.5" />
+                                <IconArrowRight v-if="check.key && !check.done" class="h-3.5 w-3.5 text-ivt-accent-bright" stroke-width="2.5" />
                             </component>
                         </li>
                     </ul>
@@ -236,7 +236,7 @@ const jumpTo = (key) => {
                         >
                             <component :is="row.icon" class="h-[18px] w-[18px]" :class="open === row.key ? 'text-ivt-accent-bright' : ''" />
                             <span class="flex-1">{{ row.label }}</span>
-                            <ArrowRightIcon class="h-3.5 w-3.5 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" :class="open === row.key ? 'opacity-100' : ''" stroke-width="2.5" />
+                            <IconArrowRight class="h-3.5 w-3.5 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100" :class="open === row.key ? 'opacity-100' : ''" stroke-width="2.5" />
                         </button>
                     </template>
                 </nav>
@@ -255,7 +255,7 @@ const jumpTo = (key) => {
                             v-for="row in group.rows"
                             :id="`row-${row.key}`"
                             :key="row.key"
-                            class="scroll-mt-28 overflow-hidden rounded-[22px] border-2 bg-white transition-all duration-300"
+                            class="scroll-mt-28 lg:scroll-mt-36 overflow-hidden rounded-[22px] border-2 bg-white transition-all duration-300"
                             :class="[
                                 group.danger
                                     ? (open === row.key ? 'border-danger-300 shadow-[0_20px_40px_-24px_rgba(220,38,38,0.45)]' : 'border-danger-100 hover:border-danger-200')
@@ -300,9 +300,9 @@ const jumpTo = (key) => {
                                         : open === row.key ? 'bg-ivt-ink text-ivt-paper' : 'bg-ivt-paper-2 text-ivt-ink group-hover:bg-ivt-ink group-hover:text-ivt-paper'"
                                 >
                                     {{ open === row.key ? 'Închide' : row.action }}
-                                    <ChevronDownIcon class="h-3.5 w-3.5 transition-transform duration-300" :class="{ 'rotate-180': open === row.key }" stroke-width="2.5" />
+                                    <IconCaretDown class="h-3.5 w-3.5 transition-transform duration-300" :class="{ 'rotate-180': open === row.key }" stroke-width="2.5" />
                                 </span>
-                                <ChevronDownIcon
+                                <IconCaretDown
                                     class="h-4 w-4 flex-none text-ivt-ink-faint transition-transform duration-300 sm:hidden"
                                     :class="{ 'rotate-180': open === row.key }"
                                 />

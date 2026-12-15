@@ -17,7 +17,7 @@ class Index extends Controller
         $categories = Category::query()
             ->where('is_active', true)
             ->whereNull('parent_id')
-            ->withCount(['listings as listings_count' => fn ($query) => $query->where('status', 'published')])
+            ->withCount(['listings as listings_count' => fn ($query) => $query->publiclyVisible()])
             ->orderBy('position')
             ->get(['id', 'name', 'slug', 'description', 'created_at'])
             ->map(fn (Category $category) => [

@@ -1,23 +1,10 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { useToast } from 'vue-toastification';
-import {
-    TagIcon,
-    MapPinIcon,
-    CalendarIcon,
-    BanknotesIcon,
-    ChatBubbleLeftRightIcon,
-    LockClosedIcon,
-    ExclamationTriangleIcon,
-    PhoneIcon,
-    EnvelopeIcon,
-    CurrencyDollarIcon,
-    ClockIcon,
-    XCircleIcon,
-    SparklesIcon,
-} from '@heroicons/vue/24/outline';
-import { CheckIcon, StarIcon } from '@heroicons/vue/24/solid';
+import RichTextEditor from '@/Components/RichTextEditor.vue';
+import RichContent from '@/Components/RichContent.vue';
+import RequestDetails from '@/Components/QuoteRequests/RequestDetails.vue';
+import { computed, ref, watch } from 'vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { IconTag, IconMapPin, IconCalendarBlank, IconMoney, IconChats, IconLock, IconWarning, IconPhone, IconEnvelope, IconCurrency, IconClock, IconXCircle, IconSparkle, IconCheck, IconStarFilled, IconCircleNotch } from '@/icons';
 import SiteHeader from '@/Components/SiteHeader.vue';
 import SiteFooter from '@/Components/SiteFooter.vue';
 import CountyLocalitySelect from '@/Components/CountyLocalitySelect.vue';
@@ -30,6 +17,7 @@ const props = defineProps({
     quoteRequest: Object,
     categories: { type: Array, default: () => [] },
     counties: { type: Array, default: () => [] },
+    eventTypes: { type: Array, default: () => [] },
     offers: { type: Array, default: () => [] },
     // `package` is a reserved word, so it's declared under that key but read via `pkg`.
     package: { type: Array, default: () => [] },
@@ -37,30 +25,20 @@ const props = defineProps({
 
 const pkg = computed(() => props.package);
 
-const toast = useToast();
-const page = usePage();
-onMounted(() => {
-    if (page.props.success?.message) toast.success(page.props.success.message);
-    if (page.props.error?.message) toast.error(page.props.error.message);
-});
+// Every service of this submission (this request included), each with its own budget.
+const services = computed(() => [
+    { id: props.quoteRequest.id, category: props.quoteRequest.category, status: props.quoteRequest.status, budget_range: props.quoteRequest.budget_range },
+    ...pkg.value,
+].sort((a, b) => a.id - b.id));
 
 const canEdit = computed(() => props.quoteRequest.status !== 'closed');
 
-const requestCode = computed(() => `INV-${String(props.quoteRequest.id).padStart(5, '0')}`);
+const requestCode = computed(() => `Cererea #${props.quoteRequest.id}`);
 
-const eventTypeLabels = {
-    nunta: 'Nuntă',
-    botez: 'Botez',
-    aniversare: 'Aniversare',
-    corporate: 'Eveniment corporate',
-    'petrecere-privata': 'Petrecere privată',
-    concert: 'Concert / Festival',
-    altul: 'Alt tip de eveniment',
-};
-const eventTypeLabel = computed(() => eventTypeLabels[props.quoteRequest.event_type] ?? props.quoteRequest.event_type);
+const eventTypeLabel = computed(() => props.eventTypes.find((type) => type.value === props.quoteRequest.event_type)?.label ?? props.quoteRequest.event_type);
 
 const statusMetaFor = (status) => ({
-    pending_review: { label: 'În așteptare', class: 'bg-ivt-violet/10 text-ivt-violet' },
+    pending_review: { label: 'În așteptare', class: 'bg-ivt-blue/10 text-ivt-blue' },
     open: { label: 'Activă', class: 'bg-ivt-teal/10 text-ivt-teal' },
     rejected: { label: 'Respinsă', class: 'bg-primary/10 text-primary' },
     closed: { label: 'Închisă', class: 'bg-ivt-paper-2 text-ivt-ink-faint' },
@@ -70,7 +48,9 @@ const statusMeta = computed(() => statusMetaFor(props.quoteRequest.status));
 
 const statusDescription = computed(() => ({
     pending_review: 'Cererea ta a fost trimisă și este în curs de verificare de către echipa noastră.',
-    open: 'Cererea ta este activă și vizibilă furnizorilor din categoria și zona potrivită.',
+    open: props.quoteRequest.direct_to
+        ? `Cererea ta a ajuns la ${props.quoteRequest.direct_to}. Doar acest furnizor o vede.`
+        : 'Cererea ta este activă și vizibilă furnizorilor din categoria și zona potrivită.',
     rejected: props.quoteRequest.rejection_reason
         ? `Cererea ta a fost respinsă. Motiv: ${props.quoteRequest.rejection_reason}`
         : 'Cererea ta a fost respinsă de echipa noastră.',
@@ -86,11 +66,11 @@ const daysLeft = computed(() => {
 // ---- Offers ----------------------------------------------------------------
 
 const offerStatusMeta = {
-    sent: { label: 'Nouă', class: 'bg-ivt-violet/15 text-ivt-violet', icon: CurrencyDollarIcon },
-    viewed: { label: 'Nouă', class: 'bg-ivt-violet/15 text-ivt-violet', icon: CurrencyDollarIcon },
-    accepted: { label: 'Acceptată', class: 'bg-ivt-teal/15 text-ivt-teal', icon: CheckIcon },
-    declined: { label: 'Refuzată', class: 'bg-primary/10 text-primary', icon: XCircleIcon },
-    expired: { label: 'Expirată', class: 'bg-ivt-paper-2 text-ivt-ink-faint', icon: ClockIcon },
+    sent: { label: 'Nouă', class: 'bg-ivt-blue/15 text-ivt-blue', icon: IconCurrency },
+    viewed: { label: 'Nouă', class: 'bg-ivt-blue/15 text-ivt-blue', icon: IconCurrency },
+    accepted: { label: 'Acceptată', class: 'bg-ivt-teal/15 text-ivt-teal', icon: IconCheck },
+    declined: { label: 'Refuzată', class: 'bg-primary/10 text-primary', icon: IconXCircle },
+    expired: { label: 'Expirată', class: 'bg-ivt-paper-2 text-ivt-ink-faint', icon: IconClock },
 };
 
 const hasAcceptedOffer = computed(() => props.offers.some((offer) => offer.status === 'accepted'));
@@ -102,7 +82,6 @@ const acceptOffer = (offer) => {
     busyOfferId.value = offer.id;
     router.post(route('offers.accept', offer.id), {}, {
         preserveScroll: true,
-        onSuccess: () => toast.success('Ai acceptat oferta.'),
         onFinish: () => { busyOfferId.value = null; },
     });
 };
@@ -115,24 +94,33 @@ const confirmDeclineOffer = () => {
     busyOfferId.value = offerToDecline.value.id;
     router.post(route('offers.decline', offerToDecline.value.id), { reason: declineReason.value.trim() || null }, {
         preserveScroll: true,
-        onSuccess: () => toast.success('Ai refuzat oferta.'),
         onFinish: () => { busyOfferId.value = null; offerToDecline.value = null; declineReason.value = ''; },
     });
 };
 
+// ---- Phone layout ----------------------------------------------------------
+
+const mobileTab = ref(props.offers.length ? 'offers' : 'details');
+const isWaiting = (offer) => offer.status === 'sent' || offer.status === 'viewed';
+
+const tiles = computed(() => [
+    { label: 'Oferte', value: props.quoteRequest.status === 'pending_review' ? '—' : props.offers.length },
+    { label: 'Zile rămase', value: daysLeft.value ?? '—' },
+    { label: 'Invitați', value: props.quoteRequest.guest_count || '—' },
+]);
+
+const facts = computed(() => [
+    { label: 'Categorie', value: props.quoteRequest.category, icon: IconTag },
+    { label: 'Tip eveniment', value: props.quoteRequest.event_type ? eventTypeLabel.value : null, icon: IconSparkle },
+    { label: 'Locație', value: [props.quoteRequest.city, props.quoteRequest.county].filter(Boolean).join(', '), icon: IconMapPin },
+    { label: 'Data evenimentului', value: props.quoteRequest.event_date, icon: IconCalendarBlank },
+    { label: 'Buget estimat', value: props.quoteRequest.budget_range, icon: IconMoney },
+    { label: 'Publicată', value: props.quoteRequest.created_at, icon: IconClock },
+].filter((fact) => fact.value));
+
 // ---- Inline edit form ----------------------------------------------------
 
 const editing = ref(false);
-
-const eventTypes = [
-    { value: 'nunta', label: 'Nuntă' },
-    { value: 'botez', label: 'Botez' },
-    { value: 'aniversare', label: 'Aniversare' },
-    { value: 'corporate', label: 'Eveniment corporate' },
-    { value: 'petrecere-privata', label: 'Petrecere privată' },
-    { value: 'concert', label: 'Concert / Festival' },
-    { value: 'altul', label: 'Alt tip de eveniment' },
-];
 
 const guestCountOptions = ['Sub 50', '50 - 100', '100 - 200', 'Peste 200'];
 
@@ -144,9 +132,9 @@ const preferenceOptions = [
 ];
 
 const contactMethods = [
-    { value: 'Telefon', icon: PhoneIcon },
-    { value: 'WhatsApp', icon: ChatBubbleLeftRightIcon },
-    { value: 'Email', icon: EnvelopeIcon },
+    { value: 'Telefon', icon: IconPhone },
+    { value: 'WhatsApp', icon: IconChats },
+    { value: 'Email', icon: IconEnvelope },
 ];
 
 // See App\Http\Controllers\QuoteRequests\Update: category/event type/location
@@ -236,7 +224,7 @@ const submit = () => {
 };
 
 const labelClasses = 'mb-2.5 block text-[12.5px] font-bold uppercase tracking-[0.06em] text-ivt-ink-soft';
-const fieldClasses = 'w-full rounded-xl border border-ivt-line bg-white px-4 py-3.5 text-[14.5px] text-ivt-ink outline-none transition-colors duration-150 focus:border-ivt-violet';
+const fieldClasses = 'w-full rounded-xl border border-ivt-line bg-white px-4 py-3.5 text-[14.5px] text-ivt-ink outline-none transition-colors duration-150 focus:border-ivt-blue';
 const minDate = new Date(Date.now() + 86400000);
 </script>
 
@@ -247,19 +235,138 @@ const minDate = new Date(Date.now() + 86400000);
         <SiteHeader />
 
         <main>
-            <!-- PAGE HERO -->
-            <section class="relative z-30 pt-8 lg:pt-10">
+            <!-- Service tabs: always on top; on phones they stay under the app bar while scrolling. -->
+            <div v-if="pkg.length" class="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-30 border-b border-ivt-line bg-ivt-paper/90 px-3 py-2.5 backdrop-blur-xl sm:px-6 lg:top-24 lg:px-8">
+                <div class="mx-auto max-w-[1600px]">
+                    <div class="scroll-row !gap-2 !pb-0" role="tablist">
+                        <Link
+                            v-for="service in services"
+                            :key="service.id"
+                            :href="route('quote-requests.show', service.id)"
+                            role="tab"
+                            :aria-selected="service.id === quoteRequest.id"
+                            class="pressable flex-none snap-start whitespace-nowrap rounded-full px-4 py-2 text-[13.5px] font-semibold transition-colors"
+                            :class="service.id === quoteRequest.id ? 'bg-primary text-white shadow-glow-primary' : 'bg-white text-ivt-ink-soft ring-1 ring-ivt-line'"
+                        >{{ service.category }}</Link>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Phones: plain title header, like the other account screens. -->
+            <header class="px-3 pb-3 pt-5 sm:px-6 lg:hidden">
+                <div class="mx-auto max-w-3xl px-1">
+                    <div class="flex items-center gap-2.5">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-ivt-paper-2 px-3 py-1 text-[12px] font-bold text-ivt-ink">
+                            <span class="relative flex h-2 w-2">
+                                <span v-if="quoteRequest.status === 'open'" class="absolute inline-flex h-full w-full animate-ping rounded-full bg-success-500 opacity-60" />
+                                <span class="relative h-2 w-2 rounded-full" :class="quoteRequest.status === 'open' ? 'bg-success-500' : quoteRequest.status === 'pending_review' ? 'bg-warning-500' : 'bg-ivt-ink-faint'" />
+                            </span>
+                            {{ statusMeta.label }}
+                        </span>
+                        <span class="text-[12px] text-ivt-ink-faint">{{ requestCode }}</span>
+                    </div>
+                    <h1 class="mt-3 break-words font-display text-[28px] !font-extrabold leading-[1.1] tracking-tight text-ivt-ink">{{ quoteRequest.title }}</h1>
+                    <p class="mt-1.5 text-[14px] leading-relaxed text-ivt-ink-soft">{{ statusDescription }}</p>
+
+                    <dl v-if="!editing" class="mt-4 grid grid-cols-3 gap-2">
+                        <div v-for="tile in tiles" :key="tile.label" class="flex min-w-0 flex-col-reverse rounded-2xl bg-ivt-paper-2 px-3 py-2.5">
+                            <dt class="truncate text-[11px] text-ivt-ink-faint">{{ tile.label }}</dt>
+                            <dd class="truncate font-display text-[20px] font-bold text-ivt-ink">{{ tile.value }}</dd>
+                        </div>
+                    </dl>
+                    <button v-else type="button" class="pressable mt-4 flex h-12 w-full items-center justify-center rounded-2xl bg-ivt-paper-2 text-sm font-bold text-ivt-ink" @click="closeEdit">Renunță la editare</button>
+                </div>
+            </header>
+
+            <!-- Phones: offers and details as two tabs. -->
+            <section v-if="!editing" class="px-3 pb-8 pt-4 sm:px-6 lg:hidden">
+                <div class="grid grid-cols-2 gap-1 rounded-full bg-ivt-paper-2 p-1" role="tablist">
+                    <button
+                        v-for="tab in [{ key: 'offers', label: `Oferte (${offers.length})` }, { key: 'details', label: 'Detalii' }]"
+                        :key="tab.key"
+                        type="button"
+                        role="tab"
+                        :aria-selected="mobileTab === tab.key"
+                        class="rounded-full py-2.5 text-[14px] font-semibold transition-colors"
+                        :class="mobileTab === tab.key ? 'bg-white text-primary shadow-ivt-soft' : 'text-ivt-ink-soft'"
+                        @click="mobileTab = tab.key"
+                    >
+                        {{ tab.label }}
+                    </button>
+                </div>
+
+                <div v-if="mobileTab === 'offers'" class="mt-4">
+                    <div v-if="!offers.length" class="rounded-[28px] bg-white px-6 py-10 text-center shadow-ivt-soft ring-1 ring-ivt-line">
+                        <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"><IconChats class="h-7 w-7" /></span>
+                        <p class="mt-4 font-display text-[19px] font-bold text-ivt-ink">Nicio ofertă încă</p>
+                        <p class="mt-1.5 text-[13.5px] text-ivt-ink-soft">Te anunțăm imediat ce un furnizor răspunde.</p>
+                    </div>
+
+                    <ul v-else class="space-y-3">
+                        <li v-for="offer in offers" :key="offer.id" class="overflow-hidden rounded-[28px] bg-white shadow-ivt-soft ring-1" :class="offer.status === 'accepted' ? 'ring-2 ring-success-500' : 'ring-ivt-line'">
+                            <div class="p-4">
+                                <div class="flex items-center gap-3">
+                                    <Link :href="route('providers.show', offer.provider.slug)" class="flex min-w-0 flex-1 items-center gap-3">
+                                        <span class="flex h-12 w-12 flex-none items-center justify-center overflow-hidden rounded-full bg-brand text-[17px] font-bold text-white">
+                                            <img v-if="offer.provider.logo_url" :src="offer.provider.logo_url" alt="" class="h-full w-full object-cover" />
+                                            <span v-else>{{ offer.provider.company_name[0] }}</span>
+                                        </span>
+                                        <span class="min-w-0">
+                                            <span class="block truncate text-[15px] font-bold text-ivt-ink">{{ offer.provider.company_name }}</span>
+                                            <span v-if="offer.listing" class="block truncate text-[12.5px] text-ivt-ink-faint">{{ offer.listing.title }}</span>
+                                        </span>
+                                    </Link>
+                                    <span class="inline-flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold" :class="offerStatusMeta[offer.status].class">
+                                        <component :is="offerStatusMeta[offer.status].icon" class="h-3.5 w-3.5" /> {{ offerStatusMeta[offer.status].label }}
+                                    </span>
+                                </div>
+
+                                <div class="mt-3 rounded-[20px] bg-primary/[0.06] px-4 py-3">
+                                    <p class="font-display text-[30px] !font-extrabold leading-none text-primary">{{ offer.price.toLocaleString('ro-RO') }} lei</p>
+                                    <p class="mt-1.5 text-[12px] text-ivt-ink-soft">Valabilă până la {{ offer.valid_until }}</p>
+                                </div>
+
+                                <ul v-if="offer.includes.length" class="mt-3 space-y-1.5">
+                                    <li v-for="line in offer.includes" :key="line" class="flex items-start gap-2 text-[13.5px] text-ivt-ink-soft">
+                                        <IconCheck class="mt-0.5 h-4 w-4 flex-none text-success-500" /> {{ line }}
+                                    </li>
+                                </ul>
+                                <p v-if="offer.message" class="mt-3 whitespace-pre-line break-words rounded-[20px] rounded-tl-md bg-ivt-paper-2 px-4 py-3 text-[13.5px] leading-relaxed text-ivt-ink">{{ offer.message }}</p>
+                                <p v-if="offer.decline_reason" class="mt-3 text-[13px] text-ivt-ink-faint">Motivul tău: {{ offer.decline_reason }}</p>
+
+                                <div v-if="isWaiting(offer)" class="mt-4 flex gap-2">
+                                    <button type="button" :disabled="busyOfferId === offer.id || hasAcceptedOffer" class="pressable flex h-12 flex-none items-center justify-center rounded-2xl px-5 text-[14px] font-semibold text-ivt-ink-soft ring-1 ring-ivt-line disabled:opacity-50" @click="offerToDecline = offer">Refuză</button>
+                                    <button type="button" :disabled="busyOfferId === offer.id || hasAcceptedOffer" class="btn-brand pressable flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl text-[14px] font-bold disabled:opacity-50" @click="acceptOffer(offer)">
+                                        <IconCircleNotch v-if="busyOfferId === offer.id" class="h-4 w-4 animate-spin" />
+                                        <IconCheck v-else class="h-4 w-4" />
+                                        Acceptă oferta
+                                    </button>
+                                </div>
+                            </div>
+                        </li>
+                    </ul>
+                </div>
+
+                <div v-else class="mt-4 space-y-3">
+                    <RequestDetails :quote-request="quoteRequest" :services="services" :event-type-label="eventTypeLabel ?? ''" headline />
+
+                    <button v-if="canEdit" type="button" class="btn-brand pressable flex h-12 w-full items-center justify-center rounded-2xl text-[14px] font-bold" @click="openEdit">Editează cererea</button>
+                    <Link :href="route('quote-requests.create')" class="pressable flex h-12 w-full items-center justify-center rounded-2xl text-[14px] font-semibold text-ivt-ink ring-1 ring-ivt-line">Publică o cerere similară</Link>
+                </div>
+            </section>
+
+            <section class="hidden lg:block relative z-30 pt-6">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                     <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
-                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-violet/15 blur-3xl animate-float-slower" />
+                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
                     <div class="absolute bottom-0 left-1/3 h-[320px] w-[320px] rounded-full bg-ivt-accent-bright/15 blur-3xl animate-float-slower" />
                     <div
                         class="absolute inset-0 opacity-[0.35]"
-                        style="background-image: radial-gradient(rgba(26,20,51,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
+                        style="background-image: radial-gradient(rgba(11,16,32,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
                     />
                 </div>
 
-                <div class="relative mx-auto max-w-[1600px] px-6 pb-8 lg:px-8 lg:pb-10">
+                <div class="relative mx-auto max-w-[1600px] px-6 pb-2 lg:px-8 lg:pb-4">
                     <nav class="flex flex-wrap items-center gap-2 text-[13px] text-ivt-ink-faint" aria-label="Breadcrumb">
                         <Link href="/" class="transition-colors hover:text-primary">Acasă</Link>
                         <span aria-hidden="true" class="opacity-50">/</span>
@@ -270,7 +377,7 @@ const minDate = new Date(Date.now() + 86400000);
                         <span class="max-w-[16rem] truncate text-ivt-ink-soft">{{ quoteRequest.title }}</span>
                     </nav>
 
-                    <div class="mt-8 grid gap-10 lg:mt-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
+                    <div class="mt-5 grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
                         <div>
                             <div class="flex flex-wrap items-center gap-2.5">
                                 <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-primary shadow-sm backdrop-blur">
@@ -280,7 +387,7 @@ const minDate = new Date(Date.now() + 86400000);
                                     </span>
                                     {{ statusMeta.label }}
                                 </p>
-                                <span class="font-mono text-[12px] tracking-tight text-ivt-ink-faint">{{ requestCode }}</span>
+                                <span class="text-[12px] text-ivt-ink-faint">{{ requestCode }}</span>
                             </div>
 
                             <div class="mt-4 flex items-start gap-4">
@@ -294,14 +401,14 @@ const minDate = new Date(Date.now() + 86400000);
                             <p class="mt-4 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">{{ statusDescription }}</p>
 
                             <div class="mt-5 flex flex-wrap gap-2">
-                                <span class="inline-flex items-center gap-1.5 rounded-full border border-ivt-line bg-white/80 px-3 py-1.5 text-[12.5px] font-medium text-ivt-ink-soft">
-                                    <TagIcon class="h-3.5 w-3.5 text-ivt-violet" /> {{ quoteRequest.category }}
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-ivt-paper-2 px-3 py-1.5 text-[12.5px] font-medium text-ivt-ink-soft">
+                                    <IconTag class="h-3.5 w-3.5 text-ivt-blue" /> {{ quoteRequest.category }}
                                 </span>
-                                <span v-if="quoteRequest.city" class="inline-flex items-center gap-1.5 rounded-full border border-ivt-line bg-white/80 px-3 py-1.5 text-[12.5px] font-medium text-ivt-ink-soft">
-                                    <MapPinIcon class="h-3.5 w-3.5 text-ivt-violet" /> {{ quoteRequest.city }}
+                                <span v-if="quoteRequest.city" class="inline-flex items-center gap-1.5 rounded-full bg-ivt-paper-2 px-3 py-1.5 text-[12.5px] font-medium text-ivt-ink-soft">
+                                    <IconMapPin class="h-3.5 w-3.5 text-ivt-blue" /> {{ quoteRequest.city }}
                                 </span>
-                                <span v-if="quoteRequest.event_date" class="inline-flex items-center gap-1.5 rounded-full border border-ivt-line bg-white/80 px-3 py-1.5 text-[12.5px] font-medium text-ivt-ink-soft">
-                                    <CalendarIcon class="h-3.5 w-3.5 text-ivt-violet" /> {{ quoteRequest.event_date }}
+                                <span v-if="quoteRequest.event_date" class="inline-flex items-center gap-1.5 rounded-full bg-ivt-paper-2 px-3 py-1.5 text-[12.5px] font-medium text-ivt-ink-soft">
+                                    <IconCalendarBlank class="h-3.5 w-3.5 text-ivt-blue" /> {{ quoteRequest.event_date }}
                                 </span>
                             </div>
 
@@ -315,15 +422,15 @@ const minDate = new Date(Date.now() + 86400000);
                                     Editează cererea
                                 </button>
                                 <span v-else-if="!editing" title="Cererea este închisă" class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-2xl border border-ivt-line px-5 py-3 text-sm font-semibold text-ivt-ink-faint">
-                                    Editează cererea <LockClosedIcon class="h-3.5 w-3.5" />
+                                    Editează cererea <IconLock class="h-3.5 w-3.5" />
                                 </span>
                                 <span v-if="!editing" title="În curând" class="inline-flex cursor-not-allowed items-center gap-1.5 rounded-2xl border border-ivt-line px-5 py-3 text-sm font-semibold text-ivt-ink-faint">
-                                    Închide cererea <LockClosedIcon class="h-3.5 w-3.5" />
+                                    Închide cererea <IconLock class="h-3.5 w-3.5" />
                                 </span>
-                                <Link v-if="!editing" :href="route('quote-requests.index')" class="inline-flex items-center rounded-2xl border border-ivt-line bg-white px-5 py-3 text-sm font-semibold text-ivt-ink transition-colors hover:border-ivt-violet hover:text-primary">
+                                <Link v-if="!editing" :href="route('quote-requests.index')" class="inline-flex items-center rounded-2xl border border-ivt-line bg-white px-5 py-3 text-sm font-semibold text-ivt-ink transition-colors hover:border-ivt-blue hover:text-primary">
                                     ← Toate cererile
                                 </Link>
-                                <button v-else type="button" @click="closeEdit" class="inline-flex items-center rounded-2xl border border-ivt-line bg-white px-5 py-3 text-sm font-semibold text-ivt-ink transition-colors hover:border-ivt-violet hover:text-primary">
+                                <button v-else type="button" @click="closeEdit" class="inline-flex items-center rounded-2xl border border-ivt-line bg-white px-5 py-3 text-sm font-semibold text-ivt-ink transition-colors hover:border-ivt-blue hover:text-primary">
                                     ← Renunță la editare
                                 </button>
                             </div>
@@ -374,83 +481,28 @@ const minDate = new Date(Date.now() + 86400000);
             </section>
 
             <!-- Read-only view -->
-            <section v-if="!editing" class="py-10 sm:py-12">
+            <section v-if="!editing" class="hidden py-10 sm:py-12 lg:block">
                 <div class="mx-auto grid max-w-[1600px] grid-cols-1 gap-9 px-6 lg:grid-cols-[1fr_300px] lg:px-8">
 
                     <div class="min-w-0">
-                        <!-- Package -->
-                        <div v-if="pkg.length" class="mb-8 rounded-[18px] border border-ivt-violet/40 bg-ivt-violet/5 p-6">
-                            <h3 class="mb-1 flex items-center gap-1.5 text-[12.5px] font-bold uppercase tracking-[0.06em] text-ivt-violet">
-                                <SparklesIcon class="h-3.5 w-3.5" /> Parte dintr-un pachet
-                            </h3>
-                            <p class="mb-3.5 text-[13.5px] text-ivt-ink-soft">Ai mai publicat cereri pentru același eveniment, către alte categorii de furnizori.</p>
-                            <div class="flex flex-wrap gap-2">
-                                <Link
-                                    v-for="item in pkg"
-                                    :key="item.id"
-                                    :href="route('quote-requests.show', item.id)"
-                                    class="inline-flex items-center gap-2 rounded-full bg-white py-1 pl-3 pr-1 text-xs font-semibold text-ivt-ink ring-1 ring-ivt-line transition-colors hover:border-ivt-violet hover:text-primary"
-                                >
-                                    {{ item.category }}
-                                    <span class="rounded-full px-2 py-1 text-[10.5px] font-bold uppercase tracking-wide" :class="statusMetaFor(item.status).class">{{ statusMetaFor(item.status).label }}</span>
-                                </Link>
-                            </div>
-                        </div>
-
                         <!-- Details -->
                         <div class="mb-11">
                             <div class="mb-5 flex flex-wrap items-center justify-between gap-2">
                                 <h2 class="font-display text-[21px] font-medium text-ivt-ink">Detaliile cererii</h2>
                                 <span class="text-[13px] text-ivt-ink-faint">Publicată pe {{ quoteRequest.created_at }}</span>
                             </div>
-
-                            <div class="rounded-[18px] border border-ivt-line p-7">
-                                <div class="flex justify-between gap-4 border-b border-ivt-line py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Categorie</span>
-                                    <span class="font-semibold text-ivt-ink">{{ quoteRequest.category }}</span>
-                                </div>
-                                <div v-if="quoteRequest.event_type" class="flex justify-between gap-4 border-b border-ivt-line py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Tip eveniment</span>
-                                    <span class="font-semibold text-ivt-ink">{{ eventTypeLabel }}</span>
-                                </div>
-                                <div v-if="quoteRequest.city || quoteRequest.county" class="flex justify-between gap-4 border-b border-ivt-line py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Locație</span>
-                                    <span class="font-semibold text-ivt-ink">{{ [quoteRequest.city, quoteRequest.county].filter(Boolean).join(', ') }}</span>
-                                </div>
-                                <div v-if="quoteRequest.event_date" class="flex justify-between gap-4 border-b border-ivt-line py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Dată eveniment</span>
-                                    <span class="font-semibold text-ivt-ink">{{ quoteRequest.event_date }}</span>
-                                </div>
-                                <div v-if="quoteRequest.guest_count" class="flex justify-between gap-4 border-b border-ivt-line py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Număr invitați</span>
-                                    <span class="font-semibold text-ivt-ink">~{{ quoteRequest.guest_count }} persoane</span>
-                                </div>
-                                <div v-if="quoteRequest.budget_range" class="flex justify-between gap-4 border-b border-ivt-line py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Buget estimat</span>
-                                    <span class="font-semibold text-ivt-ink">{{ quoteRequest.budget_range }}</span>
-                                </div>
-                                <div v-if="quoteRequest.preferences?.length" class="flex flex-wrap items-start justify-between gap-4 border-b border-ivt-line py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Preferințe</span>
-                                    <span class="flex flex-wrap justify-end gap-2">
-                                        <span v-for="pref in quoteRequest.preferences" :key="pref" class="rounded-full bg-ivt-paper-2 px-3 py-1.5 text-xs font-medium text-ivt-ink-soft">{{ pref }}</span>
-                                    </span>
-                                </div>
-                                <div v-if="quoteRequest.message" class="flex flex-col items-start gap-2 py-2.5 text-[14.5px]">
-                                    <span class="text-ivt-ink-faint">Descriere</span>
-                                    <p class="whitespace-pre-line text-[14.5px] leading-relaxed text-ivt-ink-soft">{{ quoteRequest.message }}</p>
-                                </div>
-                            </div>
+                            <RequestDetails :quote-request="quoteRequest" :services="services" :event-type-label="eventTypeLabel ?? ''" />
                         </div>
 
                         <!-- Offers -->
-                        <div id="oferte" class="scroll-mt-28">
+                        <div id="oferte" class="scroll-mt-28 lg:scroll-mt-36">
                             <div class="mb-5 flex flex-wrap items-center justify-between gap-2">
                                 <h2 class="font-display text-[21px] font-medium text-ivt-ink">Oferte primite</h2>
                                 <span class="text-[13px] text-ivt-ink-faint">{{ quoteRequest.offers_count }} furnizori au răspuns</span>
                             </div>
 
                             <div v-if="!offers.length" class="rounded-2xl border border-dashed border-ivt-line px-5 py-12 text-center">
-                                <ChatBubbleLeftRightIcon class="mx-auto h-7 w-7 text-ivt-ink-faint" />
+                                <IconChats class="mx-auto h-7 w-7 text-ivt-ink-faint" />
                                 <p class="mt-3 font-display text-lg text-ivt-ink">Nicio ofertă primită încă</p>
                                 <p class="mt-1.5 text-[13.5px] text-ivt-ink-faint">Te vom notifica imediat ce un furnizor răspunde la cererea ta.</p>
                             </div>
@@ -485,7 +537,7 @@ const minDate = new Date(Date.now() + 86400000);
 
                                     <ul v-if="offer.includes.length" class="mt-3 space-y-1.5">
                                         <li v-for="line in offer.includes" :key="line" class="flex items-start gap-1.5 text-sm text-ivt-ink-soft">
-                                            <CheckIcon class="mt-0.5 h-3.5 w-3.5 flex-none text-ivt-teal" /> {{ line }}
+                                            <IconCheck class="mt-0.5 h-3.5 w-3.5 flex-none text-ivt-teal" /> {{ line }}
                                         </li>
                                     </ul>
 
@@ -499,7 +551,7 @@ const minDate = new Date(Date.now() + 86400000);
                                             @click="acceptOffer(offer)"
                                             class="inline-flex items-center gap-1.5 rounded-full bg-ivt-teal px-5 py-2 text-[13px] font-semibold text-white shadow-sm transition-colors hover:bg-ivt-teal/90 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                            <CheckIcon class="h-4 w-4" /> Acceptă oferta
+                                            <IconCheck class="h-4 w-4" /> Acceptă oferta
                                         </button>
                                         <button
                                             type="button"
@@ -516,7 +568,7 @@ const minDate = new Date(Date.now() + 86400000);
                     </div>
 
                     <!-- Sidebar -->
-                    <aside class="flex flex-col gap-4 lg:sticky lg:top-24 lg:self-start">
+                    <aside class="flex flex-col gap-4 lg:sticky lg:top-32 lg:self-start">
                         <div class="rounded-2xl bg-gradient-to-br from-ivt-ink-2 to-ivt-ink p-[22px] text-ivt-on-dark">
                             <h4 class="text-[13px] font-bold text-ivt-accent-bright">Status cerere</h4>
                             <p class="mt-2 text-[12.5px] leading-snug text-ivt-on-dark-dim">{{ statusDescription }}</p>
@@ -545,18 +597,18 @@ const minDate = new Date(Date.now() + 86400000);
                                     v-if="canEdit"
                                     type="button"
                                     @click="openEdit"
-                                    class="w-full rounded-full border border-ivt-line px-4 py-2 text-center text-[13px] font-semibold text-ivt-ink transition-colors hover:border-ivt-violet hover:text-primary"
+                                    class="w-full rounded-full border border-ivt-line px-4 py-2 text-center text-[13px] font-semibold text-ivt-ink transition-colors hover:border-ivt-blue hover:text-primary"
                                 >
                                     Editează cererea
                                 </button>
                                 <span v-else title="Cererea este închisă" class="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full border border-ivt-line px-4 py-2 text-[13px] font-semibold text-ivt-ink-faint">
-                                    Editează cererea <LockClosedIcon class="h-3.5 w-3.5" />
+                                    Editează cererea <IconLock class="h-3.5 w-3.5" />
                                 </span>
-                                <Link :href="route('quote-requests.create')" class="w-full rounded-full border border-ivt-line px-4 py-2 text-center text-[13px] font-semibold text-ivt-ink transition-colors hover:border-ivt-violet hover:text-primary">
+                                <Link :href="route('quote-requests.create')" class="w-full rounded-full border border-ivt-line px-4 py-2 text-center text-[13px] font-semibold text-ivt-ink transition-colors hover:border-ivt-blue hover:text-primary">
                                     Publică o cerere similară
                                 </Link>
                                 <span title="În curând" class="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-full bg-primary/10 px-4 py-2 text-[13px] font-semibold text-primary/50">
-                                    Închide cererea <LockClosedIcon class="h-3.5 w-3.5" />
+                                    Închide cererea <IconLock class="h-3.5 w-3.5" />
                                 </span>
                             </div>
                         </div>
@@ -566,31 +618,31 @@ const minDate = new Date(Date.now() + 86400000);
             </section>
 
             <!-- Inline edit form -->
-            <section v-else class="pt-11">
-                <div class="mx-auto max-w-[1600px] px-6 lg:px-8">
-                    <div class="mb-8 flex items-start gap-3 rounded-2xl border border-ivt-violet/35 bg-ivt-accent-soft p-4">
-                        <span class="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-ivt-violet text-white">
-                            <ExclamationTriangleIcon class="h-3.5 w-3.5" />
+            <section v-else class="pt-4 lg:pt-11">
+                <div class="mx-auto max-w-[1600px] px-3 sm:px-6 lg:px-8">
+                    <div class="mb-4 lg:mb-8 flex items-start gap-3 rounded-2xl border border-ivt-blue/35 bg-ivt-accent-soft p-4">
+                        <span class="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-ivt-blue text-white">
+                            <IconWarning class="h-3.5 w-3.5" />
                         </span>
                         <p class="text-[13.5px] leading-relaxed text-ivt-ink-soft"><b class="text-ivt-ink">Atenție la modificările majore.</b> {{ noticeText }}</p>
                     </div>
                 </div>
 
-                <form novalidate @submit.prevent="submit" class="mx-auto max-w-[1600px] px-6 lg:px-8">
+                <form novalidate @submit.prevent="submit" class="mx-auto max-w-[1600px] px-3 sm:px-6 lg:px-8">
 
                     <!-- SECTION 1 -->
-                    <div class="mb-6 rounded-[20px] border border-ivt-line p-6 sm:p-8">
+                    <div class="mb-4 rounded-[28px] border border-ivt-line bg-white p-4 shadow-ivt-soft sm:p-8 lg:mb-6 lg:rounded-[20px] lg:shadow-none">
                         <div class="mb-[22px] flex items-center gap-3 border-b border-ivt-line pb-[18px]">
                             <span class="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-ivt-paper-2 text-xs font-bold text-ivt-ink-soft">1</span>
                             <h2 class="font-display text-[19px] font-medium text-ivt-ink">Ce serviciu cauți</h2>
                         </div>
 
-                        <div class="mb-[22px]">
+                        <div v-if="!quoteRequest.direct_to" class="mb-[22px]">
                             <label :class="labelClasses">Categorie</label>
                             <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
                                 <label v-for="category in categories" :key="category.id" class="relative cursor-pointer">
                                     <input v-model="form.category_id" type="radio" name="category" :value="category.id" class="peer sr-only" />
-                                    <span class="flex flex-col items-center gap-2 rounded-xl border border-ivt-line px-2.5 py-4 text-center transition-all duration-150 peer-checked:-translate-y-0.5 peer-checked:border-ivt-violet peer-checked:bg-ivt-paper-2">
+                                    <span class="flex flex-col items-center gap-2 rounded-xl border border-ivt-line px-2.5 py-4 text-center transition-all duration-150 peer-checked:-translate-y-0.5 peer-checked:border-ivt-blue peer-checked:bg-ivt-paper-2">
                                         <component :is="categoryIcon(category.slug)" class="h-[22px] w-[22px] text-primary" stroke-width="1.4" />
                                         <span class="text-[12.5px] font-semibold text-ivt-ink">{{ category.name }}</span>
                                     </span>
@@ -607,13 +659,13 @@ const minDate = new Date(Date.now() + 86400000);
 
                         <div>
                             <label :class="labelClasses" for="reqDesc">Descriere</label>
-                            <textarea id="reqDesc" v-model="form.message" rows="4" maxlength="2000" :class="[fieldClasses, 'resize-none']" />
+                            <RichTextEditor id="reqDesc" v-model="form.message" compact />
                             <p v-if="form.errors.message" class="mt-1.5 text-xs text-primary">{{ form.errors.message }}</p>
                         </div>
                     </div>
 
                     <!-- SECTION 2 -->
-                    <div class="mb-6 rounded-[20px] border border-ivt-line p-6 sm:p-8">
+                    <div class="mb-4 rounded-[28px] border border-ivt-line bg-white p-4 shadow-ivt-soft sm:p-8 lg:mb-6 lg:rounded-[20px] lg:shadow-none">
                         <div class="mb-[22px] flex items-center gap-3 border-b border-ivt-line pb-[18px]">
                             <span class="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-ivt-paper-2 text-xs font-bold text-ivt-ink-soft">2</span>
                             <h2 class="font-display text-[19px] font-medium text-ivt-ink">Despre eveniment</h2>
@@ -622,9 +674,9 @@ const minDate = new Date(Date.now() + 86400000);
                         <div class="mb-[22px]">
                             <label :class="labelClasses">Tip eveniment</label>
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                <label v-for="type in eventTypes" :key="type.value" class="relative cursor-pointer">
+                                <label v-for="type in props.eventTypes" :key="type.value" class="relative cursor-pointer">
                                     <input v-model="form.event_type" type="radio" name="eventType" :value="type.value" class="peer sr-only" />
-                                    <span class="flex flex-col gap-1.5 rounded-2xl border border-ivt-line p-4 transition-all duration-150 peer-checked:-translate-y-0.5 peer-checked:border-ivt-violet peer-checked:bg-ivt-paper-2">
+                                    <span class="flex flex-col gap-1.5 rounded-2xl border border-ivt-line p-4 transition-all duration-150 peer-checked:-translate-y-0.5 peer-checked:border-ivt-blue peer-checked:bg-ivt-paper-2">
                                         <b class="text-[13.5px] font-semibold text-ivt-ink">{{ type.label }}</b>
                                     </span>
                                 </label>
@@ -677,7 +729,7 @@ const minDate = new Date(Date.now() + 86400000);
                     </div>
 
                     <!-- SECTION 3 -->
-                    <div class="mb-6 rounded-[20px] border border-ivt-line p-6 sm:p-8">
+                    <div class="mb-4 rounded-[28px] border border-ivt-line bg-white p-4 shadow-ivt-soft sm:p-8 lg:mb-6 lg:rounded-[20px] lg:shadow-none">
                         <div class="mb-[22px] flex items-center gap-3 border-b border-ivt-line pb-[18px]">
                             <span class="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-ivt-paper-2 text-xs font-bold text-ivt-ink-soft">3</span>
                             <h2 class="font-display text-[19px] font-medium text-ivt-ink">Buget & preferințe</h2>
@@ -697,12 +749,12 @@ const minDate = new Date(Date.now() + 86400000);
                             <div class="flex flex-col gap-2.5">
                                 <label v-for="pref in preferenceOptions" :key="pref.value" class="relative cursor-pointer">
                                     <input type="checkbox" :checked="form.preferences.includes(pref.value)" class="peer sr-only" @change="togglePreference(pref.value)" />
-                                    <span class="flex items-center gap-3.5 rounded-xl border border-ivt-line px-4 py-3.5 transition-colors duration-150 peer-checked:border-ivt-violet peer-checked:bg-ivt-paper-2">
+                                    <span class="flex items-center gap-3.5 rounded-xl border border-ivt-line px-4 py-3.5 transition-colors duration-150 peer-checked:border-ivt-blue peer-checked:bg-ivt-paper-2">
                                         <span
-                                            class="flex h-5 w-5 flex-none items-center justify-center rounded-md border border-ivt-line text-transparent transition-colors duration-150"
-                                            :class="{ 'border-ivt-ink bg-ivt-ink text-ivt-accent-bright': form.preferences.includes(pref.value) }"
+                                            class="flex h-5 w-5 flex-none items-center justify-center rounded-md border border-ivt-line text-transparent transition-colors duration-150 max-lg:order-last max-lg:ml-auto max-lg:h-6 max-lg:w-6 max-lg:rounded-full max-lg:border-2"
+                                            :class="{ '!border-primary bg-primary !text-white': form.preferences.includes(pref.value) }"
                                         >
-                                            <CheckIcon class="h-3.5 w-3.5" />
+                                            <IconCheck class="h-3.5 w-3.5" />
                                         </span>
                                         <span>
                                             <span class="block text-sm font-semibold text-ivt-ink">{{ pref.value }}</span>
@@ -715,7 +767,7 @@ const minDate = new Date(Date.now() + 86400000);
                     </div>
 
                     <!-- SECTION 4 -->
-                    <div class="mb-6 rounded-[20px] border border-ivt-line p-6 sm:p-8">
+                    <div class="mb-4 rounded-[28px] border border-ivt-line bg-white p-4 shadow-ivt-soft sm:p-8 lg:mb-6 lg:rounded-[20px] lg:shadow-none">
                         <div class="mb-[22px] flex items-center gap-3 border-b border-ivt-line pb-[18px]">
                             <span class="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-full bg-ivt-paper-2 text-xs font-bold text-ivt-ink-soft">4</span>
                             <h2 class="font-display text-[19px] font-medium text-ivt-ink">Informații de contact</h2>
@@ -763,18 +815,15 @@ const minDate = new Date(Date.now() + 86400000);
                     <div class="sticky bottom-[var(--tabbar-h)] mt-2 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-t from-ivt-paper from-30% to-transparent py-[18px] pb-10">
                         <span class="text-[12.5px] text-ivt-ink-faint">Ultima modificare: {{ quoteRequest.updated_at }}</span>
                         <div class="ml-auto flex gap-2.5">
-                            <button type="button" @click="closeEdit" class="rounded-full border border-ivt-line px-6 py-3 text-sm font-semibold text-ivt-ink transition-colors duration-150 hover:border-ivt-violet hover:text-primary">
+                            <button type="button" @click="closeEdit" class="rounded-full border border-ivt-line px-6 py-3 text-sm font-semibold text-ivt-ink transition-colors duration-150 hover:border-ivt-blue hover:text-primary">
                                 Anulează
                             </button>
                             <button
                                 type="submit"
                                 :disabled="form.processing"
-                                class="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-primary-bright to-primary px-6 py-3 text-sm font-semibold text-white shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(225,29,99,0.35)] disabled:pointer-events-none disabled:opacity-45"
+                                class="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-b from-primary-bright to-primary px-6 py-3 text-sm font-semibold text-white shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.35)] disabled:pointer-events-none disabled:opacity-45"
                             >
-                                <svg v-if="form.processing" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
-                                </svg>
+                                <IconCircleNotch v-if="form.processing" class="h-4 w-4 animate-spin" />
                                 Salvează modificările
                             </button>
                         </div>
@@ -804,7 +853,7 @@ const minDate = new Date(Date.now() + 86400000);
                     <button
                         type="button"
                         :disabled="busyOfferId === offerToDecline?.id"
-                        class="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:brightness-110 hover:shadow-glow-violet disabled:cursor-not-allowed disabled:opacity-50"
+                        class="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:brightness-110 hover:shadow-glow-blue disabled:cursor-not-allowed disabled:opacity-50"
                         @click="confirmDeclineOffer"
                     >
                         Refuză oferta

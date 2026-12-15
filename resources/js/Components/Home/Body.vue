@@ -2,23 +2,26 @@
 import { computed, ref } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
-    MagnifyingGlassIcon,
-    MapPinIcon,
-    HeartIcon,
-    ArrowRightIcon,
-    ArrowUpRightIcon,
-    Squares2X2Icon,
-    ScaleIcon,
-    ChatBubbleLeftRightIcon,
-    MegaphoneIcon,
-    UserPlusIcon,
-    CreditCardIcon,
-    PhotoIcon,
-    ChartBarIcon,
-} from '@heroicons/vue/24/outline';
-import { HeartIcon as HeartIconSolid, StarIcon } from '@heroicons/vue/24/solid';
+    IconMagnifyingGlass,
+    IconMapPin,
+    IconHeart,
+    IconArrowRight,
+    IconArrowUpRight,
+    IconSquaresFour,
+    IconScale,
+    IconChats,
+    IconMegaphone,
+    IconUserPlus,
+    IconCreditCard,
+    IconImage,
+    IconChartBar,
+    IconHeartFilled,
+    IconStarFilled,
+} from '@/icons';
+import MobileHome from '@/Components/Home/MobileHome.vue';
+import MyEvent from '@/Components/Home/MyEvent.vue';
 import SectionHeading from '@/Components/Home/SectionHeading.vue';
-import SearchField from '@/Components/Home/SearchField.vue';
+import SearchModalField from '@/Components/Home/SearchModalField.vue';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
 import { useFavoriteToggle } from '@/Composables/useFavoriteToggle';
@@ -30,6 +33,8 @@ const props = defineProps({
     favoriteListingIds: { type: Array, default: () => [] },
     stats: { type: Object, default: () => ({ providers: 0, categories: 0, quoteRequests: 0 }) },
     quoteRequests: { type: Array, default: () => [] },
+    // Only signed-in clients have a personalised block.
+    personal: { type: Object, default: null },
 });
 
 const page = usePage();
@@ -44,7 +49,7 @@ const emit = defineEmits(['search']);
 const swatches = [
     'from-ivt-accent-light to-primary',
     'from-ivt-teal-light to-ivt-ink-2',
-    'from-ivt-violet-bright to-ivt-violet',
+    'from-ivt-blue-bright to-ivt-blue',
     'from-primary to-primary-deep',
 ];
 
@@ -84,19 +89,19 @@ const steps = {
     clients: {
         title: 'De la căutare la primul telefon dat',
         items: [
-            { icon: MagnifyingGlassIcon, title: 'Cauți și filtrezi', text: 'după categorie, oraș și buget, fără cont.' },
-            { icon: ScaleIcon, title: 'Compari furnizorii', text: 'după poze, prețuri, recenzii și disponibilitate.' },
-            { icon: ChatBubbleLeftRightIcon, title: 'Contactezi direct', text: 'prin telefon, WhatsApp, email sau formular.' },
-            { icon: MegaphoneIcon, title: 'Publici o cerere', text: 'de ofertă și lași furnizorii potriviți să te găsească pe tine.' },
+            { icon: IconMagnifyingGlass, title: 'Cauți și filtrezi', text: 'după categorie, oraș și buget, fără cont.' },
+            { icon: IconScale, title: 'Compari furnizorii', text: 'după poze, prețuri, recenzii și disponibilitate.' },
+            { icon: IconChats, title: 'Contactezi direct', text: 'prin telefon, WhatsApp, email sau formular.' },
+            { icon: IconMegaphone, title: 'Publici o cerere', text: 'de ofertă și lași furnizorii potriviți să te găsească pe tine.' },
         ],
     },
     providers: {
         title: 'De la înregistrare la primul lead',
         items: [
-            { icon: UserPlusIcon, title: 'Creezi un cont', text: 'de furnizor și completezi profilul companiei.' },
-            { icon: CreditCardIcon, title: 'Alegi un abonament', text: 'Gratuit, Standard sau Premium — și plătești online.' },
-            { icon: PhotoIcon, title: 'Publici anunțuri', text: 'cu galerie foto, video, prețuri și zonă de acoperire.' },
-            { icon: ChartBarIcon, title: 'Primești contacte', text: 'și îți urmărești statisticile din dashboard.' },
+            { icon: IconUserPlus, title: 'Creezi un cont', text: 'de furnizor și completezi profilul companiei.' },
+            { icon: IconCreditCard, title: 'Alegi un abonament', text: 'Gratuit, Standard sau Premium — și plătești online.' },
+            { icon: IconImage, title: 'Publici anunțuri', text: 'cu galerie foto, video, prețuri și zonă de acoperire.' },
+            { icon: IconChartBar, title: 'Primești contacte', text: 'și îți urmărești statisticile din dashboard.' },
         ],
     },
 };
@@ -118,7 +123,7 @@ const testimonials = [
         quote: 'Cererile de ofertă ne aduc exact clienții potriviți pentru stilul nostru, fără să căutăm noi peste tot.',
         name: 'Atelier Petale',
         role: 'Wedding Planner, București',
-        swatch: 'from-ivt-violet-bright to-ivt-violet',
+        swatch: 'from-ivt-blue-bright to-ivt-blue',
     },
 ];
 
@@ -137,15 +142,31 @@ const heroStats = computed(() => [
 
 <template>
     <div class="overflow-x-clip bg-ivt-paper font-invita text-ivt-ink">
+        <MobileHome
+            v-model:search-category="searchCategory"
+            v-model:search-county-id="searchCountyId"
+            :categories="categories"
+            :listings="listings"
+            :favorite-listing-ids="favoriteListingIds"
+            :category-options="categoryOptions"
+            :county-options="countyOptions"
+            :personal="personal"
+            @search="emit('search')"
+        />
+
+        <!-- Desktop home -->
+        <div class="hidden lg:block">
+        <MyEvent v-if="personal" :personal="personal" :favorite-listing-ids="favoriteListingIds" />
+
         <!-- Hero -->
         <section class="relative pb-12 pt-8 sm:pb-16 sm:pt-14 lg:pb-24 lg:pt-20">
             <div class="pointer-events-none absolute inset-0 overflow-hidden">
                 <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
-                <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-violet/15 blur-3xl animate-float-slower" />
+                <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
                 <div class="absolute bottom-0 left-1/3 h-[320px] w-[320px] rounded-full bg-ivt-accent-bright/15 blur-3xl animate-float-slower" />
                 <div
                     class="absolute inset-0 opacity-[0.35]"
-                    style="background-image: radial-gradient(rgba(26,20,51,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
+                    style="background-image: radial-gradient(rgba(11,16,32,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
                 />
             </div>
 
@@ -174,26 +195,27 @@ const heroStats = computed(() => [
                         @submit.prevent="emit('search')"
                         class="ring-gradient relative z-20 mt-7 grid sm:mt-9 max-w-[640px] gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1.2fr_1fr_auto]"
                     >
-                        <SearchField
+                        <SearchModalField
                             v-model="searchCategory"
                             label="Serviciu"
                             placeholder="Toate categoriile"
-                            empty-label="Nicio categorie"
-                            :icon="Squares2X2Icon"
+                            title="Alege categoria"
+                            search-placeholder="Caută o categorie…"
+                            :icon="IconSquaresFour"
                             :options="categoryOptions"
-                            :columns="2"
                             class="sm:border-r sm:border-ivt-line"
                         />
-                        <SearchField
+                        <SearchModalField
                             v-model="searchCountyId"
                             label="Locație"
                             placeholder="Toate locațiile"
-                            empty-label="Niciun județ"
-                            :icon="MapPinIcon"
+                            title="Alege județul"
+                            search-placeholder="Caută un județ…"
+                            :icon="IconMapPin"
                             :options="countyOptions"
                         />
                         <button type="submit" class="btn-brand pressable rounded-2xl px-7 py-4 text-[15px] font-bold sm:py-3.5 sm:text-sm">
-                            <MagnifyingGlassIcon class="h-4 w-4" /> Caută
+                            <IconMagnifyingGlass class="h-4 w-4" /> Caută
                         </button>
                     </form>
 
@@ -203,7 +225,7 @@ const heroStats = computed(() => [
                             v-for="category in popularCategories"
                             :key="category.id"
                             :href="route('categories.show', category.slug)"
-                            class="pressable flex-none whitespace-nowrap rounded-full border border-ivt-line bg-white/70 px-3.5 py-1.5 text-[13px] font-medium text-ivt-ink-soft transition-colors hover:border-ivt-violet hover:text-primary sm:px-3 sm:py-1 sm:text-[12.5px]"
+                            class="pressable flex-none whitespace-nowrap rounded-full border border-ivt-line bg-white/70 px-3.5 py-1.5 text-[13px] font-medium text-ivt-ink-soft transition-colors hover:border-ivt-blue hover:text-primary sm:px-3 sm:py-1 sm:text-[12.5px]"
                         >
                             {{ category.name }}
                         </Link>
@@ -241,7 +263,7 @@ const heroStats = computed(() => [
                                     <p class="mt-1 text-[12.5px] text-white/75">{{ formatListingPrice(listing) }}</p>
                                 </div>
                                 <span class="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white opacity-0 backdrop-blur-md transition-opacity group-hover:opacity-100">
-                                    <ArrowUpRightIcon class="h-4 w-4" />
+                                    <IconArrowUpRight class="h-4 w-4" />
                                 </span>
                             </Link>
                         </div>
@@ -249,7 +271,7 @@ const heroStats = computed(() => [
 
                     <div v-if="topRated" class="absolute -left-8 top-[44%] flex items-center gap-3 rounded-2xl border border-white/60 bg-white/85 py-3 pl-3 pr-4 shadow-ivt-deep backdrop-blur-md animate-float-slow">
                         <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-ivt-accent-bright/20">
-                            <StarIcon class="h-5 w-5 text-ivt-accent-bright" />
+                            <IconStarFilled class="h-5 w-5 text-ivt-accent-bright" />
                         </span>
                         <span>
                             <b class="block text-sm text-ivt-ink">{{ topRated.rating }} / 5</b>
@@ -316,7 +338,7 @@ const heroStats = computed(() => [
                         <span class="block text-sm font-semibold text-ivt-ink">{{ category.name }}</span>
                         <small class="mt-0.5 block text-[11.5px] text-ivt-ink-faint">{{ category.listings_count }} anunțuri</small>
                     </span>
-                    <ArrowUpRightIcon class="absolute right-4 top-4 h-4 w-4 -translate-x-1 translate-y-1 text-ivt-ink-faint opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100" />
+                    <IconArrowUpRight class="absolute right-4 top-4 h-4 w-4 -translate-x-1 translate-y-1 text-ivt-ink-faint opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100" />
                 </Link>
             </div>
         </section>
@@ -352,7 +374,7 @@ const heroStats = computed(() => [
                                 v-for="(step, index) in steps[audience].items"
                                 :key="step.title"
                                 v-spotlight
-                                class="group relative overflow-hidden rounded-[22px] border border-ivt-line bg-white p-4 transition-all sm:p-6 duration-300 hover:-translate-y-1 hover:border-ivt-violet/25 hover:shadow-ivt-soft"
+                                class="group relative overflow-hidden rounded-[22px] border border-ivt-line bg-white p-4 transition-all sm:p-6 duration-300 hover:-translate-y-1 hover:border-ivt-blue/25 hover:shadow-ivt-soft"
                             >
                                 <div class="flex items-center justify-between">
                                     <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-ivt-paper-2 text-primary transition-all duration-300 sm:h-11 sm:w-11 group-hover:scale-110 group-hover:bg-brand group-hover:text-white">
@@ -388,7 +410,7 @@ const heroStats = computed(() => [
                                 Premium
                             </span>
                             <span v-if="listing.rating" class="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold text-ivt-ink backdrop-blur-md">
-                                <StarIcon class="h-3.5 w-3.5 text-ivt-accent-bright" /> {{ listing.rating }}
+                                <IconStarFilled class="h-3.5 w-3.5 text-ivt-accent-bright" /> {{ listing.rating }}
                                 <span class="font-normal text-ivt-ink-faint">({{ listing.reviews_count }})</span>
                             </span>
                         </Link>
@@ -399,8 +421,8 @@ const heroStats = computed(() => [
                             class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-primary shadow-sm backdrop-blur-md transition-transform hover:scale-110 active:scale-95"
                             :aria-label="favoriteStates.get(listing.id).isFavorited.value ? 'Elimină de la favorite' : 'Adaugă la favorite'"
                         >
-                            <HeartIconSolid v-if="favoriteStates.get(listing.id).isFavorited.value" class="h-4 w-4" />
-                            <HeartIcon v-else class="h-4 w-4" />
+                            <IconHeartFilled v-if="favoriteStates.get(listing.id).isFavorited.value" class="h-4 w-4" />
+                            <IconHeart v-else class="h-4 w-4" />
                         </button>
 
                         <div class="flex flex-1 flex-col p-4 sm:p-5">
@@ -409,12 +431,12 @@ const heroStats = computed(() => [
                                 {{ listing.title }}
                             </Link>
                             <p v-if="location(listing)" class="mt-1.5 flex items-center gap-1.5 text-[13px] text-ivt-ink-faint">
-                                <MapPinIcon class="h-3.5 w-3.5 flex-none" /> {{ location(listing) }}
+                                <IconMapPin class="h-3.5 w-3.5 flex-none" /> {{ location(listing) }}
                             </p>
                             <div class="mt-auto flex items-center justify-between pt-4">
                                 <span class="font-display text-[15px] font-bold text-ivt-ink">{{ formatListingPrice(listing) }}</span>
                                 <Link :href="route('listings.show', listing.slug)" class="flex h-9 w-9 items-center justify-center rounded-full bg-ivt-paper-2 text-ivt-ink transition-all group-hover:bg-brand group-hover:text-white group-hover:shadow-glow-primary" aria-label="Vezi anunțul">
-                                    <ArrowRightIcon class="h-4 w-4 transition-transform group-hover:-rotate-45" />
+                                    <IconArrowRight class="h-4 w-4 transition-transform group-hover:-rotate-45" />
                                 </Link>
                             </div>
                         </div>
@@ -424,7 +446,7 @@ const heroStats = computed(() => [
 
             <div class="mt-8 flex justify-center sm:mt-12">
                 <Link :href="route('listings.index')" class="pressable group inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white px-6 py-3 text-sm font-semibold text-ivt-ink transition-all hover:-translate-y-0.5 hover:border-transparent hover:bg-ivt-ink hover:text-ivt-paper hover:shadow-ivt-deep">
-                    Vezi toți furnizorii <ArrowRightIcon class="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                    Vezi toți furnizorii <IconArrowRight class="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
             </div>
         </section>
@@ -443,7 +465,7 @@ const heroStats = computed(() => [
                 >
                     <span class="text-gradient pointer-events-none absolute right-6 top-2 font-display text-[80px] font-bold leading-none opacity-20" aria-hidden="true">&rdquo;</span>
                     <div class="flex gap-0.5">
-                        <StarIcon v-for="n in 5" :key="n" class="h-4 w-4 text-ivt-accent-bright" />
+                        <IconStarFilled v-for="n in 5" :key="n" class="h-4 w-4 text-ivt-accent-bright" />
                     </div>
                     <blockquote class="mt-4 flex-1 text-[15px] font-medium sm:text-[16px] leading-relaxed text-ivt-ink">&ldquo;{{ testimonial.quote }}&rdquo;</blockquote>
                     <figcaption class="mt-6 flex items-center gap-3 border-t border-ivt-line pt-5">
@@ -463,7 +485,7 @@ const heroStats = computed(() => [
                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Despre noi</p>
                 <h2 class="mt-3.5 text-balance font-display text-[clamp(28px,3vw,40px)] leading-tight text-ivt-ink">O platformă făcută pentru piața de evenimente din România</h2>
                 <p class="mt-5 text-[15.5px] leading-relaxed text-ivt-ink-soft sm:text-[17px]">
-                    EventHub este locul unde oamenii care organizează o nuntă, un botez sau orice alt eveniment găsesc furnizori de încredere — fotografi, formații, restaurante, decoratori și mulți alții — și trimit cereri de ofertă direct, fără intermediari.
+                    EventsHub este locul unde oamenii care organizează o nuntă, un botez sau orice alt eveniment găsesc furnizori de încredere — fotografi, formații, restaurante, decoratori și mulți alții — și trimit cereri de ofertă direct, fără intermediari.
                 </p>
             </div>
         </section>
@@ -475,8 +497,8 @@ const heroStats = computed(() => [
                     class="pointer-events-none absolute inset-0 opacity-40"
                     style="background-image: linear-gradient(rgba(247,244,255,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(247,244,255,0.06) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse 60% 70% at 50% 50%, #000 20%, transparent 80%);"
                 />
-                <div class="pointer-events-none absolute -right-[120px] -top-[160px] h-[420px] w-[420px] rounded-full animate-float-slow" style="background: radial-gradient(circle, rgba(124,58,237,0.28), transparent 70%);" />
-                <div class="pointer-events-none absolute -bottom-[180px] -left-[120px] h-[380px] w-[380px] rounded-full animate-float-slower" style="background: radial-gradient(circle, rgba(225,29,99,0.35), transparent 70%);" />
+                <div class="pointer-events-none absolute -right-[120px] -top-[160px] h-[420px] w-[420px] rounded-full animate-float-slow" style="background: radial-gradient(circle, rgba(21,99,214,0.28), transparent 70%);" />
+                <div class="pointer-events-none absolute -bottom-[180px] -left-[120px] h-[380px] w-[380px] rounded-full animate-float-slower" style="background: radial-gradient(circle, rgba(90,24,214,0.35), transparent 70%);" />
                 <p class="relative inline-flex items-center gap-2 rounded-full border border-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-ivt-accent-bright">
                     <span class="h-1.5 w-1.5 rounded-full bg-ivt-accent-bright" /> Pentru furnizori
                 </p>
@@ -488,7 +510,7 @@ const heroStats = computed(() => [
                 </p>
                 <div class="relative mt-8 flex flex-col justify-center gap-3 sm:mt-9 sm:flex-row sm:flex-wrap">
                     <Link href="/register" class="btn-brand pressable px-7 py-3.5 text-sm">
-                        Creează cont furnizor <ArrowRightIcon class="h-4 w-4" />
+                        Creează cont furnizor <IconArrowRight class="h-4 w-4" />
                     </Link>
                     <Link :href="route('subscriptions.index')" class="rounded-full border border-white/25 bg-white/5 px-7 py-3.5 text-sm font-semibold text-ivt-on-dark backdrop-blur transition-colors hover:border-white/60 hover:bg-white/10">
                         Vezi abonamentele
@@ -496,5 +518,6 @@ const heroStats = computed(() => [
                 </div>
             </div>
         </section>
+        </div>
     </div>
 </template>

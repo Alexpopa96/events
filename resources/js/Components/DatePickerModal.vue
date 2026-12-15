@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/vue/24/outline';
+import { IconCalendarDays, IconCaretDown, IconCaretLeft, IconCaretRight, IconX } from '@/icons';
 
 const props = defineProps({
     id: { type: String, default: undefined },
@@ -9,11 +9,15 @@ const props = defineProps({
     disabled: { type: Boolean, default: false },
     // Earliest selectable day, as a Date.
     minDate: { type: Date, required: true },
+    // Latest selectable day, as a Date.
+    maxDate: { type: Date, default: null },
     // How many years past the minimum the year picker offers.
     yearSpan: { type: Number, default: 10 },
     buttonClass: { type: [String, Array, Object], default: '' },
     // 'YYYY-MM-DD' days to flag as busy; they stay selectable.
     busyDates: { type: Array, default: () => [] },
+    // A square calendar button, for tight toolbars; a dot marks a picked date.
+    iconOnly: { type: Boolean, default: false },
 });
 
 // 'YYYY-MM-DD' string (or '') so it drops straight into the backend payload.
@@ -28,7 +32,8 @@ const dateToIso = (date) => toIso(date.getFullYear(), date.getMonth(), date.getD
 
 const minIso = computed(() => dateToIso(props.minDate));
 const minYear = computed(() => props.minDate.getFullYear());
-const maxYear = computed(() => minYear.value + props.yearSpan);
+const maxIso = computed(() => (props.maxDate ? dateToIso(props.maxDate) : null));
+const maxYear = computed(() => props.maxDate?.getFullYear() ?? minYear.value + props.yearSpan);
 const todayIso = dateToIso(new Date());
 
 const open = ref(false);
@@ -46,7 +51,7 @@ const label = computed(() => {
 
 const busySet = computed(() => new Set(props.busyDates));
 
-const years = computed(() => Array.from({ length: props.yearSpan + 1 }, (_, i) => minYear.value + i));
+const years = computed(() => Array.from({ length: maxYear.value - minYear.value + 1 }, (_, i) => minYear.value + i));
 
 const cells = computed(() => {
     const offset = (new Date(viewYear.value, viewMonth.value, 1).getDay() + 6) % 7; // Monday first
@@ -54,14 +59,16 @@ const cells = computed(() => {
     const result = Array.from({ length: offset }, () => null);
     for (let day = 1; day <= daysInMonth; day++) {
         const iso = toIso(viewYear.value, viewMonth.value, day);
-        result.push({ day, iso, disabled: iso < minIso.value, busy: busySet.value.has(iso) });
+        result.push({ day, iso, disabled: iso < minIso.value || (maxIso.value !== null && iso > maxIso.value), busy: busySet.value.has(iso) });
     }
     return result;
 });
 
-const monthDisabled = (index) => viewYear.value === minYear.value && index < props.minDate.getMonth();
+const lastMonth = computed(() => props.maxDate?.getMonth() ?? 11);
+const monthDisabled = (index) => (viewYear.value === minYear.value && index < props.minDate.getMonth())
+    || (viewYear.value === maxYear.value && index > lastMonth.value);
 const canGoPrev = computed(() => viewYear.value > minYear.value || viewMonth.value > props.minDate.getMonth());
-const canGoNext = computed(() => viewYear.value < maxYear.value || viewMonth.value < 11);
+const canGoNext = computed(() => viewYear.value < maxYear.value || viewMonth.value < lastMonth.value);
 
 function shiftMonth(delta) {
     const date = new Date(viewYear.value, viewMonth.value + delta, 1);
@@ -78,8 +85,9 @@ function pickMonth(index) {
 
 function pickYear(year) {
     viewYear.value = year;
-    // Keep the month valid if the user jumps back to the minimum year.
+    // Keep the month inside the range when the user jumps to its first or last year.
     if (year === minYear.value && viewMonth.value < props.minDate.getMonth()) viewMonth.value = props.minDate.getMonth();
+    if (year === maxYear.value && viewMonth.value > lastMonth.value) viewMonth.value = lastMonth.value;
     mode.value = 'months';
 }
 
@@ -106,14 +114,27 @@ function clear() {
 function onKeydown(event) {
     if (event.key === 'Escape') {
         event.preventDefault();
+        // A modal underneath listens on the document; Escape belongs to the picker.
+        event.stopPropagation();
         if (mode.value === 'days') open.value = false;
         else mode.value = 'days';
     }
 }
 
+// A native modal dialog sits in the browser's top layer, so the calendar also opens above other modals.
+const dialog = ref(null);
+let previousOverflow = '';
+const unlockScroll = () => (document.body.style.overflow = previousOverflow);
+
 watch(open, (isOpen) => {
-    document.body.style.overflow = isOpen ? 'hidden' : '';
-    if (isOpen) nextTick(() => panel.value?.focus());
+    if (!isOpen) return unlockScroll();
+
+    previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    nextTick(() => {
+        if (!dialog.value?.open) dialog.value?.showModal();
+        panel.value?.focus();
+    });
 });
 
 watch(mode, (value) => {
@@ -122,13 +143,26 @@ watch(mode, (value) => {
 });
 
 onBeforeUnmount(() => {
-    document.body.style.overflow = '';
+    if (open.value) unlockScroll();
 });
 </script>
 
 <template>
-    <div class="relative">
-        <CalendarDaysIcon class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-primary" />
+    <button
+        v-if="iconOnly"
+        :id="id"
+        type="button"
+        aria-haspopup="dialog"
+        :disabled="disabled"
+        class="pressable relative flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-primary shadow-ivt-deep focus:outline-none focus-visible:ring-4 focus-visible:ring-white/50 disabled:opacity-50"
+        :aria-label="label ? `${title}: ${label}` : title"
+        @click="openPicker"
+    >
+        <IconCalendarDays class="h-5 w-5" />
+        <span v-if="model" class="absolute -right-1 -top-1 h-3.5 w-3.5 rounded-full bg-ivt-accent-bright ring-2 ring-white" />
+    </button>
+    <div v-else class="relative">
+        <IconCalendarDays class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-primary" />
         <button
             :id="id"
             type="button"
@@ -139,12 +173,14 @@ onBeforeUnmount(() => {
             @click="openPicker"
         >
             <span class="truncate" :class="label && !disabled ? '' : 'text-ivt-ink-faint'">{{ disabled ? placeholder : (label || placeholder) }}</span>
-            <ChevronDownIcon class="h-4 w-4 shrink-0 text-ivt-ink-faint" />
+            <IconCaretDown class="h-4 w-4 shrink-0 text-ivt-ink-faint" />
         </button>
     </div>
 
     <Teleport to="body">
+        <dialog ref="dialog" class="m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-transparent" @cancel.prevent="open = false">
         <Transition
+            @after-leave="dialog?.close()"
             enter-active-class="transition duration-200 ease-out"
             enter-from-class="opacity-0"
             enter-to-class="opacity-100"
@@ -161,19 +197,19 @@ onBeforeUnmount(() => {
                     aria-modal="true"
                     :aria-label="title"
                     tabindex="-1"
-                    class="date-pop relative w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-[0_40px_90px_-30px_rgba(26,20,51,0.55),0_0_0_1px_rgba(26,20,51,0.06)] outline-none"
+                    class="date-pop relative w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-[0_40px_90px_-30px_rgba(11,16,32,0.55),0_0_0_1px_rgba(11,16,32,0.06)] outline-none"
                 >
                     <div class="flex items-center justify-between gap-3 px-5 pt-5">
                         <h2 class="text-[17px] font-semibold tracking-tight text-ivt-ink">{{ title }}</h2>
                         <button type="button" class="grid h-8 w-8 place-items-center rounded-full bg-ivt-paper-2 text-ivt-ink-soft transition-colors hover:bg-ivt-paper-3 hover:text-ivt-ink" aria-label="Închide" @click="open = false">
-                            <XMarkIcon class="h-4 w-4" stroke-width="2" />
+                            <IconX class="h-4 w-4" stroke-width="2" />
                         </button>
                     </div>
 
                     <!-- Month / year switcher: both are real buttons so the year is one tap away -->
                     <div class="flex items-center justify-between gap-2 px-4 pb-2 pt-4">
                         <button type="button" :disabled="mode !== 'days' || !canGoPrev" class="grid h-9 w-9 place-items-center rounded-full text-ivt-ink transition-colors hover:bg-ivt-paper-2 disabled:opacity-30 disabled:hover:bg-transparent" aria-label="Luna precedentă" @click="shiftMonth(-1)">
-                            <ChevronLeftIcon class="h-4 w-4" stroke-width="2" />
+                            <IconCaretLeft class="h-4 w-4" stroke-width="2" />
                         </button>
 
                         <div class="flex items-center gap-1.5">
@@ -184,7 +220,7 @@ onBeforeUnmount(() => {
                                 @click="mode = mode === 'months' ? 'days' : 'months'"
                             >
                                 {{ MONTHS[viewMonth] }}
-                                <ChevronDownIcon class="h-3.5 w-3.5 transition-transform" :class="mode === 'months' ? 'rotate-180' : ''" stroke-width="2.5" />
+                                <IconCaretDown class="h-3.5 w-3.5 transition-transform" :class="mode === 'months' ? 'rotate-180' : ''" stroke-width="2.5" />
                             </button>
                             <button
                                 type="button"
@@ -193,12 +229,12 @@ onBeforeUnmount(() => {
                                 @click="mode = mode === 'years' ? 'days' : 'years'"
                             >
                                 {{ viewYear }}
-                                <ChevronDownIcon class="h-3.5 w-3.5 transition-transform" :class="mode === 'years' ? 'rotate-180' : ''" stroke-width="2.5" />
+                                <IconCaretDown class="h-3.5 w-3.5 transition-transform" :class="mode === 'years' ? 'rotate-180' : ''" stroke-width="2.5" />
                             </button>
                         </div>
 
                         <button type="button" :disabled="mode !== 'days' || !canGoNext" class="grid h-9 w-9 place-items-center rounded-full text-ivt-ink transition-colors hover:bg-ivt-paper-2 disabled:opacity-30 disabled:hover:bg-transparent" aria-label="Luna următoare" @click="shiftMonth(1)">
-                            <ChevronRightIcon class="h-4 w-4" stroke-width="2" />
+                            <IconCaretRight class="h-4 w-4" stroke-width="2" />
                         </button>
                     </div>
 
@@ -217,9 +253,9 @@ onBeforeUnmount(() => {
                                         :disabled="cell.disabled"
                                         class="relative mx-auto grid h-10 w-10 place-items-center rounded-full text-[14px] transition-colors"
                                         :class="[
-                                            cell.iso === model ? 'bg-ivt-violet font-semibold text-white shadow-sm' : 'text-ivt-ink hover:bg-ivt-paper-2',
+                                            cell.iso === model ? 'bg-primary font-semibold text-white shadow-sm' : 'text-ivt-ink hover:bg-ivt-paper-2',
                                             cell.busy && !cell.disabled && cell.iso !== model ? 'text-ivt-ink-faint line-through' : '',
-                                            cell.iso === todayIso && cell.iso !== model ? 'ring-1 ring-inset ring-ivt-violet/60' : '',
+                                            cell.iso === todayIso && cell.iso !== model ? 'ring-1 ring-inset ring-primary/60' : '',
                                             cell.disabled ? 'cursor-not-allowed text-ivt-ink-faint/50 hover:bg-transparent' : '',
                                         ]"
                                         @click="pickDay(cell)"
@@ -240,7 +276,7 @@ onBeforeUnmount(() => {
                                 :disabled="monthDisabled(index)"
                                 class="rounded-xl py-3 text-[14px] capitalize transition-colors"
                                 :class="[
-                                    index === viewMonth ? 'bg-ivt-violet font-semibold text-white' : 'text-ivt-ink hover:bg-ivt-paper-2',
+                                    index === viewMonth ? 'bg-primary font-semibold text-white' : 'text-ivt-ink hover:bg-ivt-paper-2',
                                     monthDisabled(index) ? 'cursor-not-allowed text-ivt-ink-faint/50 hover:bg-transparent' : '',
                                 ]"
                                 @click="pickMonth(index)"
@@ -257,7 +293,7 @@ onBeforeUnmount(() => {
                                 type="button"
                                 :data-selected="year === viewYear"
                                 class="rounded-xl py-3 text-[14px] transition-colors"
-                                :class="year === viewYear ? 'bg-ivt-violet font-semibold text-white' : 'text-ivt-ink hover:bg-ivt-paper-2'"
+                                :class="year === viewYear ? 'bg-primary font-semibold text-white' : 'text-ivt-ink hover:bg-ivt-paper-2'"
                                 @click="pickYear(year)"
                             >
                                 {{ year }}
@@ -276,6 +312,7 @@ onBeforeUnmount(() => {
                 </div>
             </div>
         </Transition>
+        </dialog>
     </Teleport>
 </template>
 

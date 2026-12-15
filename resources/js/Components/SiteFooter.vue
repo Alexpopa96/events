@@ -9,11 +9,11 @@ const isClient = computed(() => !!page.props.auth.user && !page.props.auth.isPro
 </script>
 
 <template>
-    <footer class="border-t border-ivt-line bg-ivt-paper-2 font-invita">
+    <footer class="hidden border-t border-ivt-line bg-ivt-paper-2 font-invita lg:block">
         <div class="mx-auto max-w-[1600px] px-4 pb-8 pt-10 sm:px-6 sm:pb-10 sm:pt-14 lg:px-8">
             <div class="grid grid-cols-2 gap-x-6 gap-y-9 sm:gap-10 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
                 <div class="col-span-2 lg:col-span-1">
-                    <Logo variant="invita" />
+                    <Logo />
                     <p class="mt-4 max-w-xs text-sm leading-relaxed text-ivt-ink-soft">
                         Platforma de anunțuri pentru furnizori de servicii destinate evenimentelor — nunți, botezuri, aniversări și evenimente corporate.
                     </p>
@@ -50,7 +50,7 @@ const isClient = computed(() => !!page.props.auth.user && !page.props.auth.isPro
             </div>
 
             <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t sm:mt-14 border-ivt-line pt-6 text-[12.5px] text-ivt-ink-faint">
-                <span>&copy; {{ new Date().getFullYear() }} EventHub. Toate drepturile rezervate.</span>
+                <span>&copy; {{ new Date().getFullYear() }} EventsHub. Toate drepturile rezervate.</span>
                 <span>Platforma nu intermediază rezervări sau plăți între client și furnizor.</span>
             </div>
         </div>

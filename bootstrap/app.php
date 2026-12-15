@@ -22,7 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
 //            \App\Http\Middleware\CheckBlocked::class,
 //        ]);
 
-        //
+        $middleware->alias([
+            'email.verified' => \App\Http\Middleware\EnsureEmailIsVerifiedByCode::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

@@ -1,30 +1,34 @@
 <script setup>
+import RichContent from '@/Components/RichContent.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
-    MapPinIcon,
-    PhoneIcon,
-    EnvelopeIcon,
-    EyeIcon,
-    ChatBubbleLeftEllipsisIcon,
-    ShareIcon,
-    PlayCircleIcon,
-    XMarkIcon,
-    ChevronLeftIcon,
-    ChevronRightIcon,
-    GlobeAltIcon,
-    CheckIcon,
-    PhotoIcon,
-    CheckBadgeIcon,
-    HeartIcon,
-    CalendarIcon,
-    ClockIcon,
-} from '@heroicons/vue/24/outline';
-import { HeartIcon as HeartIconSolid, StarIcon } from '@heroicons/vue/24/solid';
+    IconMapPin,
+    IconPhone,
+    IconEnvelope,
+    IconEye,
+    IconChatText,
+    IconShare,
+    IconPlayCircle,
+    IconX,
+    IconCaretLeft,
+    IconCaretRight,
+    IconGlobe,
+    IconCheck,
+    IconImage,
+    IconSealCheck,
+    IconHeart,
+    IconCalendarBlank,
+    IconClock,
+    IconHeartFilled,
+    IconStarFilled,
+} from '@/icons';
 import ClientLayout from '@/Layouts/ClientLayout.vue';
+import { useAppScreen } from '@/Composables/useAppScreen';
 import ListingCard from '@/Components/Listing/Card.vue';
 import DatePickerModal from '@/Components/DatePickerModal.vue';
+import RequestForm from '@/Components/Listing/RequestForm.vue';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
 import { useFavoriteToggle } from '@/Composables/useFavoriteToggle';
@@ -32,6 +36,7 @@ import { useFavoriteToggle } from '@/Composables/useFavoriteToggle';
 const props = defineProps({
     listing: Object,
     related: Array,
+    eventTypes: { type: Array, default: () => [] },
     canMessage: { type: Boolean, default: true },
     reviewState: { type: Object, default: () => ({ can_review: false, my_review: null }) },
     unavailableDates: { type: Array, default: () => [] },
@@ -43,6 +48,7 @@ const checkDate = ref('');
 const dateIsAvailable = computed(() => !props.unavailableDates.includes(checkDate.value));
 
 const page = usePage();
+const { goBack } = useAppScreen();
 const can = () => page.props.auth.can;
 const isGuest = () => !page.props.auth.user;
 
@@ -51,6 +57,7 @@ const { isFavorited, toggle: toggleFavorite } = useFavoriteToggle(props.listing.
 
 const initials = (name) => (name || '')
     .split(' ')
+    .filter((part) => /^[\p{L}\p{N}]/u.test(part))
     .map((part) => part[0])
     .slice(0, 2)
     .join('')
@@ -60,17 +67,10 @@ const trackClick = (type) => {
     axios.post(route('listings.event', props.listing.slug), { type }).catch(() => {});
 };
 
-/* ---------- hero mosaic ---------- */
-const heroMedia = computed(() => props.listing.media.slice(0, 5));
-
-// Grid-cell spans so the mosaic has no holes for any number of photos (1-5+).
-const heroSpan = (index) => {
-    const count = heroMedia.value.length;
-    if (index === 0) return count === 1 ? 'col-span-4 row-span-2' : 'col-span-4 row-span-2 sm:col-span-2';
-    if (count === 2) return 'hidden sm:block sm:col-span-2 sm:row-span-2';
-    if (count === 3 || (count === 4 && index === 1)) return 'hidden sm:block sm:col-span-2';
-    return 'hidden sm:block';
-};
+/* ---------- compact gallery ---------- */
+const coverIndex = Math.max(0, props.listing.media.findIndex((m) => m.is_cover));
+const cover = computed(() => props.listing.media[coverIndex]);
+const location = computed(() => [props.listing.locality, props.listing.county].filter(Boolean).join(', '));
 
 const shareCopied = ref(false);
 const shareListing = async () => {
@@ -84,18 +84,38 @@ const shareListing = async () => {
     setTimeout(() => { shareCopied.value = false; }, 2000);
 };
 
-/* ---------- tabs ---------- */
-const tabs = computed(() => [
+/* ---------- phone screen ---------- */
+const slide = ref(0);
+const slider = ref(null);
+// Wraps around, so either arrow walks through every photo.
+const goToSlide = (index) => {
+    const count = props.listing.media.length;
+    slider.value.scrollTo({ left: ((index + count) % count) * slider.value.clientWidth, behavior: 'smooth' });
+};
+const onSlide = (event) => {
+    slide.value = Math.round(event.target.scrollLeft / event.target.clientWidth);
+};
+
+const pastCover = ref(false);
+const onScroll = () => {
+    pastCover.value = window.scrollY > 160;
+};
+onMounted(() => {
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+});
+onUnmounted(() => window.removeEventListener('scroll', onScroll));
+
+/* ---------- section links ---------- */
+const sections = computed(() => [
     { id: 'despre', label: 'Despre' },
-    { id: 'galerie', label: 'Galerie', count: props.listing.media.length },
-    { id: 'servicii', label: 'Servicii & prețuri' },
+    ...(props.listing.benefits.length ? [{ id: 'servicii', label: 'Ce include' }] : []),
     { id: 'recenzii', label: 'Recenzii', count: props.listing.reviews_count },
 ]);
-const activeTab = ref('despre');
 
-// Links from notifications (e.g. "vezi răspunsul") land straight on the reviews tab.
+// Links from notifications (e.g. "vezi răspunsul") land straight on the reviews.
 onMounted(() => {
-    if (window.location.hash === '#recenzii') activeTab.value = 'recenzii';
+    if (window.location.hash === '#recenzii') document.getElementById('recenzii')?.scrollIntoView();
 });
 
 /* ---------- gallery / lightbox ---------- */
@@ -158,237 +178,225 @@ const messageHref = computed(() => {
     if (canDirectMessage.value) return route('listings.messages.open', props.listing.slug);
     return isGuest() ? '/login' : '#contact';
 });
+
+const card = 'rounded-3xl border border-ivt-line/70 bg-white p-5 shadow-ivt-soft sm:p-7';
+const iconButton = 'flex h-10 w-10 items-center justify-center rounded-full border border-ivt-line bg-white transition-colors hover:border-primary hover:text-primary';
+// On the phone bar once it turns into the app header.
+const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white';
 </script>
 
 <template>
     <ClientLayout :title="$page.props.seo?.full_title ?? listing.title">
-        <!-- Breadcrumb -->
-        <nav class="mb-5 flex flex-wrap items-center gap-2 text-[13px] text-ivt-ink-soft">
-            <Link :href="route('home')" class="transition-colors hover:text-primary">Acasă</Link>
-            <span class="text-ivt-ink-soft/40">/</span>
-            <Link :href="route('categories.index')" class="transition-colors hover:text-primary">Categorii</Link>
-            <span class="text-ivt-ink-soft/40">/</span>
-            <Link :href="route('categories.show', listing.category_slug)" class="transition-colors hover:text-primary">{{ listing.category }}</Link>
-        </nav>
-
-        <!-- Photo mosaic -->
-        <section class="relative">
-            <div v-if="listing.media.length" class="grid h-[260px] grid-cols-4 grid-rows-2 gap-2 overflow-hidden rounded-3xl sm:h-[440px]">
-                <button
-                    v-for="(media, index) in heroMedia"
-                    :key="media.id"
-                    type="button"
-                    @click="openLightbox(index)"
-                    class="group relative overflow-hidden bg-primary/5"
-                    :class="heroSpan(index)"
-                >
-                    <img
-                        v-if="media.type !== 'video'"
-                        :src="media.url"
-                        :alt="listing.title"
-                        class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                    <div v-else class="flex h-full w-full items-center justify-center bg-ivt-ink">
-                        <PlayCircleIcon class="h-12 w-12 text-white/80" />
-                    </div>
-                    <span class="absolute inset-0 bg-black/0 transition-colors duration-300 group-hover:bg-black/10" />
-                </button>
-            </div>
-            <div v-else class="flex h-[220px] items-center justify-center rounded-3xl bg-gradient-to-br from-primary/15 via-primary/5 to-white ring-1 ring-primary/10 sm:h-[300px]">
-                <component :is="categoryIcon(listing.category_slug)" class="h-16 w-16 text-primary/30" />
-            </div>
-
-            <div class="absolute right-4 top-4 flex gap-2">
-                <button
-                    type="button"
-                    @click="shareListing"
-                    aria-label="Distribuie anunțul"
-                    class="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-ivt-ink shadow-md backdrop-blur transition-transform duration-150 hover:scale-105"
-                >
-                    <ShareIcon class="h-[18px] w-[18px]" />
-                </button>
-                <button
-                    type="button"
-                    @click="toggleFavorite"
-                    :aria-label="isFavorited ? 'Elimină de la favorite' : 'Salvează'"
-                    class="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 shadow-md backdrop-blur transition-transform duration-150 hover:scale-105"
-                    :class="isFavorited ? 'text-primary' : 'text-ivt-ink'"
-                >
-                    <HeartIconSolid v-if="isFavorited" class="h-[18px] w-[18px]" />
-                    <HeartIcon v-else class="h-[18px] w-[18px]" />
-                </button>
-            </div>
-
-            <button
-                v-if="listing.media.length > 1"
-                type="button"
-                @click="openLightbox(0)"
-                class="absolute bottom-4 right-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-[13px] font-semibold text-ivt-ink shadow-lg backdrop-blur transition-transform duration-150 hover:scale-105"
+        <!-- Phones: swipeable photos with the details on a sheet over them. -->
+        <div class="-mx-4 -mt-5 sm:-mx-6 sm:-mt-6 lg:hidden">
+            <div
+                class="fixed inset-x-0 top-0 z-30 flex items-center gap-3 px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] transition-colors duration-200"
+                :class="pastCover && 'bg-primary-deep shadow-ivt-soft'"
             >
-                <PhotoIcon class="h-4 w-4 text-primary" /> Vezi toate cele {{ listing.media.length }} fotografii
-            </button>
-            <span v-if="shareCopied" class="absolute bottom-4 left-4 rounded-full bg-ivt-ink px-3 py-1.5 text-xs font-medium text-white">Link copiat</span>
-        </section>
-
-        <!-- Title block -->
-        <header class="mt-7 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-            <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-                        <component :is="categoryIcon(listing.category_slug)" class="h-3.5 w-3.5" /> {{ listing.category }}
-                    </span>
-                    <span v-if="listing.is_featured" class="rounded-full bg-primary px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.07em] text-white">Premium</span>
-                </div>
-                <h1 class="mt-3 font-display text-3xl leading-tight text-ivt-ink sm:text-4xl">{{ listing.title }}</h1>
-                <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ivt-ink-soft">
-                    <span v-if="listing.locality || listing.county" class="inline-flex items-center gap-1.5">
-                        <MapPinIcon class="h-4 w-4 text-primary" /> {{ [listing.locality, listing.county].filter(Boolean).join(', ') }}
-                    </span>
-                    <span v-if="listing.rating" class="inline-flex items-center gap-1.5 font-medium text-ivt-ink">
-                        <StarIcon class="h-4 w-4 text-primary" /> {{ listing.rating }}
-                        <span class="font-normal text-ivt-ink-soft">· {{ listing.reviews_count }} recenzii</span>
-                    </span>
-                    <span class="inline-flex items-center gap-2">
-                        <span class="flex h-6 w-6 flex-none items-center justify-center overflow-hidden rounded-full bg-primary/10 text-[10px] font-bold text-primary">
-                            <img v-if="listing.provider.logo_url" :src="listing.provider.logo_url" class="h-full w-full object-cover" alt="" />
-                            <template v-else>{{ initials(listing.provider.company_name) }}</template>
-                        </span>
-                        {{ listing.provider.company_name }}
-                    </span>
-                </div>
-            </div>
-
-            <div class="flex flex-none items-center justify-between gap-4 rounded-3xl bg-white p-4 pl-6 shadow-xl shadow-ivt-ink/5 ring-1 ring-ivt-line">
-                <div>
-                    <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ivt-ink-soft">Preț</p>
-                    <p class="text-xl font-bold text-primary">{{ formatListingPrice(listing) }}</p>
-                </div>
-                <component
-                    :is="canDirectMessage || isGuest() ? Link : 'a'"
-                    :href="messageHref"
-                    class="whitespace-nowrap rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white shadow-md shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-glow-violet hover:shadow-lg hover:shadow-primary/30"
+                <button type="button" class="pressable flex h-10 w-10 flex-none items-center justify-center rounded-full" :class="pastCover ? 'bg-white/10 text-white' : 'bg-white text-ivt-ink shadow-ivt-soft ring-1 ring-ivt-line'" aria-label="Înapoi" @click="goBack">
+                    <IconCaretLeft class="h-5 w-5" stroke-width="2.5" />
+                </button>
+                <p class="min-w-0 flex-1 truncate font-display text-[20px] font-semibold text-white transition-opacity duration-200" :class="!pastCover && 'opacity-0'" aria-hidden="true">{{ listing.title }}</p>
+                <span v-if="shareCopied" class="flex-none rounded-full bg-ivt-ink px-3 py-1.5 text-xs font-medium text-white" role="status">Link copiat</span>
+                <button type="button" aria-label="Distribuie anunțul" :class="pastCover ? darkIconButton : [iconButton, 'shadow-ivt-soft']" class="pressable flex-none" @click="shareListing">
+                    <IconShare class="h-[18px] w-[18px]" />
+                </button>
+                <button
+                    type="button"
+                    :aria-label="isFavorited ? 'Elimină de la favorite' : 'Salvează'"
+                    :class="pastCover ? darkIconButton : [iconButton, 'shadow-ivt-soft', isFavorited ? 'text-primary' : 'text-ivt-ink']"
+                    class="pressable flex-none"
+                    @click="toggleFavorite"
                 >
-                    Trimite mesaj
-                </component>
+                    <IconHeartFilled v-if="isFavorited" class="h-[18px] w-[18px]" />
+                    <IconHeart v-else class="h-[18px] w-[18px]" />
+                </button>
             </div>
-        </header>
 
-        <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[1fr_380px] lg:gap-10">
-            <!-- Main column -->
-            <div class="min-w-0">
-                <!-- Tabs -->
-                <nav class="-mx-4 mb-8 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0">
-                    <div class="flex min-w-max gap-7 border-b border-ivt-line">
-                        <button
-                            v-for="tab in tabs"
-                            :key="tab.id"
-                            type="button"
-                            @click="activeTab = tab.id"
-                            class="group relative -mb-px inline-flex items-center gap-2 whitespace-nowrap pb-3.5 pt-1 text-[15px] font-semibold transition-colors duration-200"
-                            :class="activeTab === tab.id ? 'text-ivt-ink' : 'text-ivt-ink-soft hover:text-ivt-ink'"
-                        >
-                            {{ tab.label }}
-                            <span
-                                v-if="tab.count !== undefined"
-                                class="min-w-[1.5rem] rounded-md px-1.5 py-0.5 text-center text-[11px] font-bold tabular-nums transition-colors duration-200"
-                                :class="activeTab === tab.id ? 'bg-primary/10 text-primary' : 'bg-ivt-paper-3 text-ivt-ink-soft group-hover:text-ivt-ink'"
-                            >{{ tab.count }}</span>
-                            <span
-                                class="absolute inset-x-0 bottom-0 h-[3px] origin-left rounded-full bg-brand transition-transform duration-300"
-                                :class="activeTab === tab.id ? 'scale-x-100' : 'scale-x-0 group-hover:scale-x-100 group-hover:opacity-30'"
-                            />
-                        </button>
+            <div class="relative">
+                <div v-if="listing.media.length" ref="slider" class="flex aspect-[16/10] max-h-[40vh] w-full snap-x snap-mandatory overflow-x-auto bg-ivt-paper-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" @scroll.passive="onSlide">
+                    <button
+                        v-for="(media, index) in listing.media"
+                        :key="media.id"
+                        type="button"
+                        class="h-full w-full flex-none snap-center"
+                        :aria-label="`Deschide ${media.type === 'video' ? 'videoclipul' : 'fotografia'} ${index + 1}`"
+                        @click="openLightbox(index)"
+                    >
+                        <img v-if="media.type !== 'video'" :src="media.url" :alt="listing.title" :loading="index ? 'lazy' : 'eager'" class="h-full w-full object-cover" />
+                        <span v-else class="flex h-full w-full items-center justify-center bg-ivt-ink"><IconPlayCircle class="h-14 w-14 text-white/80" /></span>
+                    </button>
+                </div>
+                <div v-else class="flex aspect-[16/10] max-h-[40vh] w-full items-center justify-center bg-brand-soft">
+                    <component :is="categoryIcon(listing.category_slug)" class="h-16 w-16 text-primary/40" />
+                </div>
+                <template v-if="listing.media.length > 1">
+                    <button type="button" class="pressable absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-ivt-ink/25 text-white/90 backdrop-blur-sm" aria-label="Fotografia anterioară" @click="goToSlide(slide - 1)">
+                        <IconCaretLeft class="h-4 w-4" stroke-width="2.5" />
+                    </button>
+                    <button type="button" class="pressable absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-ivt-ink/25 text-white/90 backdrop-blur-sm" aria-label="Fotografia următoare" @click="goToSlide(slide + 1)">
+                        <IconCaretRight class="h-4 w-4" stroke-width="2.5" />
+                    </button>
+                </template>
+                <span v-if="listing.media.length > 1" class="pointer-events-none absolute bottom-10 right-4 rounded-full bg-ivt-ink/70 px-2.5 py-1 text-xs font-semibold tabular-nums text-white">{{ slide + 1 }} / {{ listing.media.length }}</span>
+            </div>
+
+            <div class="relative -mt-7 rounded-t-[32px] bg-white px-5 pt-6">
+                <div class="flex flex-wrap items-center gap-2">
+                    <Link :href="route('categories.show', listing.category_slug)" class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">
+                        <component :is="categoryIcon(listing.category_slug)" class="h-3.5 w-3.5" /> {{ listing.category }}
+                    </Link>
+                    <span v-if="listing.is_featured" class="rounded-full bg-ivt-accent-bright px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.07em] text-ivt-accent-ink">Premium</span>
+                </div>
+                <h1 class="mt-3 break-words font-display text-[30px] !font-extrabold leading-[1.1] text-ivt-ink">{{ listing.title }}</h1>
+                <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ivt-ink-soft">
+                    <span v-if="location" class="inline-flex items-center gap-1.5"><IconMapPin class="h-4 w-4 text-primary" /> {{ location }}</span>
+                    <a v-if="listing.rating" href="#recenzii" class="inline-flex items-center gap-1.5 font-semibold text-ivt-ink">
+                        <IconStarFilled class="h-4 w-4 text-ivt-accent-bright" /> {{ listing.rating }}
+                        <span class="font-normal text-ivt-ink-soft">· {{ listing.reviews_count }} recenzii</span>
+                    </a>
+                    <span class="inline-flex items-center gap-1.5"><IconEye class="h-4 w-4 text-ivt-ink-faint" /> {{ listing.views_count }} vizualizări</span>
+                </div>
+                <p class="mt-4 font-display text-[24px] font-bold text-primary">{{ formatListingPrice(listing) }}</p>
+            </div>
+        </div>
+
+        <!-- Desktop -->
+        <div class="mb-4 hidden items-center justify-between gap-3 lg:flex">
+            <nav class="flex min-w-0 flex-wrap items-center gap-2 text-[13px] text-ivt-ink-soft" aria-label="Breadcrumb">
+                <Link :href="route('home')" class="transition-colors hover:text-primary">Acasă</Link>
+                <span class="text-ivt-ink-soft/40">/</span>
+                <Link :href="route('categories.index')" class="transition-colors hover:text-primary">Categorii</Link>
+                <span class="text-ivt-ink-soft/40">/</span>
+                <Link :href="route('categories.show', listing.category_slug)" class="transition-colors hover:text-primary">{{ listing.category }}</Link>
+            </nav>
+
+            <div class="flex flex-none items-center gap-2">
+                <span v-if="shareCopied" class="rounded-full bg-ivt-ink px-3 py-1.5 text-xs font-medium text-white" role="status">Link copiat</span>
+                <button type="button" aria-label="Distribuie anunțul" :class="iconButton" @click="shareListing">
+                    <IconShare class="h-[18px] w-[18px]" />
+                </button>
+                <button
+                    type="button"
+                    :aria-label="isFavorited ? 'Elimină de la favorite' : 'Salvează'"
+                    :class="[iconButton, isFavorited ? 'text-primary' : 'text-ivt-ink']"
+                    @click="toggleFavorite"
+                >
+                    <IconHeartFilled v-if="isFavorited" class="h-[18px] w-[18px]" />
+                    <IconHeart v-else class="h-[18px] w-[18px]" />
+                </button>
+            </div>
+        </div>
+
+        <!-- Hero: small photos next to the essentials -->
+        <header class="relative hidden lg:block overflow-hidden rounded-3xl bg-gradient-to-br from-ivt-ink-2 via-ivt-ink to-primary-night p-4 text-ivt-on-dark sm:p-6">
+            <div class="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-ivt-violet/30 blur-3xl"></div>
+            <div class="relative flex flex-col gap-5 lg:flex-row lg:gap-7">
+                <div class="w-full flex-none lg:w-72">
+                    <button
+                        v-if="cover"
+                        type="button"
+                        class="group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40 lg:aspect-[4/3]"
+                        aria-label="Deschide galeria"
+                        @click="openLightbox(coverIndex)"
+                    >
+                        <img v-if="cover.type !== 'video'" :src="cover.url" :alt="listing.title" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <span v-else class="flex h-full w-full items-center justify-center bg-ivt-ink"><IconPlayCircle class="h-12 w-12 text-white/80" /></span>
+                        <span v-if="listing.media.length > 1" class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-ivt-ink/70 px-2.5 py-1 text-xs font-semibold text-white">
+                            <IconImage class="h-3.5 w-3.5" /> {{ listing.media.length }}
+                        </span>
+                    </button>
+                    <div v-else class="flex aspect-[16/10] w-full items-center justify-center rounded-2xl bg-white/10 lg:aspect-[4/3]">
+                        <component :is="categoryIcon(listing.category_slug)" class="h-12 w-12 text-ivt-on-dark-dim" />
                     </div>
-                </nav>
 
-                <!-- About -->
-                <section v-show="activeTab === 'despre'" class="lg:mb-14">
-                    <h2 class="mb-4 font-display text-2xl text-ivt-ink">Despre {{ listing.provider.company_name }}</h2>
-
-                    <p v-if="listing.description" class="whitespace-pre-line text-[15px] leading-[1.8] text-ivt-ink-soft">{{ listing.description }}</p>
-                    <p v-else-if="listing.provider.description" class="whitespace-pre-line text-[15px] leading-[1.8] text-ivt-ink-soft">{{ listing.provider.description }}</p>
-
-                    <div class="mt-7 grid grid-cols-3 gap-3 sm:gap-4">
-                        <div class="rounded-3xl bg-primary/5 px-5 py-5 ring-1 ring-primary/10">
-                            <StarIcon class="h-5 w-5 text-primary" />
-                            <p class="mt-2 font-display text-2xl text-ivt-ink">{{ listing.rating ?? '—' }}</p>
-                            <span class="text-xs text-ivt-ink-soft">rating mediu</span>
-                        </div>
-                        <div class="rounded-3xl bg-primary/5 px-5 py-5 ring-1 ring-primary/10">
-                            <ChatBubbleLeftEllipsisIcon class="h-5 w-5 text-primary" />
-                            <p class="mt-2 font-display text-2xl text-ivt-ink">{{ listing.reviews_count }}</p>
-                            <span class="text-xs text-ivt-ink-soft">recenzii</span>
-                        </div>
-                        <div class="rounded-3xl bg-primary/5 px-5 py-5 ring-1 ring-primary/10">
-                            <EyeIcon class="h-5 w-5 text-primary" />
-                            <p class="mt-2 font-display text-2xl text-ivt-ink">{{ listing.views_count }}</p>
-                            <span class="text-xs text-ivt-ink-soft">vizualizări</span>
-                        </div>
-                    </div>
-                </section>
-
-                <!-- Gallery -->
-                <section v-show="activeTab === 'galerie'" class="lg:mb-14">
-                    <div class="mb-5 flex items-center justify-between">
-                        <h2 class="font-display text-2xl text-ivt-ink">Galerie</h2>
-                        <span v-if="listing.media.length" class="text-[13px] text-ivt-ink-soft">{{ listing.media.length }} fotografii</span>
-                    </div>
-
-                    <p v-if="!listing.media.length" class="rounded-3xl border border-dashed border-ivt-line bg-white py-12 text-center text-sm text-ivt-ink-soft">
-                        Nicio fotografie încă
-                    </p>
-
-                    <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div v-if="listing.media.length > 1" class="mt-2 flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:thin]">
                         <button
                             v-for="(media, index) in listing.media"
                             :key="media.id"
                             type="button"
+                            class="h-12 w-16 flex-none overflow-hidden rounded-lg bg-white/10 opacity-75 ring-1 ring-white/15 transition hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            :aria-label="`Deschide ${media.type === 'video' ? 'videoclipul' : 'fotografia'} ${index + 1}`"
                             @click="openLightbox(index)"
-                            class="group relative aspect-square overflow-hidden rounded-2xl bg-primary/5"
                         >
-                            <img
-                                v-if="media.type !== 'video'"
-                                :src="media.url"
-                                :alt="listing.title"
-                                class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                            />
-                            <div v-else class="flex h-full w-full items-center justify-center bg-ivt-ink">
-                                <PlayCircleIcon class="h-9 w-9 text-white/80" />
-                            </div>
-                            <span v-if="media.type === 'video'" class="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-ivt-ink/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-                                <PlayCircleIcon class="h-3.5 w-3.5" /> Video
-                            </span>
+                            <img v-if="media.type !== 'video'" :src="media.url" alt="" loading="lazy" class="h-full w-full object-cover" />
+                            <span v-else class="flex h-full w-full items-center justify-center bg-ivt-ink"><IconPlayCircle class="h-5 w-5 text-white/80" /></span>
                         </button>
                     </div>
-                </section>
+                </div>
 
-                <!-- Services & pricing -->
-                <section v-show="activeTab === 'servicii'" class="lg:mb-14">
-                    <h2 class="mb-5 font-display text-2xl text-ivt-ink">Servicii & prețuri</h2>
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+                            <component :is="categoryIcon(listing.category_slug)" class="h-3.5 w-3.5" /> {{ listing.category }}
+                        </span>
+                        <span v-if="listing.is_featured" class="rounded-full bg-primary px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.07em] text-white">Premium</span>
+                    </div>
+                    <h1 class="mt-3 break-words font-display text-2xl font-semibold leading-tight tracking-tight !text-white sm:text-4xl">{{ listing.title }}</h1>
+                    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ivt-on-dark-dim">
+                        <span v-if="location" class="inline-flex items-center gap-1.5"><IconMapPin class="h-4 w-4" /> {{ location }}</span>
+                        <a v-if="listing.rating" href="#recenzii" class="inline-flex items-center gap-1.5 font-semibold text-white">
+                            <IconStarFilled class="h-4 w-4 text-warning-400" /> {{ listing.rating }}
+                            <span class="font-normal text-ivt-on-dark-dim">· {{ listing.reviews_count }} recenzii</span>
+                        </a>
+                        <span class="inline-flex items-center gap-1.5"><IconEye class="h-4 w-4" /> {{ listing.views_count }} vizualizări</span>
+                    </div>
 
-                    <div class="max-w-md rounded-3xl bg-white p-7 shadow-xl shadow-ivt-ink/5 ring-1 ring-primary/20">
-                        <p class="text-xs font-bold uppercase tracking-[0.08em] text-primary">{{ listing.category }}</p>
-                        <p class="mt-3 font-display text-4xl text-ivt-ink">{{ formatListingPrice(listing) }}</p>
-
-                        <ul v-if="listing.benefits.length" class="mt-6 space-y-3 border-t border-ivt-line pt-6">
-                            <li v-for="benefit in listing.benefits" :key="benefit" class="flex items-start gap-3 text-sm text-ivt-ink-soft">
-                                <span class="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
-                                    <CheckIcon class="h-3 w-3" stroke-width="3" />
-                                </span>
-                                {{ benefit }}
-                            </li>
-                        </ul>
-
-                        <component :is="canDirectMessage || isGuest() ? Link : 'a'" :href="messageHref" class="mt-7 inline-flex rounded-full bg-brand px-6 py-3 text-sm font-semibold text-white shadow-md shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-glow-violet">
-                            Trimite mesaj
+                    <div class="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5 lg:mt-auto">
+                        <div>
+                            <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ivt-on-dark-dim">Preț</p>
+                            <p class="font-display text-2xl font-bold text-white">{{ formatListingPrice(listing) }}</p>
+                        </div>
+                        <component
+                            :is="canDirectMessage || isGuest() ? Link : 'a'"
+                            :href="messageHref"
+                            class="max-lg:hidden inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white shadow-glow-primary transition-colors hover:bg-primary-bright"
+                        >
+                            <IconChatText class="h-4 w-4" /> Trimite mesaj
                         </component>
                     </div>
-                    <p class="mt-3 text-xs text-ivt-ink-soft">Prețurile pot varia în funcție de dată și locație.</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="mt-4 grid grid-cols-1 items-start gap-6 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <!-- Main column -->
+            <div class="min-w-0 space-y-6">
+                <nav class="flex gap-2 overflow-x-auto max-lg:sticky max-lg:top-[calc(env(safe-area-inset-top)+3.5rem)] max-lg:z-20 max-lg:-mx-4 max-lg:bg-white max-lg:px-4 max-lg:py-2 sm:max-lg:-mx-6 sm:max-lg:px-6 max-lg:[scrollbar-width:none]" aria-label="Secțiuni">
+                    <a
+                        v-for="section in sections"
+                        :key="section.id"
+                        :href="`#${section.id}`"
+                        class="inline-flex flex-none items-center gap-2 rounded-full border border-ivt-line bg-white px-4 py-2 text-sm font-semibold text-ivt-ink-soft transition-colors hover:border-primary hover:text-primary"
+                    >
+                        {{ section.label }}
+                        <span v-if="section.count !== undefined" class="rounded-full bg-ivt-paper-2 px-1.5 text-[11px] font-bold tabular-nums">{{ section.count }}</span>
+                    </a>
+                </nav>
+
+                <section id="despre" class="scroll-mt-32" :class="card">
+                    <h2 class="mb-4 font-display text-xl text-ivt-ink">Despre serviciu</h2>
+                    <RichContent v-if="listing.description_html" :html="listing.description_html" class="text-[15px] leading-[1.8] text-ivt-ink-soft" />
+                    <RichContent v-else-if="listing.provider.description_html" :html="listing.provider.description_html" class="text-[15px] leading-[1.8] text-ivt-ink-soft" />
+                    <p v-else class="text-sm text-ivt-ink-faint">Furnizorul nu a adăugat încă o descriere.</p>
+                </section>
+
+                <section v-if="listing.benefits.length" id="servicii" class="scroll-mt-32" :class="card">
+                    <h2 class="font-display text-xl text-ivt-ink">Ce include</h2>
+                    <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+                        <li v-for="benefit in listing.benefits" :key="benefit" class="flex items-start gap-3 rounded-2xl bg-ivt-paper-2/60 px-4 py-3 text-sm text-ivt-ink">
+                            <span class="mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <IconCheck class="h-3 w-3" stroke-width="3" />
+                            </span>
+                            <span class="min-w-0 break-words">{{ benefit }}</span>
+                        </li>
+                    </ul>
+                    <p class="mt-4 text-xs text-ivt-ink-faint">Prețurile pot varia în funcție de dată și locație.</p>
                 </section>
 
                 <!-- Reviews -->
-                <section v-show="activeTab === 'recenzii'">
-                    <h2 class="mb-5 font-display text-2xl text-ivt-ink">Recenzii</h2>
+                <section id="recenzii" class="scroll-mt-32" :class="card">
+                    <h2 class="mb-5 font-display text-xl text-ivt-ink">Recenzii</h2>
 
                     <!-- Leave a review -->
                     <form
@@ -412,7 +420,7 @@ const messageHref = computed(() => {
                                     @mouseenter="hoverRating = n"
                                     @click="reviewForm.rating = n"
                                 >
-                                    <StarIcon class="h-8 w-8 transition-colors duration-100" :class="n <= shownRating ? 'text-primary' : 'text-ivt-line'" />
+                                    <IconStarFilled class="h-8 w-8 transition-colors duration-100" :class="n <= shownRating ? 'text-primary' : 'text-ivt-line'" />
                                 </button>
                             </div>
                             <span class="text-sm font-medium text-ivt-ink-soft">{{ ratingLabels[shownRating] }}</span>
@@ -435,7 +443,7 @@ const messageHref = computed(() => {
                             <button
                                 type="submit"
                                 :disabled="reviewForm.processing || !reviewForm.rating"
-                                class="rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-violet disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                                class="rounded-full bg-brand px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
                             >
                                 Trimite recenzia
                             </button>
@@ -444,14 +452,14 @@ const messageHref = computed(() => {
 
                     <div v-else-if="reviewState.my_review" class="mb-7 flex items-start gap-3 rounded-3xl bg-primary/5 p-5 ring-1 ring-primary/10">
                         <span class="flex flex-none items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-ivt-ink ring-1 ring-ivt-line">
-                            <StarIcon class="h-3.5 w-3.5 text-primary" /> {{ reviewState.my_review.rating }}
+                            <IconStarFilled class="h-3.5 w-3.5 text-primary" /> {{ reviewState.my_review.rating }}
                         </span>
                         <p class="text-sm text-ivt-ink-soft">{{ reviewStatusCopy[reviewState.my_review.status] }}</p>
                     </div>
 
                     <div v-if="!listing.reviews.length" class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-ivt-line bg-white px-5 py-14 text-center">
                         <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                            <StarIcon class="h-6 w-6" />
+                            <IconStarFilled class="h-6 w-6" />
                         </span>
                         <p class="mt-3 text-sm font-medium text-ivt-ink">Nicio recenzie încă</p>
                         <p class="mt-1 text-sm text-ivt-ink-soft">Acest furnizor nu a primit încă recenzii.</p>
@@ -462,7 +470,7 @@ const messageHref = computed(() => {
                             <div class="text-center">
                                 <p class="font-display text-5xl text-ivt-ink">{{ listing.rating }}</p>
                                 <div class="mt-1 flex justify-center gap-0.5 text-primary">
-                                    <StarIcon v-for="n in 5" :key="n" class="h-4 w-4" />
+                                    <IconStarFilled v-for="n in 5" :key="n" class="h-4 w-4" :class="n > Math.round(listing.rating) && 'text-ivt-line'" />
                                 </div>
                                 <p class="mt-1.5 text-xs text-ivt-ink-soft">din {{ listing.reviews_count }} recenzii</p>
                             </div>
@@ -488,7 +496,7 @@ const messageHref = computed(() => {
                                         <p class="text-xs text-ivt-ink-soft">{{ review.created_at }}</p>
                                     </div>
                                     <span class="flex flex-none items-center gap-1 rounded-full bg-primary/5 px-2.5 py-1 text-xs font-semibold text-ivt-ink">
-                                        <StarIcon class="h-3.5 w-3.5 text-primary" /> {{ review.rating }}
+                                        <IconStarFilled class="h-3.5 w-3.5 text-primary" /> {{ review.rating }}
                                     </span>
                                 </div>
                                 <p v-if="review.comment" class="text-sm leading-relaxed text-ivt-ink-soft">{{ review.comment }}</p>
@@ -515,11 +523,11 @@ const messageHref = computed(() => {
             </div>
 
             <!-- Sidebar -->
-            <aside class="lg:sticky lg:top-24 lg:self-start">
+            <aside class="lg:sticky lg:top-32">
                 <div class="space-y-4">
-                    <div id="contact" class="scroll-mt-32 overflow-hidden rounded-3xl bg-white shadow-2xl shadow-primary/15 ring-1 ring-ivt-line">
+                    <div id="contact" class="scroll-mt-32 overflow-hidden rounded-3xl border border-ivt-line/70 bg-white shadow-ivt-soft">
                         <!-- Header -->
-                        <div class="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-primary-bright px-6 pb-12 pt-6 text-white">
+                        <div class="relative overflow-hidden bg-gradient-to-br from-ivt-ink-2 via-ivt-ink to-primary-night px-6 pb-12 pt-6 text-white">
                             <div class="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
                             <div class="pointer-events-none absolute -bottom-16 -left-8 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
 
@@ -532,10 +540,10 @@ const messageHref = computed(() => {
                                     <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Contactează furnizorul</p>
                                     <h3 class="truncate font-display text-xl leading-tight !text-white">{{ listing.provider.company_name }}</h3>
                                     <p v-if="listing.provider.is_verified" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-white/85" title="CUI confirmat la ANAF">
-                                        <CheckBadgeIcon class="h-4 w-4" /> Firmă verificată ANAF
+                                        <IconSealCheck class="h-4 w-4" /> Firmă verificată ANAF
                                     </p>
                                     <p v-if="listing.provider.response_time_label" class="mt-1 flex items-center gap-1 text-xs font-medium text-white/85">
-                                        <ClockIcon class="h-3.5 w-3.5" /> {{ listing.provider.response_time_label }}
+                                        <IconClock class="h-3.5 w-3.5" /> {{ listing.provider.response_time_label }}
                                     </p>
                                 </div>
                             </div>
@@ -543,19 +551,27 @@ const messageHref = computed(() => {
 
                         <!-- Body -->
                         <div class="relative -mt-6 space-y-4 rounded-t-3xl bg-white p-6">
+                            <RequestForm
+                                v-if="canMessage"
+                                :listings="[{ slug: listing.slug, title: listing.title }]"
+                                :provider-name="listing.provider.company_name"
+                                :event-types="eventTypes"
+                                :unavailable-dates="unavailableDates"
+                            />
+
                             <div v-if="listing.provider.phone || listing.provider.email" class="space-y-2.5">
                                 <a
                                     v-if="listing.provider.phone"
                                     :href="`tel:${listing.provider.phone}`"
                                     @click="trackClick('phone_click')"
-                                    class="group flex items-center gap-3 rounded-2xl bg-brand p-3 text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-glow-violet hover:shadow-xl hover:shadow-primary/30"
+                                    class="group flex items-center gap-3 rounded-2xl bg-brand p-3 text-white shadow-lg shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-glow-blue hover:shadow-xl hover:shadow-primary/30"
                                 >
-                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white/15"><PhoneIcon class="h-5 w-5" /></span>
+                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white/15"><IconPhone class="h-5 w-5" /></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-[11px] font-medium uppercase tracking-[0.08em] text-white/70">Sună acum</span>
                                         <span class="block truncate text-sm font-semibold">{{ listing.provider.phone }}</span>
                                     </span>
-                                    <ChevronRightIcon class="h-4 w-4 flex-none text-white/60 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                    <IconCaretRight class="h-4 w-4 flex-none text-white/60 transition-transform duration-200 group-hover:translate-x-0.5" />
                                 </a>
                                 <a
                                     v-if="listing.provider.email"
@@ -563,24 +579,24 @@ const messageHref = computed(() => {
                                     @click="trackClick('email_click')"
                                     class="group flex items-center gap-3 rounded-2xl p-3 ring-1 ring-ivt-line transition-all duration-200 hover:bg-primary/5 hover:ring-primary/30"
                                 >
-                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary"><EnvelopeIcon class="h-5 w-5" /></span>
+                                    <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary/10 text-primary"><IconEnvelope class="h-5 w-5" /></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block text-[11px] font-medium uppercase tracking-[0.08em] text-ivt-ink-soft">Email</span>
                                         <span class="block truncate text-sm font-semibold text-ivt-ink">{{ listing.provider.email }}</span>
                                     </span>
-                                    <ChevronRightIcon class="h-4 w-4 flex-none text-ivt-ink-soft/50 transition-transform duration-200 group-hover:translate-x-0.5" />
+                                    <IconCaretRight class="h-4 w-4 flex-none text-ivt-ink-soft/50 transition-transform duration-200 group-hover:translate-x-0.5" />
                                 </a>
                             </div>
 
                             <a v-if="listing.provider.website" :href="listing.provider.website" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 text-sm font-medium text-ivt-ink-soft transition-colors duration-150 hover:text-primary">
-                                <GlobeAltIcon class="h-4 w-4" /> {{ listing.provider.website }}
+                                <IconGlobe class="h-4 w-4" /> {{ listing.provider.website }}
                             </a>
                         </div>
                     </div>
 
                     <!-- Availability check -->
-                    <div class="rounded-3xl bg-white p-6 ring-1 ring-ivt-line">
-                        <p class="flex items-center gap-1.5 text-sm font-semibold text-ivt-ink"><CalendarIcon class="h-4 w-4 text-primary" /> Verifică disponibilitatea</p>
+                    <div v-if="listing.shows_availability" class="rounded-3xl bg-white p-6 ring-1 ring-ivt-line">
+                        <p class="flex items-center gap-1.5 text-sm font-semibold text-ivt-ink"><IconCalendarBlank class="h-4 w-4 text-primary" /> Verifică disponibilitatea</p>
                         <div class="mt-3">
                             <DatePickerModal
                                 v-model="checkDate"
@@ -596,37 +612,55 @@ const messageHref = computed(() => {
                             class="mt-3 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13.5px] font-medium"
                             :class="dateIsAvailable ? 'bg-success-50 text-success-700' : 'bg-danger-50 text-danger-700'"
                         >
-                            <CheckIcon v-if="dateIsAvailable" class="h-4 w-4" />
-                            <XMarkIcon v-else class="h-4 w-4" />
+                            <IconCheck v-if="dateIsAvailable" class="h-4 w-4" />
+                            <IconX v-else class="h-4 w-4" />
                             {{ dateIsAvailable ? 'Disponibil în această dată' : 'Ocupat în această dată' }}
                         </p>
+                        <p v-if="listing.availability_note" class="mt-3 whitespace-pre-line break-words text-[13px] leading-relaxed text-ivt-ink-soft">{{ listing.availability_note }}</p>
                     </div>
 
-                    <div class="rounded-3xl bg-primary/5 p-6 ring-1 ring-primary/10">
-                        <div class="flex justify-between border-b border-primary/10 py-2.5 text-[13.5px]">
-                            <span class="text-ivt-ink-soft">Categorie</span>
-                            <span class="font-semibold text-ivt-ink">{{ listing.category }}</span>
-                        </div>
-                        <div v-if="listing.locality || listing.county" class="flex justify-between border-b border-primary/10 py-2.5 text-[13.5px]">
-                            <span class="text-ivt-ink-soft">Locație</span>
-                            <span class="font-semibold text-ivt-ink">{{ [listing.locality, listing.county].filter(Boolean).join(', ') }}</span>
-                        </div>
-                        <div class="flex items-center justify-between py-2.5 text-[13.5px]">
-                            <span class="inline-flex items-center gap-1.5 text-ivt-ink-soft"><EyeIcon class="h-3.5 w-3.5" /> Vizualizări</span>
-                            <span class="font-semibold text-ivt-ink">{{ listing.views_count }}</span>
-                        </div>
-                    </div>
                 </div>
             </aside>
         </div>
 
         <!-- Similar listings -->
-        <div v-if="related.length" class="mt-16 border-t border-ivt-line pt-14">
+        <div v-if="related.length" class="mt-12 border-t border-ivt-line pt-10">
             <h2 class="mb-6 font-display text-2xl text-ivt-ink">Furnizori similari{{ listing.locality ? ` în ${listing.locality}` : '' }}</h2>
-            <div class="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3">
+            <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
                 <ListingCard v-for="item in related" :key="item.id" :listing="item" :show-favorite="false" />
             </div>
         </div>
+
+        <!-- Mobile action bar -->
+        <div class="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.25rem)] z-30 mx-auto max-w-md rounded-[26px] bg-white/95 p-2 shadow-ivt-deep ring-1 ring-ivt-ink/[0.06] backdrop-blur-xl lg:hidden">
+            <div class="flex items-center gap-2">
+                <a
+                    v-if="listing.provider.phone"
+                    :href="`tel:${listing.provider.phone}`"
+                    class="pressable flex h-12 w-12 flex-none items-center justify-center rounded-full bg-ivt-ink text-white"
+                    aria-label="Sună furnizorul"
+                    @click="trackClick('phone_click')"
+                >
+                    <IconPhone class="h-5 w-5" />
+                </a>
+                <p class="min-w-0 flex-1 truncate px-2 font-display text-[16px] font-bold text-ivt-ink">{{ formatListingPrice(listing) }}</p>
+                <RequestForm
+                    v-if="canMessage"
+                    :listings="[{ slug: listing.slug, title: listing.title }]"
+                    :provider-name="listing.provider.company_name"
+                    :event-types="eventTypes"
+                    :unavailable-dates="unavailableDates"
+                    label="Cerere"
+                    button-class="pressable flex h-12 flex-none items-center rounded-full px-4 text-sm font-semibold text-primary ring-1 ring-primary/30"
+                />
+                <component :is="canDirectMessage || isGuest() ? Link : 'a'" :href="messageHref" class="btn-brand h-12 flex-none px-6 text-sm">
+                    <IconChatText class="h-4 w-4" /> Mesaj
+                </component>
+            </div>
+        </div>
+
+        <!-- Room for the action bar, so it never covers the last card. -->
+        <div class="h-20 lg:hidden" aria-hidden="true" />
 
         <!-- Lightbox -->
         <Teleport to="body">
@@ -636,7 +670,7 @@ const messageHref = computed(() => {
                 @click.self="closeLightbox"
             >
                 <button type="button" @click="closeLightbox" aria-label="Închide" class="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20">
-                    <XMarkIcon class="h-6 w-6" />
+                    <IconX class="h-6 w-6" />
                 </button>
                 <button
                     v-if="listing.media.length > 1"
@@ -645,7 +679,7 @@ const messageHref = computed(() => {
                     aria-label="Fotografia anterioară"
                     class="absolute left-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 sm:left-8"
                 >
-                    <ChevronLeftIcon class="h-6 w-6" />
+                    <IconCaretLeft class="h-6 w-6" />
                 </button>
                 <button
                     v-if="listing.media.length > 1"
@@ -654,7 +688,7 @@ const messageHref = computed(() => {
                     aria-label="Fotografia următoare"
                     class="absolute right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 sm:right-8"
                 >
-                    <ChevronRightIcon class="h-6 w-6" />
+                    <IconCaretRight class="h-6 w-6" />
                 </button>
                 <video v-if="activeLightboxMedia?.type === 'video'" :src="activeLightboxMedia.url" controls autoplay class="max-h-[85vh] max-w-full rounded-2xl" />
                 <img v-else :src="activeLightboxMedia?.url" :alt="listing.title" class="max-h-[85vh] max-w-full rounded-2xl object-contain" />

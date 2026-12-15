@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Administration\QuoteRequests;
 
+use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\QuoteRequest;
 use Inertia\Inertia;
@@ -17,7 +18,7 @@ class Show extends Controller
             'quoteRequest' => [
                 'id' => $quoteRequest->id,
                 'title' => $quoteRequest->title,
-                'message' => $quoteRequest->message,
+                'message' => RichText::html($quoteRequest->message),
                 'notes' => $quoteRequest->notes,
                 'category' => $quoteRequest->category?->only(['id', 'name']),
                 'event_type' => $quoteRequest->event_type,

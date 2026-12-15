@@ -40,4 +40,13 @@ class DeleteAccountTest extends TestCase
 
         $this->assertNotNull($user->fresh());
     }
+
+    public function test_a_blocked_user_is_logged_out_instead_of_crashing(): void
+    {
+        $user = User::factory()->create(['status' => false]);
+
+        $this->actingAs($user)->get('/user/profile')->assertForbidden();
+
+        $this->assertGuest('web');
+    }
 }

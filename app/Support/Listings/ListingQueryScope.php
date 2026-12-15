@@ -26,7 +26,7 @@ class ListingQueryScope
                 'category', fn (Builder $q) => $q->whereIn('slug', $slugs)
             ))
             ->when(! in_array('event_type', $except) ? $filters->eventTypes : [], fn (Builder $q, array $types) => self::servesEventTypes($q, $types))
-            ->when(! in_array('county', $except) ? $filters->countyIds : [], fn (Builder $q, array $ids) => $q->whereIn('county_id', $ids))
+            ->when(! in_array('county', $except) ? $filters->countyIds : [], fn (Builder $q, array $ids) => $q->servingCounties($ids))
             ->when(! in_array('price', $except) && $filters->priceMin !== null, fn (Builder $q) => $q->where('price_from', '>=', $filters->priceMin))
             ->when(! in_array('price', $except) && $filters->priceMax !== null, fn (Builder $q) => $q->where('price_from', '<=', $filters->priceMax))
             ->when(! in_array('rating', $except) && $filters->rating !== null, fn (Builder $q) => self::ratingAtLeast($q, $filters->rating))
