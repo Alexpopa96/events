@@ -11,10 +11,12 @@ class Invoice extends Model
 {
     protected $fillable = [
         'provider_profile_id',
+        'user_id',
         'provider_subscription_id',
         'number',
         'amount',
         'plan_name',
+        'description',
         'period_start',
         'period_end',
         'vat_rate',
@@ -109,6 +111,69 @@ class Invoice extends Model
             'issued_at' => now(),
             'paid_at' => now(),
         ]), 3);
+    }
+
+    /** Issues the invoice for a paid promoted day, once per promotion. */
+    public static function issueForPromotion(DatePromotion $promotion): self
+    {
+        return DB::transaction(function () use ($promotion) {
+            $description = 'Promovare dată liberă '.$promotion->date->format('d.m.Y').' ('.$promotion->reference.')';
+
+            return self::where('description', $description)->first() ?? self::create([
+                'provider_profile_id' => $promotion->provider_profile_id,
+                'number' => self::nextNumber(),
+                'amount' => $promotion->amount,
+                'currency' => $promotion->currency,
+                'description' => $description,
+                'status' => 'paid',
+                'issued_at' => now(),
+                'paid_at' => now(),
+            ]);
+        }, 3);
+    }
+
+    /** Issues the invoice for a client's paid event package, once per order. */
+    public static function issueForPlus(PlusOrder $order): self
+    {
+        return self::issueForClient($order->user, "Pachet Eveniment Plus ({$order->reference})", $order->amount, $order->currency);
+    }
+
+    /** Issues the invoice for a paid invitation design, once per order. */
+    public static function issueForInvitation(InvitationOrder $order): self
+    {
+        return self::issueForClient($order->user, "Invitație digitală „{$order->design->name}” ({$order->reference})", $order->amount, $order->currency);
+    }
+
+    /** A client has no company profile: the invoice carries the account's own details. */
+    private static function issueForClient(User $user, string $description, mixed $amount, string $currency): self
+    {
+        return DB::transaction(function () use ($user, $description, $amount, $currency) {
+
+            if ($existing = self::where('description', $description)->first()) {
+                return $existing;
+            }
+
+            $invoice = new self([
+                'user_id' => $user->id,
+                'number' => self::nextNumber(),
+                'amount' => $amount,
+                'currency' => $currency,
+                'description' => $description,
+                'status' => 'paid',
+                'issued_at' => now(),
+                'paid_at' => now(),
+            ]);
+
+            $invoice->parties = [
+                'seller' => collect(InvoiceSettings::all())
+                    ->only(['name', 'cui', 'reg_com', 'address', 'email', 'phone', 'bank', 'iban', 'footer_note'])
+                    ->all(),
+                'client' => ['name' => $user->name, 'cui' => null, 'reg_com' => null, 'address' => null, 'email' => $user->email, 'phone' => $user->phone],
+            ];
+            $invoice->save();
+
+            return $invoice;
+        }, 3);
     }
 
     /** <series>-<year>-<sequence>, restarting each year. Call inside a transaction, so the last number stays locked. */

@@ -15,6 +15,8 @@ const config = {
     past_due: { label: 'Restant', classes: 'bg-warning-50 text-warning-600' },
     pending_review: { label: 'În așteptare', classes: 'bg-warning-50 text-warning-600' },
     approved: { label: 'Aprobată', classes: 'bg-success-50 text-success-600' },
+    draft: { label: 'Ciornă', classes: 'bg-ivt-paper-2 text-ivt-ink-soft' },
+    scheduled: { label: 'Programat', classes: 'bg-warning-50 text-warning-600' },
     published: { label: 'Publicat', classes: 'bg-success-50 text-success-600' },
     open: { label: 'Aprobată', classes: 'bg-success-50 text-success-600' },
     paid: { label: 'Plătită', classes: 'bg-success-50 text-success-600' },

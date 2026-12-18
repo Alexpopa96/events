@@ -1,17 +1,24 @@
 <script setup>
+import DiscountBadge from '@/Components/DiscountBadge.vue';
 import PromotedBadge from '@/Components/PromotedBadge.vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
-import { IconHeart, IconMapPin, IconHeartFilled, IconStarFilled } from '@/icons';
+import { IconCheck, IconHeart, IconMapPin, IconHeartFilled, IconScale, IconShieldCheck, IconStarFilled } from '@/icons';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
 import { useFavoriteToggle } from '@/Composables/useFavoriteToggle';
+import { useCompare } from '@/Composables/useCompare';
 
 const props = defineProps({
     listing: { type: Object, required: true },
     favorited: { type: Boolean, default: false },
     showFavorite: { type: Boolean, default: true },
+    showCompare: { type: Boolean, default: true },
 });
+
+const compare = useCompare();
+const inCompare = computed(() => compare.has(props.listing.slug));
+const compareBlocked = computed(() => !inCompare.value && compare.full.value);
 
 const emit = defineEmits(['favorite-toggled']);
 
@@ -23,6 +30,7 @@ const { isFavorited, toggle: toggleFavorite } = useFavoriteToggle(
 );
 
 const location = (listing) => [listing.locality, listing.county].filter(Boolean).join(', ');
+
 
 const imageLoaded = ref(false);
 </script>
@@ -52,7 +60,7 @@ const imageLoaded = ref(false);
             <span v-if="listing.is_featured" class="absolute left-3 top-3 rounded-full bg-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-white shadow-glow-primary">
                 Recomandat
             </span>
-            <PromotedBadge v-if="listing.is_promoted" class="absolute left-3 top-12 sm:bottom-3 sm:top-auto" />
+            <PromotedBadge v-if="listing.is_promoted" :date="listing.promoted_date" :class="['absolute left-3', listing.is_featured ? 'top-12' : 'top-3']" />
         </Link>
 
         <button
@@ -66,6 +74,19 @@ const imageLoaded = ref(false);
             <IconHeart v-else class="h-4 w-4" />
         </button>
 
+        <button
+            v-if="showCompare"
+            type="button"
+            class="pressable absolute right-2.5 top-[3.4rem] z-10 flex h-9 w-9 sm:hidden items-center justify-center rounded-full shadow-md backdrop-blur transition-all duration-150 hover:scale-110 "
+            :class="[inCompare ? 'bg-primary text-white' : 'bg-white/90 text-ivt-ink-soft hover:text-primary', compareBlocked && 'opacity-50']"
+            :aria-pressed="inCompare"
+            :aria-label="inCompare ? 'Scoate din comparație' : 'Adaugă la comparație'"
+            :title="compareBlocked ? `Poți compara maximum ${compare.max} anunțuri` : (inCompare ? 'Scoate din comparație' : 'Compară')"
+            @click.prevent="compare.toggle(listing)"
+        >
+            <IconScale class="h-4 w-4" />
+        </button>
+
         <div class="flex flex-1 flex-col px-3 pb-3 pt-4 max-sm:pointer-events-none max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0">
             <div class="mb-2 inline-flex w-fit items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-blue max-sm:mb-1 max-sm:text-ivt-accent-light">
                 <component :is="categoryIcon(listing.category_slug)" class="h-3.5 w-3.5" />
@@ -76,12 +97,23 @@ const imageLoaded = ref(false);
                 {{ listing.title }}
             </Link>
 
+            <DiscountBadge v-if="listing.discount_label" :label="listing.discount_label" class="mt-1.5" />
+
             <p v-if="location(listing)" class="mt-1.5 flex items-center gap-1 text-xs text-ivt-ink-soft max-sm:mt-1 max-sm:text-white/75">
-                <IconMapPin class="h-3.5 w-3.5 flex-none" /> {{ location(listing) }}
+                <IconMapPin class="h-3.5 w-3.5 flex-none" /> <span class="truncate">{{ location(listing) }}</span>
+                <span v-if="listing.serves_nationwide" class="flex-none rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary max-sm:bg-white/20 max-sm:text-white">Toată țara</span>
             </p>
 
-            <p v-if="listing.provider?.company_name" class="mb-4 mt-1 truncate text-xs text-ivt-ink-faint max-sm:hidden">
-                {{ listing.provider.company_name }}
+            <ul v-if="listing.benefits?.length" class="mt-2 space-y-1 max-sm:mt-1">
+                <li v-for="(benefit, index) in listing.benefits.slice(0, 2)" :key="benefit" class="items-start gap-1.5 text-xs text-ivt-ink-soft max-sm:text-white/80" :class="index ? 'flex max-sm:hidden' : 'flex'">
+                    <IconCheck class="mt-px h-3.5 w-3.5 flex-none text-primary max-sm:text-white" />
+                    <span class="line-clamp-1">{{ benefit }}</span>
+                </li>
+            </ul>
+
+            <p v-if="listing.provider?.company_name" class="mb-4 mt-2 flex items-center gap-1 truncate text-xs text-ivt-ink-faint max-sm:hidden">
+                <span class="truncate">{{ listing.provider.company_name }}</span>
+                <IconShieldCheck v-if="listing.verified" class="h-3.5 w-3.5 flex-none text-primary" title="Firmă verificată" />
             </p>
 
             <div class="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-ivt-line pt-3 max-sm:border-0 max-sm:pt-2">
@@ -91,6 +123,18 @@ const imageLoaded = ref(false);
                     <span v-if="listing.reviews_count" class="text-ivt-ink-faint max-sm:hidden">({{ listing.reviews_count }})</span>
                 </span>
             </div>
+
+            <button
+                v-if="showCompare"
+                type="button"
+                class="pressable mt-3 hidden w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold ring-1 transition-colors sm:flex"
+                :class="[inCompare ? 'bg-primary text-white ring-primary' : 'bg-white text-ivt-ink-soft ring-primary/20 hover:text-primary hover:ring-primary/40', compareBlocked && 'opacity-50']"
+                :aria-pressed="inCompare"
+                :title="compareBlocked ? `Poți compara maximum ${compare.max} anunțuri` : ''"
+                @click.prevent="compare.toggle(listing)"
+            >
+                <IconScale class="h-3.5 w-3.5" /> {{ inCompare ? 'Adăugat la comparație' : 'Compară' }}
+            </button>
         </div>
     </div>
 </template>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Messages;
 
 use App\Http\Controllers\Controller;
+use App\Support\PromotionStats;
 use App\Models\Conversation;
 use App\Models\Listing;
 use Illuminate\Http\RedirectResponse;
@@ -32,6 +33,8 @@ class Start extends Controller
         ]);
 
         $conversation->addMessage($user, $data['body'], Conversation::SIDE_CLIENT);
+
+        PromotionStats::contacted($request, $listing);
 
         return redirect()->route('messages.index', $conversation);
     }

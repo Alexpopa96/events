@@ -33,6 +33,12 @@ const comparisonRows = [
     { label: 'Fără comision pe rezervare', value: () => true },
 ];
 
+/* Phones: rows every plan includes are listed once, under the comparison. */
+const includedInAll = (row) => props.plans.every((plan) => row.value(plan) === true);
+const differingRows = computed(() => comparisonRows.filter((row) => !includedInAll(row)));
+const sharedRows = computed(() => comparisonRows.filter(includedInAll));
+const planColumns = computed(() => ({ gridTemplateColumns: `repeat(${props.plans.length}, minmax(0, 1fr))` }));
+
 const faqs = [
     {
         question: 'Plătesc comision pentru evenimentele obținute prin platformă?',
@@ -121,11 +127,48 @@ const faqs = [
             </section>
 
             <!-- COMPARISON -->
-            <section v-if="plans.length" class="bg-ivt-paper-2 py-16 lg:py-24">
-                <div class="mx-auto max-w-[1100px] px-6 lg:px-8">
+            <section v-if="plans.length" class="bg-ivt-paper-2 py-10 sm:py-16 lg:py-24">
+                <div class="mx-auto max-w-[1100px] px-4 sm:px-6 lg:px-8">
                     <SectionHeading v-reveal eyebrow="Comparație" title="Ce primești în fiecare plan." />
 
-                    <div v-reveal class="mt-8 overflow-x-auto rounded-[28px] bg-white shadow-ivt-soft ring-1 ring-ivt-line lg:mt-12">
+                    <!-- Phones: every plan fits side by side, nothing to scroll sideways. -->
+                    <div v-reveal class="mt-6 overflow-hidden rounded-[24px] bg-white shadow-ivt-soft ring-1 ring-ivt-line sm:hidden">
+                        <div class="grid bg-ivt-ink px-2 py-3" :style="planColumns">
+                            <b v-for="plan in plans" :key="plan.slug" class="truncate px-1 text-center font-display text-[14px] text-ivt-on-dark">{{ plan.name }}</b>
+                        </div>
+                        <dl>
+                            <div v-for="row in differingRows" :key="row.label" class="border-b border-ivt-line px-2 py-2.5">
+                                <dt class="text-center text-[12px] text-ivt-ink-faint">{{ row.label }}</dt>
+                                <div class="mt-1 grid items-center" :style="planColumns">
+                                    <dd v-for="plan in plans" :key="plan.slug" class="px-1 text-center">
+                                        <span class="sr-only">{{ plan.name }}: </span>
+                                        <template v-if="row.value(plan) === true">
+                                            <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-success-50 text-success-600">
+                                                <IconCheck class="h-3 w-3" stroke-width="3" />
+                                                <span class="sr-only">Inclus</span>
+                                            </span>
+                                        </template>
+                                        <template v-else-if="row.value(plan) === false">
+                                            <IconMinus class="mx-auto h-5 w-4 text-ivt-ink-faint" />
+                                            <span class="sr-only">Nu este inclus</span>
+                                        </template>
+                                        <span v-else class="text-[14px] font-bold text-ivt-ink">{{ row.value(plan) }}</span>
+                                    </dd>
+                                </div>
+                            </div>
+                        </dl>
+                        <div v-if="sharedRows.length" class="px-4 py-3.5">
+                            <p class="text-[12px] font-bold text-ivt-ink">Incluse în toate planurile</p>
+                            <ul class="mt-2 flex flex-col gap-1.5">
+                                <li v-for="row in sharedRows" :key="row.label" class="flex items-center gap-2 text-[13px] text-ivt-ink-soft">
+                                    <IconCheck class="h-3.5 w-3.5 flex-none text-success-600" stroke-width="3" />
+                                    {{ row.label }}
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div v-reveal class="hidden sm:block sm:mt-8 overflow-x-auto rounded-[28px] bg-white shadow-ivt-soft ring-1 ring-ivt-line lg:mt-12">
                         <table class="w-full min-w-[560px] text-left text-sm">
                             <thead>
                                 <tr class="border-b border-ivt-line">

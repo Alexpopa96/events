@@ -119,7 +119,7 @@ class ListingMapCountyTest extends TestCase
         $day = now()->addDays(10)->toDateString();
         $busy = $this->listing('busy', $this->cluj, $this->photo);
         $this->listing('free', $this->cluj, $this->photo);
-        AvailabilityBlock::create(['provider_profile_id' => $busy->id, 'date' => $day, 'source' => 'manual']);
+        AvailabilityBlock::create(['provider_profile_id' => $busy->id, 'listing_id' => $busy->listings()->value('id'), 'date' => $day, 'source' => 'manual']);
 
         $this->get(route('listings.map', ['available_on' => $day]))
             ->assertInertia(fn (Assert $page) => $page
@@ -227,11 +227,9 @@ class ListingMapCountyTest extends TestCase
         $this->listing('visitor', $this->arad, $this->photo)->listings()->update(['locality_id' => $elsewhere->id, 'serves_nationwide' => true]);
 
         $this->getJson(route('listings.map.county', $this->cluj))
-            ->assertJsonPath('localities', [['name' => 'Turda', 'count' => 2]])
-            ->assertJsonPath('pins', [['name' => 'Turda', 'lat' => 46.5667, 'lon' => 23.7833, 'count' => 2]]);
+            ->assertJsonPath('localities', [['name' => 'Turda', 'count' => 2]]);
 
         $this->getJson(route('providers.map.county', $this->cluj))
-            ->assertJsonPath('localities', [['name' => 'Turda', 'count' => 2]])
-            ->assertJsonPath('pins.0.name', 'Turda');
+            ->assertJsonPath('localities', [['name' => 'Turda', 'count' => 2]]);
     }
 }

@@ -20,6 +20,7 @@ class Index extends Controller
         $filtered = fn (): Builder => Invoice::query()
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('number', 'like', "%{$search}%")
+                ->orWhere('parties->client->name', 'like', "%{$search}%")
                 ->orWhereHas('providerProfile', fn ($query) => $query
                     ->where(fn ($query) => $query->where('company_name', 'like', "%{$search}%")->orWhere('cui', 'like', "%{$search}%")))));
 
@@ -37,8 +38,10 @@ class Index extends Controller
                 'currency' => $invoice->currency,
                 'status' => $invoice->status,
                 'issued_at' => $invoice->issued_at?->format('d.m.Y'),
-                'plan_name' => $invoice->plan_name,
-                'provider' => $invoice->providerProfile?->only(['id', 'company_name', 'cui']),
+                'plan_name' => $invoice->plan_name ?? $invoice->description,
+                // A client's invoice has no provider; it shows the name it was issued to.
+                'provider' => $invoice->providerProfile?->only(['id', 'company_name', 'cui'])
+                    ?? ['id' => null, 'company_name' => $invoice->parties['client']['name'] ?? '—', 'cui' => null],
             ]);
 
         $counts = $filtered()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');

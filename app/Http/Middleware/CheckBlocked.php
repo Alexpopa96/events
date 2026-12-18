@@ -12,7 +12,7 @@ class CheckBlocked
     /**
      * Handle an incoming request.
      *
-     * @param \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response) $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -20,7 +20,7 @@ class CheckBlocked
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
-            abort(403, "Contul dvs. este suspendat");
+            abort(403, 'Contul dvs. este suspendat');
         }
 
         return $next($request);

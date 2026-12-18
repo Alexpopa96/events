@@ -93,14 +93,14 @@ class ProviderProfile extends Model
         return $this->hasMany(Offer::class);
     }
 
+    public function discounts(): HasMany
+    {
+        return $this->hasMany(ListingDiscount::class);
+    }
+
     public function availabilityBlocks(): HasMany
     {
         return $this->hasMany(AvailabilityBlock::class);
-    }
-
-    public function isAvailableOn(string $date): bool
-    {
-        return ! $this->availabilityBlocks()->whereDate('date', $date)->exists();
     }
 
     public function invoices(): HasMany
@@ -116,6 +116,11 @@ class ProviderProfile extends Model
     /**
      * The newest subscription still running: an ended period no longer counts, even before it is marked expired.
      */
+    public function paymentCard(): HasOne
+    {
+        return $this->hasOne(PaymentCard::class);
+    }
+
     public function currentSubscription(): HasOne
     {
         return $this->hasOne(ProviderSubscription::class)->ofMany(['id' => 'max'], fn ($query) => $query->running());

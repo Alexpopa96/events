@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers\Listings;
 
+use App\Support\Planning\PlanningEvent;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
+use App\Models\DatePromotion;
 use App\Models\Listing;
+use App\Support\Listings\ListingCardData;
 use App\Support\EventTypes;
 use App\Support\Listings\ListingFacets;
 use App\Support\Listings\ListingFilters;
 use App\Support\Listings\ListingQueryScope;
 use App\Support\Personalization\Recommendations;
+use App\Support\PromotionStats;
 use App\Support\Seo\Seo;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -38,7 +42,7 @@ class Index extends Controller
             'sort' => ['nullable', 'in:recommended,newest,price_asc,price_desc,rating'],
         ]);
 
-        $event = $request->user()?->hasRole('client') ? $request->user()->clientEvent : null;
+        $event = $request->user()?->hasRole('client') ? PlanningEvent::for($request->user()) : null;
         $defaultSort = $event ? 'recommended' : 'newest';
         $sort = $validated['sort'] ?? $defaultSort;
 
@@ -47,28 +51,38 @@ class Index extends Controller
         }
         $filters = ListingFilters::fromValidated($validated);
 
+        // The day the visitor is looking for: the one filtered by, else their event's. A sort the
+        // visitor chose (price, rating) is left alone.
+        $day = in_array($sort, ['newest', 'recommended'], true) ? ($filters->availableOn ?? $event?->upcomingDay()) : null;
+        $dayCounties = $filters->countyIds ?: array_filter([$event?->county_id]);
+
         $listings = ListingQueryScope::apply(
             Listing::query()
                 ->publiclyVisible()
                 ->with([
                     'category:id,name,slug',
-                    'providerProfile:id,company_name,slug,logo_path',
+                    'providerProfile:id,company_name,slug,logo_path,anaf_verified_at',
                     'county:id,name',
                     'locality:id,name',
                     'media' => fn ($query) => $query->where('is_cover', true)->orWhere('position', 0),
+                    'discounts' => fn ($query) => $query->running(),
                 ])
                 ->withAvg('approvedReviews', 'rating')
                 ->withCount('approvedReviews'),
             $filters
         )
+            ->when($day, fn ($query) => DatePromotion::boost($query, $day, $dayCounties))
             ->when($sort === 'price_asc', fn ($query) => $query->orderByRaw('price_from IS NULL, price_from asc'))
             ->when($sort === 'price_desc', fn ($query) => $query->orderByRaw('price_from IS NULL, price_from desc'))
             ->when($sort === 'rating', fn ($query) => $query->orderByDesc('approved_reviews_avg_rating'))
             ->when($sort === 'newest', fn ($query) => $query->orderByDesc('is_featured')->orderByPlanPriority()->orderByDesc('published_at'))
+            ->when($event && ! $filters->countyIds, fn ($query) => Recommendations::nearby($query, $event))
             ->when($sort === 'recommended', fn ($query) => Recommendations::order($query, $event))
             ->paginate(12)
             ->withQueryString()
-            ->through(fn (Listing $listing) => $this->present($listing));
+            ->through(fn (Listing $listing) => $this->present($listing, $day));
+
+        PromotionStats::shown($request, collect($listings->items())->whereNotNull('promoted_date')->pluck('id'), $day);
 
         $user = $request->user();
         $favoriteListingIds = $user
@@ -118,29 +132,8 @@ class Index extends Controller
         ]);
     }
 
-    private function present(Listing $listing): array
+    private function present(Listing $listing, ?string $day): array
     {
-        return [
-            'id' => $listing->id,
-            'slug' => $listing->slug,
-            'title' => $listing->title,
-            'category' => $listing->category->name,
-            'category_slug' => $listing->category->slug,
-            'price_from' => $listing->price_from,
-            'price_to' => $listing->price_to,
-            'price_type' => $listing->price_type,
-            'is_featured' => $listing->is_featured,
-            'is_promoted' => (bool) $listing->is_promoted,
-            'county' => $listing->county?->name,
-            'locality' => $listing->locality?->name,
-            'cover_url' => $listing->media->first() ? "/storage/{$listing->media->first()->path}" : null,
-            'rating' => $listing->approved_reviews_avg_rating ? round((float) $listing->approved_reviews_avg_rating, 1) : null,
-            'reviews_count' => $listing->approved_reviews_count,
-            'provider' => [
-                'company_name' => $listing->providerProfile->company_name,
-                'slug' => $listing->providerProfile->slug,
-                'logo_url' => $listing->providerProfile->logoUrl(),
-            ],
-        ];
+        return ListingCardData::from($listing, $day);
     }
 }

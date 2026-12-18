@@ -57,7 +57,7 @@ const dialogOpen = (open) => { if (!open) searchToDelete.value = null; };
                 </div>
             </header>
 
-            <section class="hidden lg:block relative z-30 pt-6">
+            <section class="hidden lg:block relative z-30 pt-4">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                     <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
                     <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
@@ -76,13 +76,13 @@ const dialogOpen = (open) => { if (!open) searchToDelete.value = null; };
                         <span class="text-ivt-ink-soft">Căutări salvate</span>
                     </nav>
 
-                    <div class="mt-5">
+                    <div class="mt-3">
                         <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 py-1 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
                             <span class="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">{{ searches.length }}</span>
                             {{ searches.length === 1 ? 'căutare salvată' : 'căutări salvate' }}
                         </p>
 
-                        <h1 class="mt-4 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                        <h1 class="mt-3 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                             Tot ce cauți,
                             <span class="relative whitespace-nowrap">
                                 <span class="text-gradient">mereu la îndemână.</span>
@@ -92,7 +92,7 @@ const dialogOpen = (open) => { if (!open) searchToDelete.value = null; };
                             </span>
                         </h1>
 
-                        <p class="mt-4 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p class="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-ivt-ink-soft">
                             Te anunțăm pe email când apare un anunț potrivit filtrelor tale salvate.
                         </p>
 
@@ -125,14 +125,14 @@ const dialogOpen = (open) => { if (!open) searchToDelete.value = null; };
                         </Link>
                     </div>
 
-                    <ul v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
-                        <li v-for="search in searches" :key="search.id" class="flex min-w-0 flex-col rounded-[28px] bg-white p-4 lg:p-5">
+                    <ul v-else class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
+                        <li v-for="search in searches" :key="search.id" class="flex min-w-0 flex-col rounded-[24px] bg-white p-4">
                             <div class="flex items-center gap-3">
-                                <span class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-ivt-accent-bright text-ivt-accent-ink">
+                                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-accent-bright text-ivt-accent-ink">
                                     <component :is="search.category_slug ? categoryIcon(search.category_slug) : IconBookmark" class="h-6 w-6" stroke-width="1.5" />
                                 </span>
                                 <div class="min-w-0 flex-1">
-                                    <h2 class="line-clamp-2 break-words font-display text-[18px] !font-extrabold leading-tight text-ivt-ink">{{ search.name }}</h2>
+                                    <h2 class="line-clamp-2 break-words font-display text-[16px] !font-extrabold leading-tight text-ivt-ink lg:text-[17px]">{{ search.name }}</h2>
                                     <p class="mt-0.5 text-[12px] text-ivt-ink-faint">Salvată {{ search.created_at }}</p>
                                 </div>
                                 <button
@@ -156,14 +156,14 @@ const dialogOpen = (open) => { if (!open) searchToDelete.value = null; };
 
                             <Link
                                 :href="route('listings.index', search.query)"
-                                class="pressable mt-auto flex h-12 items-center justify-center gap-2 rounded-[18px] bg-primary text-[14px] font-bold text-white transition-shadow hover:shadow-glow-primary"
+                                class="pressable mt-auto flex h-11 items-center justify-center gap-2 rounded-[18px] bg-primary text-[14px] font-bold text-white transition-shadow hover:shadow-glow-primary"
                             >
                                 Vezi anunțurile <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
                             </Link>
                         </li>
 
                         <li>
-                            <Link :href="route('listings.index')" class="pressable flex h-full min-h-[96px] flex-col items-center justify-center gap-2 rounded-[28px] bg-ivt-paper-2 p-4 text-center text-[14px] font-bold text-ivt-ink-soft transition-colors hover:bg-primary/10 hover:text-primary">
+                            <Link :href="route('listings.index')" class="pressable flex h-full min-h-[96px] flex-col items-center justify-center gap-2 rounded-[24px] bg-ivt-paper-2 p-4 text-center text-[14px] font-bold text-ivt-ink-soft transition-colors hover:bg-primary/10 hover:text-primary">
                                 <IconPlus class="h-6 w-6" /> Căutare nouă
                             </Link>
                         </li>

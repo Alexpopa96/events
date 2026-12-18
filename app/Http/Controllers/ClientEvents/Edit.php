@@ -7,21 +7,29 @@ use App\Models\Category;
 use App\Models\ClientEvent;
 use App\Models\County;
 use App\Support\EventTypes;
+use App\Support\Planning\PlanningEvent;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class Edit extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request): Response|RedirectResponse
     {
-        $event = $request->user()->clientEvent;
+        $event = PlanningEvent::for($request->user());
+
+        // The answers belong to whoever created the event.
+        if ($event && $event->user_id !== $request->user()->id) {
+            return redirect()->route('planning.checklist')->with('success', ['message' => 'Doar organizatorul poate modifica detaliile acestui eveniment.']);
+        }
 
         // A date that has passed can't be saved again, so it is asked anew.
         $keepDate = $event && ! $event->isPast();
 
         return Inertia::render('Client/MyEvent', [
             'answers' => [
+                'name' => $event?->name,
                 'event_type' => $event?->event_type,
                 'event_date' => $keepDate ? $event->event_date?->toDateString() : null,
                 'date_precision' => $keepDate ? $event->date_precision : null,

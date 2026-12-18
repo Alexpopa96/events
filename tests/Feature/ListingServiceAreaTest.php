@@ -73,6 +73,7 @@ class ListingServiceAreaTest extends TestCase
             'title' => 'Foto nunta',
             'category_id' => $this->category->id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             'county_id' => $this->prahova->id,
             'locality_id' => $this->ploiesti->id,
         ];

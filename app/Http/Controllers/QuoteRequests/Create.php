@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\QuoteRequests;
 
+use App\Support\Planning\PlanningEvent;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\County;
@@ -14,7 +15,7 @@ class Create extends Controller
 {
     public function __invoke(Request $request): Response
     {
-        $event = $request->user()->clientEvent;
+        $event = PlanningEvent::for($request->user());
 
         return Inertia::render('QuoteRequests/Create', [
             'categories' => Category::where('is_active', true)

@@ -25,7 +25,7 @@ class Show extends Controller
             'county:id,name,slug',
             'locality:id,name',
             'listings' => fn ($query) => $query->publiclyVisible()
-                ->with(['category:id,name,slug', 'media' => fn ($query) => $query->where('is_cover', true)->orWhere('position', 0)])
+                ->with(['category:id,name,slug', 'media' => fn ($query) => $query->where('is_cover', true)->orWhere('position', 0), 'discounts' => fn ($query) => $query->running()])
                 ->withAvg('approvedReviews', 'rating')
                 ->withCount('approvedReviews')
                 ->orderByDesc('is_featured')
@@ -58,6 +58,20 @@ class Show extends Controller
             ->values()
             ->map(fn ($category) => ['id' => $category->id, 'name' => $category->name, 'slug' => $category->slug]);
 
+        $calendars = $providerProfile->listings
+            ->where('shows_availability', true)
+            ->values()
+            ->map(fn ($listing) => [
+                'id' => $listing->id,
+                'title' => $listing->title,
+                'unavailableDates' => $listing->availabilityBlocks()
+                    ->whereBetween('date', [now()->toDateString(), now()->addMonths(6)->toDateString()])
+                    ->orderBy('date')
+                    ->pluck('date')
+                    ->map(fn ($date) => $date->toDateString())
+                    ->all(),
+            ]);
+
         return Inertia::render('Providers/Show', [
             'provider' => [
                 'id' => $providerProfile->id,
@@ -89,13 +103,12 @@ class Show extends Controller
             ],
             'eventTypes' => EventTypes::options(),
             'canContact' => $request->user()?->id !== $providerProfile->user_id,
-            'showsAvailability' => $providerProfile->listings->contains('shows_availability', true),
-            'unavailableDates' => $providerProfile->availabilityBlocks()
-                ->whereBetween('date', [now()->toDateString(), now()->addMonths(6)->toDateString()])
-                ->orderBy('date')
-                ->pluck('date')
-                ->map(fn ($date) => $date->toDateString())
-                ->all(),
+            'showsAvailability' => $calendars->isNotEmpty(),
+            'serviceCalendars' => $calendars,
+            // The provider as a whole is busy only on days when none of their services is free.
+            'unavailableDates' => $calendars->isNotEmpty() && $calendars->count() === $providerProfile->listings->count()
+                ? array_values(array_intersect($calendars->first()['unavailableDates'], ...$calendars->pluck('unavailableDates')->all()))
+                : [],
             'listings' => $providerProfile->listings->map(fn ($listing) => [
                 'id' => $listing->id,
                 'slug' => $listing->slug,
@@ -108,9 +121,12 @@ class Show extends Controller
                 'price_type' => $listing->price_type,
                 'is_featured' => $listing->is_featured,
                 'views_count' => $listing->views_count,
+                'discount_label' => $listing->discountLabel(),
                 'cover_url' => $listing->media->first() ? "/storage/{$listing->media->first()->path}" : null,
                 'rating' => $listing->approved_reviews_avg_rating ? round((float) $listing->approved_reviews_avg_rating, 1) : null,
                 'reviews_count' => $listing->approved_reviews_count ?? 0,
+                'benefits' => collect($listing->benefits ?? [])->filter()->take(3)->values()->all(),
+                'serves_nationwide' => (bool) $listing->serves_nationwide,
             ]),
             'seo' => $this->seo($providerProfile, $reviews, $reviewsCount, $categories->pluck('name')->all())->toArray(),
             'gallery' => $gallery->map(fn (ListingMedia $media) => [

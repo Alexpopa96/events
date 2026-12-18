@@ -1,6 +1,7 @@
 <script setup>
+import { depositLabel } from '@/Composables/useDeposit';
 import RichContent from '@/Components/RichContent.vue';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
 import {
@@ -22,11 +23,13 @@ import {
     IconCalendarBlank,
     IconClock,
     IconHeartFilled,
-    IconStarFilled,
+    IconStarFilled, IconTag
 } from '@/icons';
 import ClientLayout from '@/Layouts/ClientLayout.vue';
 import { useAppScreen } from '@/Composables/useAppScreen';
 import ListingCard from '@/Components/Listing/Card.vue';
+import DiscountBadge from '@/Components/DiscountBadge.vue';
+import { discountAppliesOn, discountedPrice } from '@/Composables/useDiscounts';
 import DatePickerModal from '@/Components/DatePickerModal.vue';
 import RequestForm from '@/Components/Listing/RequestForm.vue';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
@@ -40,12 +43,24 @@ const props = defineProps({
     canMessage: { type: Boolean, default: true },
     reviewState: { type: Object, default: () => ({ can_review: false, my_review: null }) },
     unavailableDates: { type: Array, default: () => [] },
+    discounts: { type: Array, default: () => [] },
     isFavorited: Boolean,
 });
 
 /* ---------- availability check ---------- */
 const checkDate = ref('');
 const dateIsAvailable = computed(() => !props.unavailableDates.includes(checkDate.value));
+
+// Of the discounts covering the chosen day, the one giving the lowest price; a bonus counts when none lowers it.
+const dayDiscount = computed(() => {
+    if (!dateIsAvailable.value) return null;
+
+    return props.discounts
+        .filter((discount) => discountAppliesOn(discount, checkDate.value))
+        .map((discount) => ({ ...discount, newPrice: discountedPrice(props.listing, discount) }))
+        .sort((a, b) => (a.newPrice ?? Infinity) - (b.newPrice ?? Infinity))[0] ?? null;
+});
+const lei = (value) => `${Number(value).toLocaleString('ro-RO')} lei`;
 
 const page = usePage();
 const { goBack } = useAppScreen();
@@ -113,6 +128,33 @@ const sections = computed(() => [
     { id: 'recenzii', label: 'Recenzii', count: props.listing.reviews_count },
 ]);
 
+// The bar marks the section being read: the last one whose top has passed under it.
+const sectionBar = ref(null);
+const activeSection = ref('despre');
+const spy = () => {
+    const line = (sectionBar.value?.getBoundingClientRect().bottom ?? 0) + 40;
+    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    const passed = sections.value.filter((section) => {
+        const top = document.getElementById(section.id)?.getBoundingClientRect().top;
+        return top !== undefined && top <= (atEnd ? window.innerHeight : line);
+    });
+    activeSection.value = passed.at(-1)?.id ?? sections.value[0]?.id;
+};
+// Lands the heading just under the stuck bar, however tall the phone's status area is.
+const goToSection = (id) => {
+    const target = document.getElementById(id);
+    if (!target || !sectionBar.value) return;
+    const offset = parseFloat(getComputedStyle(sectionBar.value).top) + sectionBar.value.offsetHeight + 8;
+    window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - offset, behavior: 'smooth' });
+};
+// On phones the bar itself may scroll: keep the marked one in view.
+watch(activeSection, (id) => {
+    const link = sectionBar.value?.querySelector(`[data-section="${id}"]`);
+    if (link) link.parentElement.scrollTo({ left: link.offsetLeft - link.parentElement.clientWidth / 2 + link.offsetWidth / 2, behavior: 'smooth' });
+});
+onMounted(() => { window.addEventListener('scroll', spy, { passive: true }); spy(); });
+onUnmounted(() => window.removeEventListener('scroll', spy));
+
 // Links from notifications (e.g. "vezi răspunsul") land straight on the reviews.
 onMounted(() => {
     if (window.location.hash === '#recenzii') document.getElementById('recenzii')?.scrollIntoView();
@@ -179,7 +221,16 @@ const messageHref = computed(() => {
     return isGuest() ? '/login' : '#contact';
 });
 
-const card = 'rounded-3xl border border-ivt-line/70 bg-white p-5 shadow-ivt-soft sm:p-7';
+// How many photos the desktop mosaic shows, and in how many columns, so it never has empty cells.
+const mosaic = computed(() => {
+    const count = props.listing.media.length;
+    if (count >= 5) return { shown: 5, grid: 'grid-cols-4 grid-rows-2', big: 'col-span-2 row-span-2' };
+    if (count >= 2) return { shown: Math.min(count, 3), grid: 'grid-cols-3 grid-rows-2', big: 'col-span-2 row-span-2', stretch: count === 2 };
+    return { shown: 1, grid: 'grid-cols-1 grid-rows-1', big: '' };
+});
+
+// Phones get flat sections separated by a hairline; the framed card is for desktop.
+const card = 'max-lg:border-t max-lg:border-ivt-line max-lg:pt-6 max-lg:first-of-type:border-0 max-lg:first-of-type:pt-0 lg:rounded-3xl lg:bg-white lg:p-7 lg:shadow-[0_10px_32px_-10px_rgba(11,16,32,0.22)] lg:ring-1 lg:ring-primary/10';
 const iconButton = 'flex h-10 w-10 items-center justify-center rounded-full border border-ivt-line bg-white transition-colors hover:border-primary hover:text-primary';
 // On the phone bar once it turns into the app header.
 const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white';
@@ -288,90 +339,89 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
             </div>
         </div>
 
-        <!-- Hero: small photos next to the essentials -->
-        <header class="relative hidden lg:block overflow-hidden rounded-3xl bg-gradient-to-br from-ivt-ink-2 via-ivt-ink to-primary-night p-4 text-ivt-on-dark sm:p-6">
-            <div class="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-ivt-violet/30 blur-3xl"></div>
-            <div class="relative flex flex-col gap-5 lg:flex-row lg:gap-7">
-                <div class="w-full flex-none lg:w-72">
-                    <button
-                        v-if="cover"
-                        type="button"
-                        class="group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl bg-white/10 ring-1 ring-white/15 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40 lg:aspect-[4/3]"
-                        aria-label="Deschide galeria"
-                        @click="openLightbox(coverIndex)"
-                    >
-                        <img v-if="cover.type !== 'video'" :src="cover.url" :alt="listing.title" class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                        <span v-else class="flex h-full w-full items-center justify-center bg-ivt-ink"><IconPlayCircle class="h-12 w-12 text-white/80" /></span>
-                        <span v-if="listing.media.length > 1" class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-ivt-ink/70 px-2.5 py-1 text-xs font-semibold text-white">
-                            <IconImage class="h-3.5 w-3.5" /> {{ listing.media.length }}
-                        </span>
-                    </button>
-                    <div v-else class="flex aspect-[16/10] w-full items-center justify-center rounded-2xl bg-white/10 lg:aspect-[4/3]">
-                        <component :is="categoryIcon(listing.category_slug)" class="h-12 w-12 text-ivt-on-dark-dim" />
-                    </div>
-
-                    <div v-if="listing.media.length > 1" class="mt-2 flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:thin]">
-                        <button
-                            v-for="(media, index) in listing.media"
-                            :key="media.id"
-                            type="button"
-                            class="h-12 w-16 flex-none overflow-hidden rounded-lg bg-white/10 opacity-75 ring-1 ring-white/15 transition hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                            :aria-label="`Deschide ${media.type === 'video' ? 'videoclipul' : 'fotografia'} ${index + 1}`"
-                            @click="openLightbox(index)"
-                        >
-                            <img v-if="media.type !== 'video'" :src="media.url" alt="" loading="lazy" class="h-full w-full object-cover" />
-                            <span v-else class="flex h-full w-full items-center justify-center bg-ivt-ink"><IconPlayCircle class="h-5 w-5 text-white/80" /></span>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="flex min-w-0 flex-1 flex-col">
+        <!-- Desktop hero: title and price on top, a photo mosaic under them -->
+        <header class="hidden lg:block">
+            <div class="flex items-end justify-between gap-8">
+                <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[12px] font-bold text-primary">
                             <component :is="categoryIcon(listing.category_slug)" class="h-3.5 w-3.5" /> {{ listing.category }}
                         </span>
-                        <span v-if="listing.is_featured" class="rounded-full bg-primary px-3 py-1 text-[10.5px] font-bold uppercase tracking-[0.07em] text-white">Premium</span>
+                        <span v-if="listing.is_featured" class="rounded-full bg-ivt-ink px-3 py-1 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-ivt-accent-bright">Premium</span>
+                        <span v-if="listing.provider.is_verified" class="inline-flex items-center gap-1 rounded-full bg-ivt-paper-2 px-3 py-1 text-[12px] font-semibold text-ivt-ink-soft" title="CUI confirmat la ANAF">
+                            <IconSealCheck class="h-3.5 w-3.5 text-ivt-teal" /> Verificat ANAF
+                        </span>
                     </div>
-                    <h1 class="mt-3 break-words font-display text-2xl font-semibold leading-tight tracking-tight !text-white sm:text-4xl">{{ listing.title }}</h1>
-                    <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ivt-on-dark-dim">
-                        <span v-if="location" class="inline-flex items-center gap-1.5"><IconMapPin class="h-4 w-4" /> {{ location }}</span>
-                        <a v-if="listing.rating" href="#recenzii" class="inline-flex items-center gap-1.5 font-semibold text-white">
-                            <IconStarFilled class="h-4 w-4 text-warning-400" /> {{ listing.rating }}
-                            <span class="font-normal text-ivt-on-dark-dim">· {{ listing.reviews_count }} recenzii</span>
+                    <h1 class="mt-3 max-w-3xl break-words font-display text-[36px] !font-extrabold leading-[1.08] tracking-tight text-ivt-ink">{{ listing.title }}</h1>
+                    <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-ivt-ink-soft">
+                        <span v-if="location" class="inline-flex items-center gap-1.5"><IconMapPin class="h-4 w-4 text-ivt-ink-faint" /> {{ location }}</span>
+                        <a v-if="listing.rating" href="#recenzii" class="inline-flex items-center gap-1.5 font-semibold text-ivt-ink hover:text-primary">
+                            <IconStarFilled class="h-4 w-4 text-ivt-accent-bright" /> {{ listing.rating }}
+                            <span class="font-normal text-ivt-ink-soft">· {{ listing.reviews_count }} recenzii</span>
                         </a>
-                        <span class="inline-flex items-center gap-1.5"><IconEye class="h-4 w-4" /> {{ listing.views_count }} vizualizări</span>
-                    </div>
-
-                    <div class="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-5 lg:mt-auto">
-                        <div>
-                            <p class="text-[11px] font-semibold uppercase tracking-[0.1em] text-ivt-on-dark-dim">Preț</p>
-                            <p class="font-display text-2xl font-bold text-white">{{ formatListingPrice(listing) }}</p>
-                        </div>
-                        <component
-                            :is="canDirectMessage || isGuest() ? Link : 'a'"
-                            :href="messageHref"
-                            class="max-lg:hidden inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-6 py-3 text-sm font-semibold text-white shadow-glow-primary transition-colors hover:bg-primary-bright"
-                        >
-                            <IconChatText class="h-4 w-4" /> Trimite mesaj
-                        </component>
+                        <span class="inline-flex items-center gap-1.5"><IconEye class="h-4 w-4 text-ivt-ink-faint" /> {{ listing.views_count }} vizualizări</span>
                     </div>
                 </div>
+
+                <div class="flex flex-none items-center gap-4 rounded-[22px] bg-white p-2 pl-5 shadow-ivt-soft ring-1 ring-ivt-line">
+                    <div>
+                        <p class="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-faint">Preț</p>
+                        <p class="font-display text-[22px] !font-extrabold leading-tight text-ivt-ink">{{ formatListingPrice(listing) }}</p>
+                        <p v-if="depositLabel(listing)" class="text-xs text-ivt-ink-soft">{{ depositLabel(listing) }}</p>
+                    </div>
+                    <component
+                        :is="canDirectMessage || isGuest() ? Link : 'a'"
+                        :href="messageHref"
+                        class="inline-flex items-center gap-2 whitespace-nowrap rounded-2xl bg-primary px-5 py-3.5 text-sm font-bold text-white shadow-glow-primary transition-colors hover:bg-primary-bright"
+                    >
+                        <IconChatText class="h-4 w-4" /> Trimite mesaj
+                    </component>
+                </div>
+            </div>
+
+            <!-- Mosaic: one big photo and up to four small ones -->
+            <div v-if="listing.media.length" class="mt-6 grid gap-2.5 overflow-hidden rounded-[28px]" :class="[mosaic.grid, mosaic.shown === 1 ? 'h-[440px]' : 'h-[420px]']">
+                <button
+                    v-for="(media, index) in listing.media.slice(0, mosaic.shown)"
+                    :key="media.id"
+                    type="button"
+                    class="group relative overflow-hidden bg-ivt-paper-3 focus:outline-none focus-visible:ring-4 focus-visible:ring-primary/40"
+                    :class="[index === 0 ? mosaic.big : '', index === 1 && mosaic.stretch ? 'row-span-2' : '']"
+                    :aria-label="`Deschide ${media.type === 'video' ? 'videoclipul' : 'fotografia'} ${index + 1}`"
+                    @click="openLightbox(index)"
+                >
+                    <img v-if="media.type !== 'video'" :src="media.url" :alt="index === 0 ? listing.title : ''" class="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" :loading="index === 0 ? 'eager' : 'lazy'" />
+                    <span v-else class="flex h-full w-full items-center justify-center bg-ivt-ink"><IconPlayCircle class="h-12 w-12 text-white/80" /></span>
+                    <span class="pointer-events-none absolute inset-0 bg-ivt-ink/0 transition-colors duration-300 group-hover:bg-ivt-ink/10" />
+                    <span v-if="index === mosaic.shown - 1 && listing.media.length > 1" class="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-2 text-[12.5px] font-bold text-ivt-ink shadow-ivt-soft backdrop-blur">
+                        <IconImage class="h-4 w-4" /> Vezi toate cele {{ listing.media.length }}
+                    </span>
+                </button>
+            </div>
+            <div v-else class="mt-6 flex h-[260px] items-center justify-center rounded-[28px] bg-ivt-paper-2">
+                <component :is="categoryIcon(listing.category_slug)" class="h-16 w-16 text-ivt-ink/15" stroke-width="1.25" />
             </div>
         </header>
 
         <div class="mt-4 grid grid-cols-1 items-start gap-6 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <!-- Main column -->
             <div class="min-w-0 space-y-6">
-                <nav class="flex gap-2 overflow-x-auto max-lg:sticky max-lg:top-[calc(env(safe-area-inset-top)+3.5rem)] max-lg:z-20 max-lg:-mx-4 max-lg:bg-white max-lg:px-4 max-lg:py-2 sm:max-lg:-mx-6 sm:max-lg:px-6 max-lg:[scrollbar-width:none]" aria-label="Secțiuni">
-                    <a
-                        v-for="section in sections"
-                        :key="section.id"
-                        :href="`#${section.id}`"
-                        class="inline-flex flex-none items-center gap-2 rounded-full border border-ivt-line bg-white px-4 py-2 text-sm font-semibold text-ivt-ink-soft transition-colors hover:border-primary hover:text-primary"
-                    >
-                        {{ section.label }}
-                        <span v-if="section.count !== undefined" class="rounded-full bg-ivt-paper-2 px-1.5 text-[11px] font-bold tabular-nums">{{ section.count }}</span>
-                    </a>
+                <nav ref="sectionBar" class="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-20 -mx-4 bg-white px-4 py-0 shadow-[0_1px_0_0_rgba(11,16,32,0.08)] sm:-mx-6 sm:px-6 lg:top-[100px] lg:bg-ivt-paper/90 lg:py-2 lg:shadow-none lg:backdrop-blur-xl lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none" aria-label="Secțiuni">
+                    <div class="flex gap-1 overflow-x-auto [scrollbar-width:none] lg:gap-1 lg:rounded-full lg:bg-white lg:p-1 lg:shadow-ivt-soft lg:ring-1 lg:ring-ivt-line">
+                        <a
+                            v-for="section in sections"
+                            :key="section.id"
+                            :href="`#${section.id}`"
+                            :data-section="section.id"
+                            class="pressable inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3.5 text-[14px] font-bold transition-colors duration-150 lg:flex-1 lg:rounded-full lg:border-b-0 lg:px-4 lg:py-2.5 lg:text-[13.5px]"
+                            :class="activeSection === section.id ? 'border-primary text-primary lg:bg-primary lg:text-white lg:shadow-glow-primary' : 'border-transparent text-ivt-ink-soft hover:text-primary'"
+                            :aria-current="activeSection === section.id ? 'true' : undefined"
+                            @click.prevent="goToSection(section.id)"
+                        >
+                            {{ section.label }}
+                            <span v-if="section.count !== undefined" class="rounded-full px-1.5 text-[11px] tabular-nums" :class="activeSection === section.id ? 'bg-primary/10 lg:bg-white/20' : 'bg-ivt-paper-2'">{{ section.count }}</span>
+                        </a>
+                    </div>
                 </nav>
 
                 <section id="despre" class="scroll-mt-32" :class="card">
@@ -401,7 +451,7 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                     <!-- Leave a review -->
                     <form
                         v-if="reviewState.can_review"
-                        class="mb-7 rounded-3xl bg-white p-6 ring-1 ring-primary/20"
+                        class="mb-7 border-b border-ivt-line pb-7"
                         @submit.prevent="submitReview"
                     >
                         <p class="font-display text-lg text-ivt-ink">Cum a fost experiența ta?</p>
@@ -450,14 +500,14 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                         </div>
                     </form>
 
-                    <div v-else-if="reviewState.my_review" class="mb-7 flex items-start gap-3 rounded-3xl bg-primary/5 p-5 ring-1 ring-primary/10">
+                    <div v-else-if="reviewState.my_review" class="mb-7 flex items-start gap-3">
                         <span class="flex flex-none items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-ivt-ink ring-1 ring-ivt-line">
                             <IconStarFilled class="h-3.5 w-3.5 text-primary" /> {{ reviewState.my_review.rating }}
                         </span>
                         <p class="text-sm text-ivt-ink-soft">{{ reviewStatusCopy[reviewState.my_review.status] }}</p>
                     </div>
 
-                    <div v-if="!listing.reviews.length" class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-ivt-line bg-white px-5 py-14 text-center">
+                    <div v-if="!listing.reviews.length" class="flex flex-col items-center justify-center px-5 py-10 text-center">
                         <span class="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                             <IconStarFilled class="h-6 w-6" />
                         </span>
@@ -466,7 +516,7 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                     </div>
 
                     <template v-else>
-                        <div class="mb-7 flex flex-wrap items-center gap-9 rounded-3xl bg-primary/5 p-7 ring-1 ring-primary/10">
+                        <div class="mb-6 flex flex-wrap items-center gap-9 border-b border-ivt-line pb-7">
                             <div class="text-center">
                                 <p class="font-display text-5xl text-ivt-ink">{{ listing.rating }}</p>
                                 <div class="mt-1 flex justify-center gap-0.5 text-primary">
@@ -477,7 +527,7 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                             <div class="min-w-[220px] flex-1 space-y-2">
                                 <div v-for="star in [5, 4, 3, 2, 1]" :key="star" class="flex items-center gap-2.5 text-xs text-ivt-ink-soft">
                                     <span class="w-6">{{ star }}★</span>
-                                    <span class="h-2 flex-1 overflow-hidden rounded-full bg-white">
+                                    <span class="h-2 flex-1 overflow-hidden rounded-full bg-primary/10">
                                         <span class="block h-full rounded-full bg-primary" :style="{ width: ratingPct(star) + '%' }" />
                                     </span>
                                     <span class="w-8 text-right">{{ ratingPct(star) }}%</span>
@@ -485,8 +535,8 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                             </div>
                         </div>
 
-                        <ul class="space-y-3">
-                            <li v-for="review in visibleReviews" :key="review.id" class="rounded-3xl bg-white p-5 ring-1 ring-ivt-line">
+                        <ul class="divide-y divide-ivt-line">
+                            <li v-for="review in visibleReviews" :key="review.id" class="py-5 first:pt-0 last:pb-0">
                                 <div class="mb-2 flex items-center gap-3">
                                     <span class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-bright text-xs font-semibold text-white">
                                         {{ initials(review.author) }}
@@ -525,7 +575,7 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
             <!-- Sidebar -->
             <aside class="lg:sticky lg:top-32">
                 <div class="space-y-4">
-                    <div id="contact" class="scroll-mt-32 overflow-hidden rounded-3xl border border-ivt-line/70 bg-white shadow-ivt-soft">
+                    <div id="contact" class="scroll-mt-32 overflow-hidden bg-white max-lg:-mx-4 sm:max-lg:-mx-6 lg:rounded-3xl lg:ring-1 lg:ring-primary/15">
                         <!-- Header -->
                         <div class="relative overflow-hidden bg-gradient-to-br from-ivt-ink-2 via-ivt-ink to-primary-night px-6 pb-12 pt-6 text-white">
                             <div class="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
@@ -594,8 +644,19 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                         </div>
                     </div>
 
+                    <!-- The provider's discounts -->
+                    <div v-if="discounts.length" class="max-lg:border-t max-lg:border-ivt-line max-lg:pt-6 lg:rounded-3xl lg:bg-white lg:p-6 lg:shadow-[0_10px_32px_-10px_rgba(11,16,32,0.22)] lg:ring-1 lg:ring-primary/10">
+                        <p class="flex items-center gap-1.5 text-sm font-semibold text-ivt-ink"><IconTag class="h-4 w-4 text-primary" /> Promoții</p>
+                        <ul class="mt-3 space-y-2.5">
+                            <li v-for="discount in discounts" :key="discount.id">
+                                <DiscountBadge :label="discount.label" />
+                                <p v-if="discount.book_until" class="mt-1 text-xs text-ivt-ink-soft">Dacă rezervi până la {{ new Date(`${discount.book_until}T00:00:00`).toLocaleDateString('ro-RO', { day: 'numeric', month: 'long', year: 'numeric' }) }}</p>
+                            </li>
+                        </ul>
+                    </div>
+
                     <!-- Availability check -->
-                    <div v-if="listing.shows_availability" class="rounded-3xl bg-white p-6 ring-1 ring-ivt-line">
+                    <div v-if="listing.shows_availability" class="max-lg:border-t max-lg:border-ivt-line max-lg:pt-6 lg:rounded-3xl lg:bg-white lg:p-6 lg:shadow-[0_10px_32px_-10px_rgba(11,16,32,0.22)] lg:ring-1 lg:ring-primary/10">
                         <p class="flex items-center gap-1.5 text-sm font-semibold text-ivt-ink"><IconCalendarBlank class="h-4 w-4 text-primary" /> Verifică disponibilitatea</p>
                         <div class="mt-3">
                             <DatePickerModal
@@ -616,6 +677,15 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                             <IconX v-else class="h-4 w-4" />
                             {{ dateIsAvailable ? 'Disponibil în această dată' : 'Ocupat în această dată' }}
                         </p>
+                        <div v-if="checkDate && dayDiscount" class="mt-2 rounded-xl bg-primary/5 px-3 py-2.5 ring-1 ring-primary/15">
+                            <DiscountBadge :label="dayDiscount.benefit" />
+                            <p v-if="dayDiscount.newPrice" class="mt-1.5 text-[13.5px] text-ivt-ink">
+                                Preț pentru această zi:
+                                <span class="text-ivt-ink-faint line-through">{{ lei(listing.price_from) }}</span>
+                                <span class="ml-1 font-display text-base font-bold text-primary">de la {{ lei(dayDiscount.newPrice) }}</span>
+                            </p>
+                            <p v-else class="mt-1.5 text-[13.5px] text-ivt-ink">Se aplică în această zi.</p>
+                        </div>
                         <p v-if="listing.availability_note" class="mt-3 whitespace-pre-line break-words text-[13px] leading-relaxed text-ivt-ink-soft">{{ listing.availability_note }}</p>
                     </div>
 
@@ -626,7 +696,7 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
         <!-- Similar listings -->
         <div v-if="related.length" class="mt-12 border-t border-ivt-line pt-10">
             <h2 class="mb-6 font-display text-2xl text-ivt-ink">Furnizori similari{{ listing.locality ? ` în ${listing.locality}` : '' }}</h2>
-            <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+            <div class="grid grid-cols-2 gap-3 max-sm:[&>div>a:first-child]:aspect-square sm:gap-4 md:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                 <ListingCard v-for="item in related" :key="item.id" :listing="item" :show-favorite="false" />
             </div>
         </div>
@@ -643,7 +713,10 @@ const darkIconButton = 'flex h-10 w-10 items-center justify-center rounded-full 
                 >
                     <IconPhone class="h-5 w-5" />
                 </a>
-                <p class="min-w-0 flex-1 truncate px-2 font-display text-[16px] font-bold text-ivt-ink">{{ formatListingPrice(listing) }}</p>
+                <div class="min-w-0 flex-1 px-2">
+                    <p class="truncate font-display text-[16px] font-bold text-ivt-ink">{{ formatListingPrice(listing) }}</p>
+                    <p v-if="depositLabel(listing)" class="truncate text-[11px] text-ivt-ink-soft">{{ depositLabel(listing) }}</p>
+                </div>
                 <RequestForm
                     v-if="canMessage"
                     :listings="[{ slug: listing.slug, title: listing.title }]"

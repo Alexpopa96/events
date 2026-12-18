@@ -126,7 +126,7 @@ const steps = [
                     :listing="listing"
                     :favorited="favoriteListingIds.includes(listing.id)"
                     :show-favorite="!!user"
-                    class="w-[72%] max-w-[300px] flex-none"
+                    class="w-[56%] max-w-[220px] flex-none"
                 />
             </div>
         </section>

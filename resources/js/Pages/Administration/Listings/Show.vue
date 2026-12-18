@@ -1,4 +1,5 @@
 <script setup>
+import { depositLabel } from '@/Composables/useDeposit';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
@@ -78,6 +79,7 @@ const categoryNote = computed(() => ({ pending: 'Categorie neaprobată', rejecte
 
 const facts = computed(() => [
     { label: 'Preț', value: price.value, icon: IconTag },
+    { label: 'Avans', value: depositLabel(props.listing) || 'Nespecificat', icon: IconTag },
     { label: 'Categorie', value: props.listing.category ?? '—', note: categoryNote.value, icon: IconMegaphone },
     { label: 'Locație', value: location.value, icon: IconMapPin },
 ]);

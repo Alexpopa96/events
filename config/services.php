@@ -69,6 +69,15 @@ return [
         'chat_id' => env('TELEGRAM_CHAT_ID'),
     ],
 
+    // The planning assistant; it stays hidden until a key is set.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ASSISTANT_MODEL', 'claude-opus-5-5'),
+        'effort' => env('ASSISTANT_EFFORT', 'low'),
+        // Questions per client per day; the assistant is part of Eveniment Plus.
+        'daily_limit' => (int) env('ASSISTANT_DAILY_LIMIT', 30),
+    ],
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),

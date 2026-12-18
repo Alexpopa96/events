@@ -1,10 +1,11 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { IconArrowLeft, IconArrowSquareOut, IconChats, IconCheck, IconChecks, IconMagnifyingGlass, IconMinus, IconX } from '@/icons';
+import { IconArrowLeft, IconArrowSquareOut, IconArrowsDownUp, IconChats, IconCheck, IconChecks, IconMagnifyingGlass, IconMinus, IconX } from '@/icons';
 import ChatThread from '@/Components/Messages/ChatThread.vue';
+import ConversationRow from '@/Components/Provider/ConversationRow.vue';
 import ConfirmDialog from '@/Components/ConfirmDialog.vue';
-import AppHero from '@/Components/App/AppHero.vue';
+import Modal from '@/Components/Modal.vue';
 import AppSearch from '@/Components/App/AppSearch.vue';
 import { usePolling } from '@/Composables/usePolling';
 import { lastPageBeforeInbox, useLastChat } from '@/Composables/useLastChat';
@@ -43,17 +44,50 @@ const listingHref = computed(() => {
 const search = ref('');
 const onlyUnread = ref(false);
 const unreadCount = computed(() => props.conversations.filter((c) => c.unread).length);
+const showFilters = ref(false);
+const showSort = ref(false);
+const sort = ref('recent');
+const sortOptions = [
+    { value: 'recent', label: 'Cele mai noi' },
+    { value: 'unread', label: 'Necitite primele' },
+    { value: 'name', label: 'Nume (A–Z)' },
+];
+const sorters = {
+    unread: (a, b) => Number(!!b.unread) - Number(!!a.unread),
+    name: (a, b) => a.counterpart.name.localeCompare(b.counterpart.name, 'ro'),
+};
 const visibleConversations = computed(() => {
     const term = search.value.trim().toLowerCase();
-    return props.conversations.filter((c) => (!onlyUnread.value || c.unread)
+    const found = props.conversations.filter((c) => (!onlyUnread.value || c.unread)
         && (!term || [c.counterpart.name, c.listing.title, c.last_message?.body]
             .some((text) => (text || '').toLowerCase().includes(term))));
+    // The server already sends them newest first.
+    return sorters[sort.value] ? found.sort(sorters[sort.value]) : found;
 });
+const pickSort = (value) => {
+    sort.value = value;
+    showSort.value = false;
+};
+const pickUnread = (value) => {
+    onlyUnread.value = value;
+    showFilters.value = false;
+};
 
 const filterListing = (event) => {
     const value = event.target.value;
     router.get(route(indexRoute.value), value ? { listing: value } : {}, { preserveScroll: true });
 };
+
+const tabs = computed(() => [
+    { unread: false, label: 'Toate', count: props.conversations.length },
+    { unread: true, label: 'Necitite', count: unreadCount.value },
+]);
+// Phones: the latest people as a row of avatars, unread ones first.
+const recent = computed(() => [...props.conversations].sort((a, b) => Number(!!b.unread) - Number(!!a.unread)).slice(0, 12));
+const shortName = (name) => (name || '').split(' ')[0];
+
+// Listing photo for the open thread's header; the list already carries it.
+const activeCover = computed(() => props.conversations.find((c) => c.id === props.active?.id)?.listing.cover_url ?? null);
 
 const initials = (name) => (name || '?')
     .split(' ')
@@ -64,18 +98,38 @@ const initials = (name) => (name || '?')
     .toUpperCase();
 
 /* ---------- phones: full-screen chat ---------- */
-// The client's inbox reads like a messaging app below lg: an edge-to-edge list, and an
-// open thread that covers the whole screen. Providers keep the card inside their panel.
+// Below lg both sides read like a messaging app: an edge-to-edge list, and an open
+// thread that covers the whole screen. `appStyle` is the client's gradient look.
 const appStyle = computed(() => !isProvider.value);
 const compact = ref(false);
 // Follows the visible area, so the composer stays above the on-screen keyboard.
 const viewport = ref(null);
 const keyboardOpen = ref(false);
-const fullScreen = computed(() => appStyle.value && compact.value && !!props.active);
+const fullScreen = computed(() => compact.value && !!props.active);
 
 let media;
+// The iOS app announces the keyboard as it starts to move; browsers only tell us once it's there.
+let nativeKeyboard = null;
+const threadPane = ref(null);
+const onNativeKeyboard = async (event) => {
+    const moved = event.detail - (nativeKeyboard ?? 0);
+    nativeKeyboard = event.detail;
+    syncViewport();
+    if (!moved || !fullScreen.value) return;
+    await nextTick();
+    // Only the composer slides, as a transform: animating the pane's height stutters.
+    threadPane.value?.querySelector('form')?.animate(
+        [{ transform: `translateY(${moved}px)` }, { transform: 'none' }],
+        { duration: 250, easing: 'cubic-bezier(0.38, 0.7, 0.125, 1)' },
+    );
+};
 const syncViewport = () => {
     compact.value = media.matches;
+    if (nativeKeyboard !== null) {
+        keyboardOpen.value = nativeKeyboard > 150;
+        viewport.value = { height: `calc(100dvh - ${nativeKeyboard}px)`, top: '0px' };
+        return;
+    }
     const visible = window.visualViewport;
     keyboardOpen.value = !!visible && window.innerHeight - visible.height > 150;
     viewport.value = visible ? { height: `${visible.height}px`, top: `${visible.offsetTop}px` } : null;
@@ -91,12 +145,14 @@ watch(fullScreen, lockPage);
 onMounted(() => {
     media = window.matchMedia('(max-width: 1023px)');
     media.addEventListener('change', syncViewport);
+    window.addEventListener('native-keyboard', onNativeKeyboard);
     window.visualViewport?.addEventListener('resize', syncViewport);
     window.visualViewport?.addEventListener('scroll', syncViewport);
     syncViewport();
 });
 onBeforeUnmount(() => {
     media?.removeEventListener('change', syncViewport);
+    window.removeEventListener('native-keyboard', onNativeKeyboard);
     window.visualViewport?.removeEventListener('resize', syncViewport);
     window.visualViewport?.removeEventListener('scroll', syncViewport);
     lockPage(false);
@@ -149,53 +205,139 @@ usePolling(() => router.reload({
 
 <template>
     <div
-        class="grid overflow-hidden rounded-[24px] border-2 border-ivt-line bg-white shadow-[0_24px_60px_-36px_rgba(11,16,32,0.35)] lg:grid-cols-[19rem_1fr] xl:grid-cols-[21rem_1fr]"
-        :class="[heightClass, appStyle && 'max-lg:-mx-4 max-lg:-my-6 max-lg:!h-auto max-lg:!max-h-none max-lg:!min-h-[60vh] max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none sm:max-lg:-mx-6']"
+        class="grid overflow-hidden bg-white"
+        :class="[heightClass, isProvider
+            ? 'lg:grid-cols-[19rem_1fr] xl:grid-cols-[22rem_1fr] rounded-2xl border border-ivt-line shadow-sm shadow-ivt-ink/5 max-lg:-mx-3 max-lg:-my-4 max-lg:!h-auto max-lg:min-h-[70vh] max-lg:rounded-none max-lg:border-0 max-lg:shadow-none sm:max-lg:-mx-4'
+            : 'rounded-[28px] border border-ivt-line shadow-[0_30px_70px_-40px_rgba(11,16,32,0.35)] lg:grid-cols-[22rem_1fr] xl:grid-cols-[25rem_1fr]', appStyle && 'max-lg:overflow-visible max-lg:-mx-4 max-lg:-my-6 max-lg:!h-auto max-lg:!max-h-none max-lg:!min-h-[60vh] max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none sm:max-lg:-mx-6']"
     >
         <!-- Conversation list -->
         <section
-            class="min-h-0 flex-col border-ivt-line lg:border-r-2"
-            :class="active ? 'hidden lg:flex' : 'flex'"
+            class="min-h-0 min-w-0 flex-col border-ivt-line"
+            :class="[active ? 'hidden lg:flex' : 'flex', 'lg:border-r']"
         >
-            <!-- Phones: the same gradient header as the other app screens. -->
-            <AppHero v-if="appStyle" compact hide-title title="Mesaje">
-                <AppSearch v-model="search" class="mt-3" compact placeholder="Caută o conversație…" />
-                <div class="mt-3 flex gap-2">
-                    <button
-                        v-for="tab in [{ unread: false, label: 'Toate', count: conversations.length }, { unread: true, label: 'Necitite', count: unreadCount }]"
-                        :key="tab.label"
-                        type="button"
-                        class="pressable inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors"
-                        :class="onlyUnread === tab.unread ? 'bg-white text-primary shadow-glow-primary' : 'bg-white/10 text-white ring-1 ring-white/20'"
-                        :aria-pressed="onlyUnread === tab.unread"
-                        @click="onlyUnread = tab.unread"
-                    >
-                        {{ tab.label }} <span class="tabular-nums opacity-70">{{ tab.count }}</span>
-                    </button>
-                </div>
-            </AppHero>
+            <!-- Phones: title, then search, filter and sort, built like a category page. -->
+            <template v-if="appStyle">
+                <header class="px-3 pb-3 pt-5 sm:px-6 lg:hidden">
+                    <h1 class="px-1 font-display text-[30px] !font-extrabold leading-[1.05] tracking-tight text-ivt-ink">Mesaje</h1>
+                    <p class="mt-1.5 px-1 text-[14px] text-ivt-ink-soft">
+                        {{ conversations.length === 1 ? 'O conversație' : `${conversations.length} conversații` }}<template v-if="unreadCount"> · {{ unreadCount === 1 ? 'una necitită' : `${unreadCount} necitite` }}</template>
+                    </p>
+                </header>
 
-            <div class="space-y-2.5 border-b border-ivt-line px-4 pb-3 pt-4" :class="appStyle && 'max-lg:hidden'">
-                <div class="flex items-center justify-between" :class="appStyle && 'max-lg:hidden'">
-                    <h2 class="font-display text-[19px] font-medium text-ivt-ink">Conversații</h2>
-                    <span v-if="conversations.length" class="rounded-full bg-ivt-ink px-2 py-0.5 text-[11px] font-bold tabular-nums text-ivt-accent-bright">{{ conversations.length }}</span>
+                <div class="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-30 border-b border-ivt-line bg-ivt-paper/90 px-3 pb-2.5 pt-2 shadow-[0_8px_16px_-14px_rgba(11,16,32,0.35)] backdrop-blur-xl sm:px-6 lg:hidden">
+                    <AppSearch v-model="search" compact bordered placeholder="Furnizor sau mesaj…" filters :filter-count="(onlyUnread ? 1 : 0) + (listingFilter ? 1 : 0)" @filters="showFilters = true">
+                        <button type="button" class="pressable flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-ivt-accent-bright text-ivt-accent-ink shadow-glow-accent" aria-label="Sortare" aria-haspopup="dialog" @click="showSort = true">
+                            <IconArrowsDownUp class="h-6 w-6" />
+                        </button>
+                    </AppSearch>
                 </div>
 
-                <label v-if="conversations.length" class="group flex items-center gap-2 rounded-xl bg-ivt-paper-2 px-3 py-2 transition-colors max-lg:rounded-full max-lg:px-4 max-lg:py-2.5 focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30">
+                <ul v-if="conversations.length > 1 && !search" class="flex gap-3.5 overflow-x-auto px-4 pt-4 [scrollbar-width:none] sm:px-6 lg:hidden [&::-webkit-scrollbar]:hidden" aria-label="Conversații recente">
+                    <li v-for="conversation in recent" :key="conversation.id" class="w-16 flex-none">
+                        <Link :href="openUrl(conversation)" class="pressable flex flex-col items-center gap-1.5">
+                            <span class="relative flex h-16 w-16 items-center justify-center rounded-full p-[3px]" :class="conversation.unread ? 'bg-primary' : 'bg-ivt-line'">
+                                <span class="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-white text-[16px] font-bold text-primary ring-2 ring-white">
+                                    <img v-if="conversation.counterpart.logo_url" :src="conversation.counterpart.logo_url" alt="" class="h-full w-full object-cover" />
+                                    <template v-else>{{ initials(conversation.counterpart.name) }}</template>
+                                </span>
+                                <span v-if="conversation.unread" class="absolute -right-0.5 -top-0.5 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-white ring-2 ring-white">{{ conversation.unread > 99 ? '99+' : conversation.unread }}</span>
+                            </span>
+                            <span class="w-full truncate text-center text-[11.5px] font-medium text-ivt-ink-soft">{{ shortName(conversation.counterpart.name) }}</span>
+                        </Link>
+                    </li>
+                </ul>
+
+                <Modal :show="showFilters" max-width="sm" @close="showFilters = false">
+                    <div class="p-4">
+                        <div class="flex items-center justify-between gap-3 px-1">
+                            <h3 class="text-base font-semibold text-ivt-ink">Filtre</h3>
+                            <button type="button" class="flex h-8 w-8 items-center justify-center rounded-full text-ivt-ink-soft hover:bg-ivt-paper-2" aria-label="Închide" @click="showFilters = false">
+                                <IconX class="h-4 w-4" />
+                            </button>
+                        </div>
+                        <ul class="mt-3 space-y-1">
+                            <li v-for="tab in tabs" :key="tab.label">
+                                <button
+                                    type="button"
+                                    :aria-pressed="onlyUnread === tab.unread"
+                                    class="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-[15px] font-semibold transition-colors"
+                                    :class="onlyUnread === tab.unread ? 'bg-primary/10 text-primary' : 'text-ivt-ink hover:bg-ivt-paper-2'"
+                                    @click="pickUnread(tab.unread)"
+                                >
+                                    {{ tab.label }} <span class="tabular-nums opacity-60">{{ tab.count }}</span>
+                                </button>
+                            </li>
+                        </ul>
+                        <select
+                            v-if="listings.length > 1"
+                            :value="listingFilter ?? ''"
+                            @change="filterListing"
+                            class="mt-3 w-full rounded-xl border border-ivt-line bg-white py-3 pl-4 pr-9 text-[15px] font-semibold text-ivt-ink focus:border-primary focus:ring-2 focus:ring-primary/20"
+                            aria-label="Filtrează după anunț"
+                        >
+                            <option value="">Toate anunțurile</option>
+                            <option v-for="listing in listings" :key="listing.id" :value="listing.id">{{ listing.title }}</option>
+                        </select>
+                    </div>
+                </Modal>
+
+                <Modal :show="showSort" max-width="sm" @close="showSort = false">
+                    <div class="p-4">
+                        <div class="flex items-center justify-between gap-3 px-1">
+                            <h3 class="text-base font-semibold text-ivt-ink">Sortare</h3>
+                            <button type="button" class="flex h-8 w-8 items-center justify-center rounded-full text-ivt-ink-soft hover:bg-ivt-paper-2" aria-label="Închide" @click="showSort = false">
+                                <IconX class="h-4 w-4" />
+                            </button>
+                        </div>
+                        <ul class="mt-3 space-y-1">
+                            <li v-for="option in sortOptions" :key="option.value">
+                                <button
+                                    type="button"
+                                    :aria-pressed="sort === option.value"
+                                    class="flex w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-[15px] font-semibold transition-colors"
+                                    :class="sort === option.value ? 'bg-primary/10 text-primary' : 'text-ivt-ink hover:bg-ivt-paper-2'"
+                                    @click="pickSort(option.value)"
+                                >
+                                    {{ option.label }}
+                                    <IconCheck v-if="sort === option.value" class="h-4 w-4 flex-none" />
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                </Modal>
+            </template>
+
+            <div v-if="isProvider && conversations.length" class="space-y-3 border-b border-ivt-line p-3 lg:p-4">
+                <label class="group flex items-center gap-2.5 rounded-full bg-ivt-paper-2 px-4 py-2.5 transition-shadow focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30">
                     <IconMagnifyingGlass class="h-4 w-4 flex-none text-ivt-ink-faint group-focus-within:text-primary" />
                     <input
                         v-model="search"
-                        type="text"
-                        placeholder="Caută…"
-                        class="w-full border-0 bg-transparent p-0 text-[13px] text-ivt-ink placeholder:text-sm placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0"
+                        type="search"
+                        placeholder="Caută client, anunț sau mesaj"
+                        aria-label="Caută în conversații"
+                        class="w-full border-0 bg-transparent p-0 text-sm text-ivt-ink placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0"
                     />
                 </label>
+
+                <div class="grid grid-cols-2 gap-1 rounded-full bg-ivt-paper-2 p-1">
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.label"
+                        type="button"
+                        class="rounded-full py-1.5 text-[13px] font-semibold transition-colors duration-150"
+                        :class="onlyUnread === tab.unread ? 'bg-white text-primary shadow-sm shadow-ivt-ink/10' : 'text-ivt-ink-soft hover:text-ivt-ink'"
+                        :aria-pressed="onlyUnread === tab.unread"
+                        @click="onlyUnread = tab.unread"
+                    >
+                        {{ tab.label }} <span class="ml-1 tabular-nums opacity-60">{{ tab.count }}</span>
+                    </button>
+                </div>
 
                 <select
                     v-if="listings.length > 1"
                     :value="listingFilter ?? ''"
                     @change="filterListing"
-                    class="w-full rounded-xl border-0 bg-ivt-paper-2 py-2 pl-3 pr-9 text-xs font-semibold text-ivt-ink focus:ring-2 focus:ring-primary/30"
+                    class="w-full rounded-xl border border-ivt-line bg-white py-2 pl-3 pr-9 text-[13px] font-medium text-ivt-ink focus:border-primary focus:ring-2 focus:ring-primary/20"
                     aria-label="Filtrează după anunț"
                 >
                     <option value="">Toate anunțurile</option>
@@ -203,60 +345,88 @@ usePolling(() => router.reload({
                 </select>
             </div>
 
-            <ul v-if="visibleConversations.length" class="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2 [scrollbar-width:thin] max-lg:space-y-2.5 max-lg:px-3 max-lg:py-4">
+            <div v-if="!isProvider && conversations.length" class="space-y-3 border-b border-ivt-line p-4" :class="appStyle && 'max-lg:hidden'">
+                <label class="group flex items-center gap-2.5 rounded-full bg-ivt-paper-2 px-4 py-2.5 transition-shadow focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30">
+                    <IconMagnifyingGlass class="h-4 w-4 flex-none text-ivt-ink-faint group-focus-within:text-primary" />
+                    <input
+                        v-model="search"
+                        type="search"
+                        placeholder="Caută furnizor, serviciu sau mesaj"
+                        aria-label="Caută în conversații"
+                        class="w-full border-0 bg-transparent p-0 text-sm text-ivt-ink placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0"
+                    />
+                </label>
+
+                <div class="flex gap-2">
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.label"
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors duration-150"
+                        :class="onlyUnread === tab.unread ? 'bg-primary text-white shadow-md shadow-primary/25' : 'bg-ivt-paper-2 text-ivt-ink-soft hover:text-ivt-ink'"
+                        :aria-pressed="onlyUnread === tab.unread"
+                        @click="onlyUnread = tab.unread"
+                    >
+                        {{ tab.label }} <span class="tabular-nums opacity-70">{{ tab.count }}</span>
+                    </button>
+                </div>
+
+                <select
+                    v-if="listings.length > 1"
+                    :value="listingFilter ?? ''"
+                    @change="filterListing"
+                    class="w-full rounded-full border-0 bg-ivt-paper-2 py-2 pl-4 pr-9 text-[13px] font-medium text-ivt-ink focus:ring-2 focus:ring-primary/30"
+                    aria-label="Filtrează după anunț"
+                >
+                    <option value="">Toate anunțurile</option>
+                    <option v-for="listing in listings" :key="listing.id" :value="listing.id">{{ listing.title }}</option>
+                </select>
+            </div>
+
+            <ul v-if="isProvider && visibleConversations.length" class="min-h-0 flex-1 divide-y divide-ivt-line overflow-y-auto [scrollbar-width:thin]">
+                <li v-for="conversation in visibleConversations" :key="conversation.id">
+                    <ConversationRow
+                        :conversation="conversation"
+                        :href="openUrl(conversation)"
+                        :initials="initials(conversation.counterpart.name)"
+                        :selected="active?.id === conversation.id"
+                    />
+                </li>
+            </ul>
+
+            <ul v-else-if="visibleConversations.length" class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2.5 [scrollbar-width:thin] max-lg:mx-3 max-lg:my-4 max-lg:flex-none max-lg:space-y-0 max-lg:divide-y max-lg:divide-ivt-line max-lg:overflow-hidden max-lg:rounded-[28px] max-lg:bg-white max-lg:p-0 max-lg:shadow-ivt-soft max-lg:ring-1 max-lg:ring-ivt-line">
                 <li v-for="conversation in visibleConversations" :key="conversation.id">
                     <Link
                         :href="openUrl(conversation)"
                         preserve-scroll
-                        class="group relative flex items-center gap-3 rounded-2xl px-2.5 py-2.5 transition-colors duration-150 max-lg:items-start max-lg:rounded-[22px] max-lg:px-3.5 max-lg:py-3.5 max-lg:shadow-ivt-soft max-lg:ring-1"
+                        class="pressable group relative flex items-start gap-3.5 rounded-[22px] px-3.5 py-3.5 transition-colors duration-150 max-lg:rounded-none max-lg:px-4 max-lg:py-4"
                         :class="[
-                            active?.id === conversation.id ? 'bg-ivt-ink text-ivt-paper' : 'hover:bg-ivt-paper-2',
-                            conversation.unread ? 'max-lg:bg-primary/[0.06] max-lg:ring-primary/30' : 'max-lg:bg-white max-lg:ring-ivt-line',
+                            active?.id === conversation.id ? 'lg:bg-primary/[0.09] lg:ring-1 lg:ring-primary/25' : 'lg:hover:bg-ivt-paper-2',
+                            conversation.unread && 'max-lg:bg-primary/[0.06] max-lg:before:absolute max-lg:before:inset-y-4 max-lg:before:left-0 max-lg:before:w-1 max-lg:before:rounded-r-full max-lg:before:bg-primary',
                         ]"
                     >
                         <span class="relative flex-none">
-                            <span
-                                class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl text-[13px] font-semibold max-lg:h-[52px] max-lg:w-[52px] max-lg:rounded-full max-lg:text-[16px]"
-                                :class="active?.id === conversation.id ? 'bg-white/10 text-ivt-accent-bright' : 'bg-brand text-white'"
-                            >
+                            <span class="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-brand text-[16px] font-semibold text-white">
                                 <img v-if="conversation.counterpart.logo_url" :src="conversation.counterpart.logo_url" alt="" class="h-full w-full object-cover" />
                                 <template v-else>{{ initials(conversation.counterpart.name) }}</template>
                             </span>
-                            <span
-                                v-if="conversation.unread"
-                                class="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-ivt-accent-bright ring-2"
-                                :class="active?.id === conversation.id ? 'ring-ivt-ink' : 'ring-white'"
-                            />
+                            <!-- The service the chat is about, as a small photo on the avatar. -->
+                            <img v-if="conversation.listing.cover_url" :src="conversation.listing.cover_url" alt="" class="absolute -bottom-1 -right-1.5 h-6 w-6 rounded-lg object-cover ring-2 ring-white" />
                         </span>
                         <span class="min-w-0 flex-1">
                             <span class="flex items-baseline justify-between gap-2">
-                                <span
-                                    class="truncate text-[13.5px] max-lg:text-[17px]"
-                                    :class="[
-                                        conversation.unread ? 'font-bold' : 'font-semibold',
-                                        active?.id === conversation.id ? 'text-white' : 'text-ivt-ink',
-                                    ]"
-                                >{{ conversation.counterpart.name }}</span>
-                                <span
-                                    class="flex-none text-[10.5px] tabular-nums max-lg:text-[13px]"
-                                    :class="active?.id === conversation.id ? 'text-ivt-on-dark-dim' : (conversation.unread ? 'font-semibold text-primary' : 'text-ivt-ink-faint')"
-                                >{{ conversation.last_message_at }}</span>
+                                <span class="truncate text-[15px] text-ivt-ink max-lg:text-[17px]" :class="conversation.unread ? 'font-bold' : 'font-semibold'">{{ conversation.counterpart.name }}</span>
+                                <span class="flex-none text-[11.5px] tabular-nums max-lg:text-[13px]" :class="conversation.unread ? 'font-semibold text-primary' : 'text-ivt-ink-faint'">{{ conversation.last_message_at }}</span>
                             </span>
-                            <span
-                                class="mt-0.5 block truncate text-[11px] font-semibold uppercase tracking-[0.04em] max-lg:mt-1 max-lg:w-fit max-lg:max-w-full max-lg:rounded-full max-lg:bg-primary/10 max-lg:px-2.5 max-lg:py-0.5 max-lg:text-[11.5px] max-lg:normal-case max-lg:tracking-normal"
-                                :class="active?.id === conversation.id ? 'text-ivt-accent-bright' : 'text-primary/80'"
-                            >{{ conversation.listing.title }}</span>
-                            <span class="mt-0.5 flex items-center gap-2">
-                                <span
-                                    class="line-clamp-1 flex-1 text-[12px] max-lg:text-[15px]"
-                                    :class="active?.id === conversation.id ? 'text-ivt-on-dark-dim' : (conversation.unread ? 'font-medium text-ivt-ink' : 'text-ivt-ink-faint')"
-                                >
+                            <span class="mt-0.5 block truncate text-[12px] font-semibold text-primary/80 max-lg:text-[13px]">{{ conversation.listing.title }}</span>
+                            <span class="mt-1 flex items-center gap-2">
+                                <span class="line-clamp-1 flex-1 text-[13px] max-lg:text-[15px]" :class="conversation.unread ? 'font-medium text-ivt-ink' : 'text-ivt-ink-faint'">
                                     <template v-if="conversation.last_message?.mine">
                                         <IconChecks v-if="conversation.last_message.seen" class="mr-1 inline h-4 w-4 align-text-bottom text-success-500" aria-label="Citit" role="img" />
                                         <IconCheck v-else class="mr-1 inline h-3.5 w-3.5 align-text-bottom" aria-label="Trimis" role="img" />
                                     </template>{{ conversation.last_message?.body }}
                                 </span>
-                                <span v-if="conversation.unread" class="flex h-[18px] min-w-[18px] flex-none items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">
+                                <span v-if="conversation.unread" class="flex h-5 min-w-[1.25rem] flex-none items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-white">
                                     {{ conversation.unread > 99 ? '99+' : conversation.unread }}
                                 </span>
                             </span>
@@ -276,35 +446,42 @@ usePolling(() => router.reload({
                 <p v-if="isProvider" class="mt-1 text-[13px] text-ivt-ink-faint">Clienții îți pot scrie direct din pagina fiecărui anunț publicat.</p>
                 <template v-else>
                     <p class="mt-1 text-[13px] text-ivt-ink-faint">Deschide un anunț și trimite un mesaj furnizorului.</p>
-                    <Link :href="route('listings.index')" class="mt-4 rounded-full bg-ivt-ink px-5 py-2 text-[13px] font-semibold text-ivt-paper transition-transform hover:-translate-y-0.5">Vezi anunțurile</Link>
+                    <Link :href="route('listings.index')" class="pressable mt-4 rounded-full bg-primary px-5 py-2.5 text-[13px] font-semibold text-white shadow-md shadow-primary/25 transition-transform hover:-translate-y-0.5">Vezi anunțurile</Link>
                 </template>
             </div>
         </section>
 
         <!-- Thread -->
         <section
-            class="min-h-0 flex-col"
+            ref="threadPane"
+            class="min-h-0 min-w-0 flex-col"
             :class="[active ? 'flex' : 'hidden lg:flex', fullScreen && 'fixed inset-x-0 top-0 h-[100dvh] bg-white', fullScreen && (keyboardOpen ? 'z-[45]' : 'z-[35] pb-[var(--tabbar-h)] [&_form]:pb-3')]"
             :style="fullScreen ? viewport : null"
         >
             <template v-if="active">
-                <header class="flex items-center gap-3 max-lg:gap-2 border-b border-ivt-line px-4 py-3" :class="appStyle && 'max-lg:border-0 max-lg:bg-primary-deep max-lg:pt-[calc(env(safe-area-inset-top)+0.75rem)]'">
+                <header class="flex items-center gap-3 max-lg:gap-2 border-b border-ivt-line px-4 py-3 lg:px-6 lg:py-4 max-lg:pt-[calc(env(safe-area-inset-top)+0.75rem)]" :class="appStyle && 'max-lg:relative max-lg:z-10 max-lg:rounded-b-[26px] max-lg:border-0 max-lg:bg-gradient-to-br max-lg:from-primary-deep max-lg:via-primary max-lg:to-ivt-blue max-lg:pb-4 max-lg:shadow-glow-primary'">
                     <Link :href="listUrl" preserve-scroll :class="appStyle ? 'bg-white/10 text-white' : 'text-ivt-ink-soft hover:bg-ivt-paper-2 hover:text-primary'" class="pressable flex h-9 w-9 flex-none items-center justify-center rounded-full lg:hidden" aria-label="Înapoi la conversații">
                         <IconArrowLeft class="h-5 w-5" />
                     </Link>
-                    <span class="flex h-10 w-10 flex-none items-center justify-center overflow-hidden rounded-xl bg-brand text-[13px] font-semibold text-white max-lg:rounded-full max-lg:ring-2 max-lg:ring-white/30">
+                    <span
+                        class="flex h-10 w-10 flex-none items-center justify-center overflow-hidden text-[13px] font-semibold"
+                        :class="isProvider ? 'rounded-full bg-primary/10 text-primary' : 'rounded-full bg-brand text-white ring-2 ring-primary/15 lg:h-12 lg:w-12 max-lg:ring-white/30'"
+                    >
                         <img v-if="active.counterpart.logo_url" :src="active.counterpart.logo_url" alt="" class="h-full w-full object-cover" />
                         <template v-else>{{ initials(active.counterpart.name) }}</template>
                     </span>
                     <div class="min-w-0 flex-1">
                         <p class="truncate text-[14.5px] font-semibold text-ivt-ink max-lg:text-[18px]" :class="appStyle && 'max-lg:text-white'">{{ active.counterpart.name }}</p>
-                        <p class="truncate text-[12px] text-ivt-ink-faint max-lg:text-[13px]" :class="appStyle && 'max-lg:text-white/70'">despre <component :is="listingHref ? Link : 'span'" :href="listingHref ?? undefined" class="font-semibold text-primary" :class="appStyle && 'max-lg:text-white max-lg:underline'">{{ active.listing.title }}</component></p>
+                        <p class="flex min-w-0 items-center gap-1.5 text-[12px] text-ivt-ink-faint max-lg:text-[13px]" :class="appStyle && 'max-lg:text-white/70'">
+                            <img v-if="isProvider && activeCover" :src="activeCover" alt="" class="h-4 w-4 flex-none rounded object-cover" />
+                            <span class="truncate">despre <component :is="listingHref ? Link : 'span'" :href="listingHref ?? undefined" class="font-semibold text-primary" :class="appStyle && 'max-lg:text-white max-lg:underline'">{{ active.listing.title }}</component></span>
+                        </p>
                     </div>
                     <Link
                         v-if="listingHref"
                         :class="appStyle && 'max-lg:!hidden'"
                         :href="listingHref"
-                        class="inline-flex flex-none items-center gap-1.5 rounded-full bg-ivt-paper-2 px-3 py-1.5 text-[12px] font-semibold text-ivt-ink transition-colors duration-150 hover:bg-ivt-ink hover:text-ivt-paper" aria-label="Vezi anunțul"
+                        class="inline-flex flex-none items-center gap-1.5 rounded-full bg-primary/10 px-4 py-2 text-[12.5px] font-semibold text-primary transition-colors duration-150 hover:bg-primary hover:text-white" aria-label="Vezi anunțul"
                     >
                         <IconArrowSquareOut class="h-3.5 w-3.5" /> <span class="hidden sm:inline">Vezi anunțul</span>
                     </Link>
@@ -328,16 +505,19 @@ usePolling(() => router.reload({
                 </div>
             </template>
 
-            <div v-else class="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-ivt-paper px-6 text-center">
-                <span
-                    class="pointer-events-none absolute left-1/2 top-1/2 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full"
-                    style="background: radial-gradient(circle, rgba(21,99,214,0.12), transparent 70%);"
-                />
-                <span class="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-white text-primary shadow-ivt-soft ring-1 ring-ivt-line">
-                    <IconChats class="h-7 w-7" stroke-width="1.5" />
+            <div v-else class="relative flex flex-1 flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-primary/[0.07] via-white to-primary/[0.03] px-6 text-center">
+                <div class="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+                <div class="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+                <span class="relative flex h-20 w-20 -rotate-6 items-center justify-center rounded-[26px] bg-gradient-to-br from-primary to-primary-bright text-white shadow-xl shadow-primary/30">
+                    <IconChats class="h-9 w-9" stroke-width="1.5" />
                 </span>
-                <p class="relative mt-4 font-display text-lg text-ivt-ink">Mesajele tale</p>
-                <p class="relative mt-1 text-[13px] text-ivt-ink-faint">Selectează o conversație din listă.</p>
+                <p class="relative mt-6 font-display text-[22px] font-bold text-ivt-ink">Mesajele tale</p>
+                <p class="relative mt-1.5 max-w-sm text-[14px] leading-relaxed text-ivt-ink-soft">
+                    {{ unreadCount
+                        ? `Ai ${unreadCount === 1 ? 'o conversație necitită' : `${unreadCount} conversații necitite`}. ${isProvider ? 'Un răspuns rapid îți aduce mai multe rezervări.' : 'Alege-o din listă.'}`
+                        : 'Alege o conversație din listă.' }}
+                </p>
+                <Link v-if="!isProvider" :href="route('listings.index')" class="relative mt-5 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-primary shadow-md shadow-ivt-ink/5 ring-1 ring-primary/20 transition-transform hover:-translate-y-0.5">Descoperă alți furnizori</Link>
             </div>
         </section>
 

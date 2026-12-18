@@ -1,9 +1,11 @@
 <script setup>
 import Button from '@/Components/Provider/Ui/Button.vue';
 import { computed, onBeforeUnmount, reactive, ref } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import Field from '@/Components/Provider/Field.vue';
+import { fieldClass } from '@/Composables/useFieldClasses';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
-import { IconCheck, IconCircleNotch, IconWarning } from '@/icons';
+import { IconArrowLeft, IconCheckCircle, IconCircleNotch, IconLock, IconWarning } from '@/icons';
 
 const props = defineProps({
     plan: Object,
@@ -13,7 +15,15 @@ const props = defineProps({
     // manual = bank transfer confirmed by staff; simulated = pretend card payment, development only.
     billing: { type: Object, default: () => ({ mode: 'manual', bank: {} }) },
     pendingRequest: { type: Object, default: null },
+    prices: { type: Object, required: true },
+    savedCard: { type: Object, default: null },
 });
+
+const switchPeriod = (value) => {
+    if (value === props.plan.billing_period || processing.value) return;
+
+    router.get(route('provider.subscription.checkout', props.plan.id), value === 'yearly' ? { perioada: 'anual' } : {}, { replace: true, preserveScroll: true, preserveState: true });
+};
 
 const manual = computed(() => props.billing.mode === 'manual');
 const bank = computed(() => props.billing.bank ?? {});
@@ -61,19 +71,69 @@ const validate = () => {
     return !Object.values(errors).some(Boolean);
 };
 
-const pay = () => {
-    if (processing.value || !validate()) return;
+const page = usePage();
+const useSaved = ref(!!props.savedCard);
+const steps = ['Verificăm cardul', 'Autorizăm plata', 'Activăm planul'];
+const step = ref(0);
 
-    processing.value = true;
-    // A short wait, to look like a bank authorisation.
-    timer = setTimeout(() => {
-        router.post(route('provider.subscription.pay', props.plan.id), { period: props.plan.billing_period }, {
-            onFinish: () => { processing.value = false; },
-        });
-    }, 1200);
+const stop = () => {
+    clearInterval(timer);
+    processing.value = false;
+    step.value = 0;
 };
 
-onBeforeUnmount(() => clearTimeout(timer));
+const pay = () => {
+    if (processing.value || (!useSaved.value && !validate())) return;
+
+    processing.value = true;
+    step.value = 0;
+    // The steps play out before the request, to look like a bank authorisation.
+    timer = setInterval(() => {
+        step.value += 1;
+        if (step.value < steps.length) return;
+
+        clearInterval(timer);
+        router.post(route('provider.subscription.pay', props.plan.id), { period: props.plan.billing_period, saved_card: useSaved.value }, {
+            preserveScroll: true,
+            onFinish: stop,
+        });
+    }, 650);
+};
+
+onBeforeUnmount(() => clearInterval(timer));
+
+/* ---------- the card drawn while typing ---------- */
+const flipped = ref(false);
+const shown = computed(() => (useSaved.value && props.savedCard
+    ? { brand: props.savedCard.brand, number: `•••• •••• •••• ${props.savedCard.last4}`, name: 'Card salvat', expiry: props.savedCard.expires, cvc: '•••' }
+    : {
+        brand: card.number.startsWith('4') ? 'Visa' : /^(5[1-5]|2[2-7])/.test(card.number) ? 'Mastercard' : 'Card',
+        number: (card.number.replace(/\s/g, '') + '•'.repeat(16)).slice(0, 16).replace(/(.{4})(?=.)/g, '$1 '),
+        name: card.name.trim() || 'Numele tău',
+        expiry: card.expiry || 'LL/AA',
+        cvc: card.cvc || '•••',
+    }));
+
+/* ---------- copy to clipboard, for the transfer ---------- */
+const copied = ref('');
+const copy = async (label, value) => {
+    try {
+        await navigator.clipboard.writeText(String(value));
+        copied.value = label;
+        setTimeout(() => { if (copied.value === label) copied.value = ''; }, 1500);
+    } catch {
+        copied.value = '';
+    }
+};
+
+const transferRows = computed(() => [
+    { label: 'Beneficiar', value: bank.value.name },
+    { label: 'CUI', value: bank.value.cui },
+    { label: 'Banca', value: bank.value.bank },
+    { label: 'IBAN', value: bank.value.iban },
+    { label: 'Sumă', value: money(props.plan.price), copy: props.plan.price },
+    { label: 'Referință', value: props.pendingRequest?.reference },
+].filter((row) => row.value));
 
 const fields = [
     { key: 'name', label: 'Numele de pe card', placeholder: 'Ion Popescu', span: 'col-span-2', autocomplete: 'cc-name', input: (e) => { card.name = e.target.value; } },
@@ -85,107 +145,178 @@ const fields = [
 
 <template>
     <ProviderLayout title="Plată abonament">
-        <div class="mx-auto max-w-4xl space-y-5">
-            <Link :href="route('provider.subscription.index')" class="inline-block text-sm font-semibold text-ivt-ink-soft hover:text-primary">
-                ← Înapoi la planuri
-            </Link>
-
-            <div v-if="!manual" class="flex gap-3 rounded-2xl border border-warning-200 bg-warning-50 px-5 py-4 text-sm text-warning-700">
-                <IconWarning class="mt-0.5 h-5 w-5 flex-none" />
-                <p>Plată simulată, pentru testare: nu se retrage niciun ban. Nu introduce datele unui card real.</p>
+        <div class="mx-auto max-w-5xl space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <Link :href="route('provider.subscription.index')" class="inline-flex items-center gap-1.5 text-sm font-semibold text-ivt-ink-soft hover:text-primary">
+                    <IconArrowLeft class="h-4 w-4" /> Înapoi la planuri
+                </Link>
+                <span v-if="!manual" class="inline-flex items-center gap-1.5 rounded-full bg-warning-100 px-3 py-1 text-xs font-semibold text-warning-700">
+                    <IconWarning class="h-4 w-4" /> Plată simulată · nu introduce un card real
+                </span>
             </div>
 
-            <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
-                <section v-if="manual" class="rounded-2xl border border-ivt-line bg-white p-6 shadow-sm shadow-ivt-ink/5 sm:p-8">
-                    <h2 class="font-display text-xl text-ivt-ink">Plată prin transfer bancar</h2>
-                    <p class="mt-2 text-sm leading-relaxed text-ivt-ink-soft">
-                        Trimite cererea, apoi fă transferul cu referința primită. Planul pornește imediat ce vedem banii în cont, iar factura apare în pagina de abonament.
-                    </p>
+            <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+                <!-- Order: first on phones, beside the payment on wider screens -->
+                <aside class="overflow-hidden rounded-3xl bg-white shadow-md shadow-ivt-ink/10 ring-1 ring-ivt-ink/10 lg:sticky lg:top-20 lg:order-2">
+                    <div class="bg-brand p-6 text-white">
+                        <p class="text-xs font-bold uppercase tracking-[0.2em] text-white/70">Comanda ta</p>
+                        <p class="mt-2 font-display text-3xl !font-extrabold">Plan {{ plan.name }}</p>
+                        <p class="mt-3 flex items-baseline gap-2">
+                            <span class="font-display text-5xl !font-extrabold tabular-nums">{{ plan.price.toLocaleString('ro-RO') }}</span>
+                            <span class="text-sm font-semibold text-white/80">{{ plan.currency }} / {{ period }}</span>
+                        </p>
+                    </div>
 
-                    <dl v-if="canTransfer" class="mt-5 divide-y divide-ivt-line rounded-2xl border border-ivt-line text-sm">
-                        <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-ivt-ink-soft">Beneficiar</dt><dd class="text-right font-semibold text-ivt-ink">{{ bank.name }}</dd></div>
-                        <div v-if="bank.cui" class="flex justify-between gap-4 px-4 py-3"><dt class="text-ivt-ink-soft">CUI</dt><dd class="text-right font-semibold text-ivt-ink">{{ bank.cui }}</dd></div>
-                        <div v-if="bank.bank" class="flex justify-between gap-4 px-4 py-3"><dt class="text-ivt-ink-soft">Banca</dt><dd class="text-right font-semibold text-ivt-ink">{{ bank.bank }}</dd></div>
-                        <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-ivt-ink-soft">IBAN</dt><dd class="break-all text-right font-semibold tabular-nums text-ivt-ink">{{ bank.iban }}</dd></div>
-                        <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-ivt-ink-soft">Sumă</dt><dd class="text-right font-semibold tabular-nums text-ivt-ink">{{ money(plan.price) }}</dd></div>
-                        <div class="flex justify-between gap-4 px-4 py-3">
-                            <dt class="text-ivt-ink-soft">Referință</dt>
-                            <dd class="text-right font-semibold text-ivt-ink">{{ pendingRequest?.reference ?? 'o primești după ce trimiți cererea' }}</dd>
+                    <div class="space-y-5 p-5">
+                        <div v-if="prices.yearly" class="grid grid-cols-2 gap-1 rounded-full bg-ivt-paper-2 p-1" role="group" aria-label="Perioada de plată">
+                            <button
+                                v-for="option in [{ key: 'monthly', label: 'Lunar' }, { key: 'yearly', label: 'Anual' }]"
+                                :key="option.key"
+                                type="button"
+                                :aria-pressed="plan.billing_period === option.key"
+                                class="flex items-center justify-center gap-1.5 rounded-full py-2 text-sm font-semibold transition-all"
+                                :class="plan.billing_period === option.key ? 'bg-white text-primary shadow-sm' : 'text-ivt-ink-soft hover:text-ivt-ink'"
+                                @click="switchPeriod(option.key)"
+                            >
+                                {{ option.label }}
+                                <span v-if="option.key === 'yearly' && prices.savings" class="rounded-full bg-success-100 px-1.5 text-[11px] font-bold text-success-700">-{{ prices.savings }}%</span>
+                            </button>
                         </div>
-                    </dl>
-                    <p v-else class="mt-5 rounded-2xl bg-warning-50 px-4 py-3 text-sm text-warning-700">
+
+                        <ul class="space-y-2.5">
+                            <li v-for="feature in plan.features" :key="feature" class="flex items-start gap-2.5 text-sm text-ivt-ink-soft">
+                                <IconCheckCircle class="mt-0.5 h-4 w-4 flex-none text-primary" />
+                                <span class="min-w-0 break-words">{{ feature }}</span>
+                            </li>
+                        </ul>
+
+                        <dl class="space-y-2 border-t border-dashed border-ivt-line pt-4 text-sm tabular-nums text-ivt-ink-soft">
+                            <div class="flex justify-between gap-3"><dt>Fără TVA</dt><dd>{{ money(plan.price - vat.amount) }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt>TVA {{ vat.rate }}%</dt><dd>{{ money(vat.amount) }}</dd></div>
+                            <div class="flex justify-between gap-3 text-lg font-bold text-ivt-ink"><dt>Total</dt><dd>{{ money(plan.price) }}</dd></div>
+                        </dl>
+
+                        <p class="text-xs text-ivt-ink-faint">Înlocuiește planul {{ currentPlanName }} imediat după {{ manual ? 'confirmarea plății' : 'plată' }}.</p>
+                        <p v-if="hiddenCount" class="rounded-xl bg-warning-50 px-3 py-2 text-xs text-warning-700">
+                            Atenție: acest plan permite {{ plan.max_listings }} anunțuri, deci {{ hiddenCount }} dintre cele publicate vor fi ascunse de pe site.
+                        </p>
+                    </div>
+                </aside>
+
+                <!-- Bank transfer -->
+                <section v-if="manual" class="rounded-3xl bg-white p-5 shadow-md shadow-ivt-ink/10 ring-1 ring-ivt-ink/10 sm:p-7">
+                    <ol class="grid grid-cols-3 gap-2 text-center text-xs font-semibold">
+                        <li v-for="(label, index) in ['Trimiți cererea', 'Faci transferul', 'Activăm planul']" :key="label">
+                            <span class="block h-1.5 rounded-full" :class="index <= (pendingRequest ? 1 : 0) ? 'bg-brand' : 'bg-ivt-paper-3'" />
+                            <span class="mt-2 block" :class="index <= (pendingRequest ? 1 : 0) ? 'text-primary' : 'text-ivt-ink-faint'">{{ label }}</span>
+                        </li>
+                    </ol>
+
+                    <p class="mt-6 font-display text-xl text-ivt-ink">Plată prin transfer bancar</p>
+                    <p class="mt-1 text-sm text-ivt-ink-soft">Apasă pe un rând ca să îl copiezi în aplicația băncii.</p>
+
+                    <ul v-if="canTransfer" class="mt-4 space-y-2">
+                        <li v-for="row in transferRows" :key="row.label">
+                            <button type="button" class="group flex w-full items-center justify-between gap-4 rounded-2xl bg-ivt-paper-2/70 px-4 py-3 text-left transition-colors hover:bg-ivt-sand" @click="copy(row.label, row.copy ?? row.value)">
+                                <span class="min-w-0">
+                                    <span class="block text-xs text-ivt-ink-soft">{{ row.label }}</span>
+                                    <span class="block break-all text-sm font-semibold tabular-nums text-ivt-ink">{{ row.value }}</span>
+                                </span>
+                                <span class="flex-none text-xs font-bold" :class="copied === row.label ? 'text-success-700' : 'text-primary'" aria-live="polite">{{ copied === row.label ? '✓ Copiat' : 'Copiază' }}</span>
+                            </button>
+                        </li>
+                    </ul>
+                    <p v-else class="mt-4 rounded-2xl bg-warning-50 px-4 py-3 text-sm text-warning-700">
                         Datele contului bancar nu sunt încă completate. Încearcă din nou puțin mai târziu sau scrie-ne.
                     </p>
 
-                    <p v-if="pendingRequest" class="mt-4 rounded-2xl bg-primary/10 px-4 py-3 text-sm text-ivt-ink">
-                        Cererea este trimisă. Așteptăm transferul cu referința <b>{{ pendingRequest.reference }}</b>.
-                    </p>
+                    <p v-if="pendingRequest" class="mt-4 rounded-2xl bg-primary/10 px-4 py-3 text-sm text-ivt-ink">Cererea este trimisă. Așteptăm transferul cu referința <b>{{ pendingRequest.reference }}</b>.</p>
+                    <p v-else class="mt-3 text-xs text-ivt-ink-faint">Referința pentru transfer o primești după ce trimiți cererea.</p>
 
-                    <Button size="lg" block v-if="!pendingRequest" type="button" :disabled="requesting || !canTransfer" class="mt-6" @click="requestPlan">
-                        <IconCircleNotch v-if="requesting" class="h-4 w-4 animate-spin" />
-                        Trimite cererea pentru planul {{ plan.name }}{{ plan.billing_period === 'yearly' ? ' (anual)' : '' }}
+                    <Button v-if="!pendingRequest" size="lg" block class="mt-5" :loading="requesting" :disabled="!canTransfer" @click="requestPlan">
+                        Trimite cererea pentru planul {{ plan.name }}
                     </Button>
-                    <Button variant="outline" size="lg" block v-else :href="route('provider.subscription.index')" class="mt-6">
-                        Vezi starea cererii
-                    </Button>
+                    <Button v-else variant="outline" size="lg" block class="mt-5" :href="route('provider.subscription.index')">Vezi starea cererii</Button>
                 </section>
 
-                <form v-else class="rounded-2xl border border-ivt-line bg-white p-6 shadow-sm shadow-ivt-ink/5 sm:p-8" novalidate @submit.prevent="pay">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <h2 class="font-display text-xl text-ivt-ink">Date de plată</h2>
-                        <button type="button" class="text-xs font-semibold text-primary hover:underline" :disabled="processing" @click="fillTestCard">
-                            Completează card de test
+                <!-- Card -->
+                <form v-else class="rounded-3xl bg-white p-5 shadow-md shadow-ivt-ink/10 ring-1 ring-ivt-ink/10 sm:p-7" novalidate @submit.prevent="pay">
+                    <div class="mx-auto w-full max-w-sm [perspective:1200px]" aria-hidden="true">
+                        <div class="relative aspect-[1.6/1] transition-transform duration-500 [transform-style:preserve-3d]" :class="flipped && !useSaved && '[transform:rotateY(180deg)]'">
+                            <div class="absolute inset-0 flex flex-col justify-between overflow-hidden rounded-3xl bg-brand p-5 text-white shadow-xl shadow-primary/30 [backface-visibility:hidden]">
+                                <span class="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/15 blur-2xl" />
+                                <div class="relative flex items-center justify-between">
+                                    <span class="h-8 w-11 rounded-lg bg-white/30" />
+                                    <span class="text-xl font-bold italic">{{ shown.brand }}</span>
+                                </div>
+                                <p class="relative text-lg font-semibold tabular-nums tracking-[0.12em] sm:text-xl">{{ shown.number }}</p>
+                                <div class="relative flex items-end justify-between gap-3 text-sm">
+                                    <span class="min-w-0 truncate font-semibold uppercase">{{ shown.name }}</span>
+                                    <span class="flex-none tabular-nums">{{ shown.expiry }}</span>
+                                </div>
+                            </div>
+                            <div class="absolute inset-0 overflow-hidden rounded-3xl bg-primary-deep text-white shadow-xl [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                                <div class="mt-6 h-11 bg-ivt-ink" />
+                                <div class="mx-5 mt-5 flex items-center justify-end rounded-lg bg-white px-4 py-2 text-lg font-bold tabular-nums tracking-widest text-ivt-ink">{{ shown.cvc }}</div>
+                                <p class="mx-5 mt-2 text-right text-xs text-white/60">CVC</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="savedCard" class="mt-6 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Cu ce card plătești">
+                        <button
+                            v-for="option in [{ saved: true, title: `${savedCard.brand} •••• ${savedCard.last4}`, hint: 'Cardul salvat' }, { saved: false, title: 'Alt card', hint: 'Completează datele' }]"
+                            :key="String(option.saved)"
+                            type="button"
+                            role="radio"
+                            :aria-checked="useSaved === option.saved"
+                            :disabled="processing"
+                            class="rounded-2xl border-2 px-4 py-3 text-left transition-colors"
+                            :class="useSaved === option.saved ? 'border-primary bg-primary/5' : 'border-ivt-line hover:border-primary/40'"
+                            @click="useSaved = option.saved"
+                        >
+                            <span class="block text-sm font-semibold text-ivt-ink">{{ option.title }}</span>
+                            <span class="block text-xs text-ivt-ink-soft">{{ option.hint }}</span>
                         </button>
                     </div>
 
-                    <div class="mt-5 grid grid-cols-2 gap-4">
-                        <label v-for="field in fields" :key="field.key" class="block" :class="field.span">
-                            <span class="text-[13px] font-semibold text-ivt-ink-soft">{{ field.label }}</span>
-                            <input
-                                :value="card[field.key]"
-                                :placeholder="field.placeholder"
-                                :autocomplete="field.autocomplete"
-                                :inputmode="field.inputmode"
-                                :disabled="processing"
-                                :aria-invalid="!!errors[field.key]"
-                                class="mt-1.5 w-full rounded-xl border-ivt-line px-4 py-3 text-sm tabular-nums text-ivt-ink focus:border-primary focus:ring-4 focus:ring-primary/10"
-                                @input="field.input"
-                            />
-                            <span v-if="errors[field.key]" class="mt-1 block text-xs text-danger-600">{{ errors[field.key] }}</span>
-                        </label>
+                    <div v-if="!useSaved" class="mt-6">
+                        <button type="button" class="text-sm font-semibold text-primary hover:underline" :disabled="processing" @click="fillTestCard">Completează card de test</button>
+                        <div class="mt-3 grid grid-cols-2 gap-4">
+                            <Field v-for="field in fields" :key="field.key" :label="field.label" :for="`card-${field.key}`" :error="errors[field.key]" :class="field.span">
+                                <input
+                                    :id="`card-${field.key}`"
+                                    :value="card[field.key]"
+                                    :placeholder="field.placeholder"
+                                    :autocomplete="field.autocomplete"
+                                    :inputmode="field.inputmode"
+                                    :disabled="processing"
+                                    :aria-invalid="!!errors[field.key]"
+                                    :class="[fieldClass, 'tabular-nums']"
+                                    @input="field.input"
+                                    @focus="flipped = field.key === 'cvc'"
+                                    @blur="flipped = false"
+                                />
+                            </Field>
+                        </div>
                     </div>
 
+                    <p v-if="page.props.errors?.card" class="mt-4 rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger-700" role="alert">{{ page.props.errors.card }}</p>
+
+                    <ol v-if="processing" class="mt-6 space-y-3 rounded-2xl bg-ivt-paper-2/70 p-4" aria-live="polite">
+                        <li v-for="(label, index) in steps" :key="label" class="flex items-center gap-3 text-sm font-semibold" :class="index > step ? 'text-ivt-ink-faint' : 'text-ivt-ink'">
+                            <IconCheckCircle v-if="index < step" class="h-5 w-5 text-success-600" />
+                            <IconCircleNotch v-else-if="index === step" class="h-5 w-5 animate-spin text-primary" />
+                            <span v-else class="h-5 w-5 rounded-full border-2 border-ivt-line" />
+                            {{ label }}
+                        </li>
+                    </ol>
+
                     <Button size="lg" block type="submit" :disabled="processing" class="mt-6">
-                        <IconCircleNotch v-if="processing" class="h-4 w-4 animate-spin" />
+                        <IconLock v-if="!processing" class="h-4 w-4" />
                         {{ processing ? 'Se procesează plata…' : `Plătește ${money(plan.price)}` }}
                     </Button>
                 </form>
-
-                <aside class="rounded-2xl border border-ivt-line bg-white p-6 shadow-sm shadow-ivt-ink/5">
-                    <p class="text-xs font-semibold uppercase tracking-widest text-ivt-ink-faint">Comanda ta</p>
-                    <h3 class="mt-2 font-display text-2xl text-ivt-ink">Plan {{ plan.name }}<span v-if="plan.billing_period === 'yearly'" class="text-ivt-ink-soft"> · anual</span></h3>
-                    <p class="text-[13px] text-ivt-ink-soft">Înlocuiește planul {{ currentPlanName }} imediat după {{ manual ? 'confirmarea plății' : 'plată' }}.</p>
-
-                    <ul class="mt-4 space-y-2.5">
-                        <li v-for="feature in plan.features" :key="feature" class="flex items-start gap-2.5 text-sm text-ivt-ink-soft">
-                            <IconCheck class="mt-0.5 h-4 w-4 flex-none text-primary" />
-                            <span class="min-w-0 break-words">{{ feature }}</span>
-                        </li>
-                    </ul>
-
-                    <dl class="mt-5 space-y-2 border-t border-ivt-line pt-4 text-sm tabular-nums text-ivt-ink-soft">
-                        <div class="flex justify-between gap-3"><dt>Fără TVA</dt><dd>{{ money(plan.price - vat.amount) }}</dd></div>
-                        <div class="flex justify-between gap-3"><dt>TVA {{ vat.rate }}%</dt><dd>{{ money(vat.amount) }}</dd></div>
-                        <div class="flex justify-between gap-3 text-base font-bold text-ivt-ink">
-                            <dt>Total / {{ period }}</dt>
-                            <dd>{{ money(plan.price) }}</dd>
-                        </div>
-                    </dl>
-
-                    <p v-if="hiddenCount" class="mt-4 rounded-xl bg-warning-50 px-3 py-2 text-xs text-warning-700">
-                        Atenție: acest plan permite {{ plan.max_listings }} anunțuri, deci {{ hiddenCount }} dintre cele publicate vor fi ascunse de pe site.
-                    </p>
-                </aside>
             </div>
         </div>
     </ProviderLayout>

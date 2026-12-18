@@ -79,9 +79,11 @@ class AvailabilityTest extends TestCase
     public function test_provider_blocks_days_by_hand(): void
     {
         $provider = $this->makeProvider();
+        $listing = $this->makeListing($provider);
 
         $this->actingAs($provider)
             ->post(route('provider.availability.store'), [
+                'listing_ids' => [$listing->id],
                 'dates' => [now()->addDays(3)->toDateString(), now()->addDays(4)->toDateString()],
                 'note' => 'Nuntă privată',
             ])
@@ -96,9 +98,10 @@ class AvailabilityTest extends TestCase
     {
         $provider = $this->makeProvider();
         $date = now()->addDays(3)->toDateString();
+        $payload = ['listing_ids' => [$this->makeListing($provider)->id], 'dates' => [$date]];
 
-        $this->actingAs($provider)->post(route('provider.availability.store'), ['dates' => [$date]]);
-        $this->actingAs($provider)->post(route('provider.availability.store'), ['dates' => [$date]]);
+        $this->actingAs($provider)->post(route('provider.availability.store'), $payload);
+        $this->actingAs($provider)->post(route('provider.availability.store'), $payload);
 
         $this->assertSame(1, AvailabilityBlock::count());
     }
@@ -108,7 +111,7 @@ class AvailabilityTest extends TestCase
         $provider = $this->makeProvider();
 
         $this->actingAs($provider)
-            ->post(route('provider.availability.store'), ['dates' => [now()->subDay()->toDateString()]])
+            ->post(route('provider.availability.store'), ['listing_ids' => [$this->makeListing($provider)->id], 'dates' => [now()->subDay()->toDateString()]])
             ->assertSessionHasErrors('dates.0');
 
         $this->assertSame(0, AvailabilityBlock::count());
@@ -220,6 +223,7 @@ class AvailabilityTest extends TestCase
 
         AvailabilityBlock::create([
             'provider_profile_id' => $provider->providerProfile->id,
+            'listing_id' => $listing->id,
             'date' => $eventDate,
             'source' => AvailabilityBlock::MANUAL,
             'note' => 'Ziua mea',
@@ -263,7 +267,7 @@ class AvailabilityTest extends TestCase
         $this->makeListing($busyProvider, 'ocupat');
 
         $date = now()->addDays(20)->toDateString();
-        AvailabilityBlock::create(['provider_profile_id' => $busyProvider->providerProfile->id, 'date' => $date]);
+        AvailabilityBlock::create(['provider_profile_id' => $busyProvider->providerProfile->id, 'listing_id' => $busyProvider->providerProfile->listings()->value('id'), 'date' => $date]);
 
         $response = $this->get(route('listings.index', ['available_on' => $date]));
 
@@ -278,7 +282,7 @@ class AvailabilityTest extends TestCase
         $listing = $this->makeListing($provider);
         $listing->update(['shows_availability' => true, 'availability_note' => 'Avans 30%.']);
         $date = now()->addDays(15)->toDateString();
-        AvailabilityBlock::create(['provider_profile_id' => $provider->providerProfile->id, 'date' => $date]);
+        AvailabilityBlock::create(['provider_profile_id' => $provider->providerProfile->id, 'listing_id' => $listing->id, 'date' => $date]);
 
         $this->get(route('listings.show', $listing->slug))
             ->assertInertia(fn (Assert $page) => $page
@@ -311,6 +315,7 @@ class AvailabilityTest extends TestCase
             'title' => $listing->title,
             'category_id' => $listing->category_id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             'county_id' => $this->county->id,
             'locality_id' => $this->locality->id,
             'action' => 'save',
@@ -321,5 +326,59 @@ class AvailabilityTest extends TestCase
         $listing->refresh();
         $this->assertTrue($listing->shows_availability);
         $this->assertSame('Avans 30%.', $listing->availability_note);
+    }
+
+    public function test_each_listing_has_its_own_calendar(): void
+    {
+        $provider = $this->makeProvider();
+        $photo = $this->makeListing($provider, 'foto');
+        $video = $this->makeListing($provider, 'video');
+        $date = now()->addDays(8)->toDateString();
+
+        $this->actingAs($provider)->post(route('provider.availability.store'), ['listing_ids' => [$photo->id], 'dates' => [$date]]);
+
+        $this->actingAs($provider)->get(route('provider.availability.index', ['listing' => $video->id]))
+            ->assertInertia(fn (Assert $page) => $page->where('selectedListingId', $video->id)->has('blocks', 0));
+        $this->get(route('listings.index', ['available_on' => $date]))
+            ->assertInertia(fn (Assert $page) => $page->has('listings.data', 1)->where('listings.data.0.id', $video->id));
+    }
+
+    public function test_days_can_be_blocked_and_freed_on_every_listing_at_once(): void
+    {
+        $provider = $this->makeProvider();
+        $ids = [$this->makeListing($provider, 'foto')->id, $this->makeListing($provider, 'video')->id];
+        $date = now()->addDays(8)->toDateString();
+
+        $this->actingAs($provider)->post(route('provider.availability.store'), ['listing_ids' => $ids, 'dates' => [$date]]);
+        $this->assertSame(2, AvailabilityBlock::count());
+
+        $this->actingAs($provider)->delete(route('provider.availability.bulk-destroy'), [
+            'ids' => [AvailabilityBlock::value('id')],
+            'all_listings' => true,
+        ]);
+        $this->assertSame(0, AvailabilityBlock::count());
+    }
+
+    public function test_provider_cannot_block_days_on_someone_elses_listing(): void
+    {
+        $listing = $this->makeListing($this->makeProvider());
+        $other = $this->makeProvider('Alt SRL', 'alt-srl');
+
+        $this->actingAs($other)
+            ->post(route('provider.availability.store'), ['listing_ids' => [$listing->id], 'dates' => [now()->addDay()->toDateString()]])
+            ->assertSessionHasErrors('listing_ids.0');
+
+        $this->assertSame(0, AvailabilityBlock::count());
+    }
+
+    public function test_the_calendar_offers_only_approved_and_active_listings(): void
+    {
+        $provider = $this->makeProvider();
+        $live = $this->makeListing($provider, 'activ');
+        $this->makeListing($provider, 'ciorna')->update(['status' => 'draft']);
+        Listing::whereKey($this->makeListing($provider, 'ascuns')->id)->update(['hidden_by_plan' => true]);
+
+        $this->actingAs($provider)->get(route('provider.availability.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('listings', 1)->where('listings.0.id', $live->id));
     }
 }

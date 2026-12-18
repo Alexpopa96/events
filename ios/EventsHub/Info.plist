@@ -22,6 +22,17 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>1.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>ro.eventshub.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>eventshub</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>NSAppTransportSecurity</key>
@@ -33,6 +44,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Pentru a face poze la anunțurile tale.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Pentru a te conecta la serverul de dezvoltare din rețeaua ta.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Pentru a găsi furnizori aproape de tine.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

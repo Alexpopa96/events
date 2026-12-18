@@ -24,6 +24,8 @@ const form = useForm({
     price_type: 'on_request',
     price_from: '',
     price_to: '',
+    deposit_type: '',
+    deposit_value: '',
     benefits: [],
     event_types: [],
     new_event_type: '',

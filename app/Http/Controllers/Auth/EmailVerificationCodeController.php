@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Support\Planning\PlanningEvent;
 use App\Http\Controllers\Controller;
 use App\Services\EmailVerificationCodeService;
 use Illuminate\Http\RedirectResponse;
@@ -45,7 +46,7 @@ class EmailVerificationCodeController extends Controller
 
         // A new client is taken to the questionnaire (which they may skip).
         $user = $request->user();
-        $next = $user->hasRole('client') && ! $user->clientEvent ? 'my-event.edit' : 'home';
+        $next = $user->hasRole('client') && ! PlanningEvent::for($user) ? 'my-event.edit' : 'home';
 
         return redirect()->intended(route($next, absolute: false));
     }

@@ -5,7 +5,7 @@ import { IconArrowRight, IconHeart, IconMagnifyingGlass } from '@/icons';
 import SiteHeader from '@/Components/SiteHeader.vue';
 import SiteFooter from '@/Components/SiteFooter.vue';
 import ProviderCard from '@/Components/Providers/ProviderCard.vue';
-import FavoriteRow from '@/Components/Listing/FavoriteRow.vue';
+import ListingCard from '@/Components/Listing/Card.vue';
 
 const props = defineProps({
     favoriteProviders: { type: Array, default: () => [] },
@@ -74,7 +74,7 @@ const onListingToggled = ({ id, favorited }) => {
                 </div>
             </div>
 
-            <section class="hidden lg:block relative z-30 pt-6">
+            <section class="hidden lg:block relative z-30 pt-4">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                     <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
                     <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
@@ -94,8 +94,8 @@ const onListingToggled = ({ id, favorited }) => {
                         <span class="text-ivt-ink-soft">Favorite</span>
                     </nav>
 
-                    <div class="mt-5">
-                        <h1 class="text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                    <div class="mt-3">
+                        <h1 class="text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                             Tot ce ți-a plăcut,
                             <span class="relative whitespace-nowrap">
                                 <span class="text-gradient">la un click distanță.</span>
@@ -105,7 +105,7 @@ const onListingToggled = ({ id, favorited }) => {
                             </span>
                         </h1>
 
-                        <p class="mt-4 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p class="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-ivt-ink-soft">
                             Furnizorii și anunțurile pe care le-ai salvat, ca să le compari mai ușor și să revii la ele oricând.
                         </p>
 
@@ -143,7 +143,7 @@ const onListingToggled = ({ id, favorited }) => {
                         <TransitionGroup
                             v-if="providers.length"
                             tag="div"
-                            class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3"
+                            class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5"
                             enter-active-class="transition duration-300 ease-out"
                             enter-from-class="opacity-0 scale-95"
                             leave-active-class="transition duration-300 ease-in absolute"
@@ -179,16 +179,17 @@ const onListingToggled = ({ id, favorited }) => {
                         <TransitionGroup
                             v-if="listings.length"
                             tag="div"
-                            class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3"
+                            class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5"
                             enter-active-class="transition duration-300 ease-out"
                             enter-from-class="opacity-0 scale-95"
                             leave-active-class="transition duration-300 ease-in absolute"
                             leave-to-class="opacity-0 scale-95"
                         >
-                            <FavoriteRow
+                            <ListingCard
                                 v-for="item in listings"
                                 :key="item.id"
                                 :listing="item"
+                                :favorited="true"
                                 @favorite-toggled="onListingToggled"
                             />
                         </TransitionGroup>

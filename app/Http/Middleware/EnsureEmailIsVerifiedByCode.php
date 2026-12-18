@@ -13,9 +13,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnsureEmailIsVerifiedByCode
 {
-    public function __construct(private readonly EmailVerificationCodeService $codes)
-    {
-    }
+    public function __construct(private readonly EmailVerificationCodeService $codes) {}
 
     public function handle(Request $request, Closure $next): Response
     {

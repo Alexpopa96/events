@@ -5,6 +5,7 @@ use App\Http\Controllers\Categories\Index as CategoriesIndex;
 use App\Http\Controllers\Categories\Show as CategoriesShow;
 use App\Http\Controllers\Favorites\Index as FavoritesIndex;
 use App\Http\Controllers\Listings\Index as ListingsIndex;
+use App\Http\Controllers\Listings\Compare as ListingsCompare;
 use App\Http\Controllers\Listings\Map as ListingsMap;
 use App\Http\Controllers\Listings\MapCounty as ListingsMapCounty;
 use App\Http\Controllers\Listings\RequestQuote as ListingsRequestQuote;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Messages\Index as MessagesIndex;
 use App\Http\Controllers\Messages\Open as MessagesOpen;
 use App\Http\Controllers\Messages\Start as MessagesStart;
 use App\Http\Controllers\Messages\Store as MessagesStore;
+use App\Http\Controllers\Messages\Widget as MessagesWidget;
 use App\Http\Controllers\Notifications\Index as NotificationsIndex;
 use App\Http\Controllers\Notifications\Read as NotificationsRead;
 use App\Http\Controllers\Notifications\ReadAll as NotificationsReadAll;
@@ -70,6 +72,7 @@ Route::middleware(['auth', 'can:manage own favorites'])->group(function () {
 
 Route::prefix('anunturi')->as('listings.')->group(function () {
     Route::get('', ListingsIndex::class)->name('index');
+    Route::get('compara', ListingsCompare::class)->name('compare');
     Route::get('harta', ListingsMap::class)->name('map');
     Route::get('harta/{county}', ListingsMapCounty::class)->name('map.county');
     Route::get('{listing:slug}', ListingsShow::class)->name('show');
@@ -113,6 +116,9 @@ Route::middleware(['auth', 'can:save search'])->prefix('contul-meu/cautari-salva
     Route::post('', SavedSearchesStore::class)->middleware('throttle:20,1')->name('store');
     Route::delete('{savedSearch}', SavedSearchesDestroy::class)->name('destroy');
 });
+
+// Data for the floating chat bubble; serves clients and providers alike.
+Route::middleware('auth')->get('contul-meu/chat/{conversation?}', MessagesWidget::class)->name('chat.show');
 
 Route::middleware(['auth', 'can:submit quote request'])->prefix('contul-meu/mesaje')->as('messages.')->group(function () {
     Route::get('{conversation?}', MessagesIndex::class)->name('index');

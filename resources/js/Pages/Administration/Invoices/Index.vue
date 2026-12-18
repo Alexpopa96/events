@@ -120,13 +120,13 @@ const columns = 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)_8rem_
                             </div>
                             <div class="min-w-0">
                                 <component
-                                    :is="page.props.auth.can.moderateProviders ? Link : 'span'"
-                                    :href="page.props.auth.can.moderateProviders ? route('administration.providers.show', invoice.provider.id) : undefined"
+                                    :is="page.props.auth.can.moderateProviders && invoice.provider.id ? Link : 'span'"
+                                    :href="page.props.auth.can.moderateProviders && invoice.provider.id ? route('administration.providers.show', invoice.provider.id) : undefined"
                                     class="block truncate text-sm font-semibold text-ivt-ink hover:text-primary"
                                 >
                                     {{ invoice.provider.company_name }}
                                 </component>
-                                <p class="text-xs tabular-nums text-ivt-ink-faint">CUI {{ invoice.provider.cui ?? '—' }}</p>
+                                <p class="text-xs tabular-nums text-ivt-ink-faint">{{ invoice.provider.id ? `CUI ${invoice.provider.cui ?? '—'}` : 'Client' }}</p>
                             </div>
                             <p class="text-sm text-ivt-ink-soft">{{ invoice.plan_name ?? '—' }}</p>
                             <p class="text-sm font-semibold tabular-nums text-ivt-ink">{{ money(invoice.amount) }} {{ invoice.currency }}</p>

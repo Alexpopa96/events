@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
 import {
     IconCaretRight,
-    IconClipboardList, IconSparkle,
+    IconClipboardList, IconSparkle, IconCheckCircle,
     IconHeart,
     IconChats,
     IconBell,
@@ -46,6 +46,7 @@ const firstName = computed(() => (user.value?.name || '').split(' ')[0]);
 // shown for layout fidelity but intentionally do nothing when clicked.
 const navItems = [
     { key: 'event', label: 'Evenimentul meu', icon: IconSparkle, href: route('my-event.edit') },
+    { key: 'planning', label: 'Organizare', icon: IconCheckCircle, href: route('planning.checklist') },
     { key: 'requests', label: 'Cererile mele', icon: IconClipboardList, href: route('quote-requests.index') },
     { key: 'favorites', label: 'Favorite', icon: IconHeart, href: route('favorites.index') },
     { key: 'messages', label: 'Mesajele mele', icon: IconChats, href: route('messages.index') },
@@ -68,7 +69,7 @@ const navItems = [
             </div>
         </AppHero>
 
-        <section v-if="hero && topMenu" class="relative z-30 hidden pt-6 lg:block">
+        <section v-if="hero && topMenu" class="relative z-30 hidden pt-4 lg:block">
             <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                 <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
                 <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
@@ -88,17 +89,17 @@ const navItems = [
                     <span class="text-ivt-ink-soft">{{ title }}</span>
                 </nav>
 
-                <div class="mt-5">
+                <div class="mt-3">
                     <!-- Pages can swap the copy; the default fits the settings page -->
                     <slot name="heading">
                         <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 px-3.5 py-1 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
                             Contul meu · {{ title }}
                         </p>
-                        <h1 class="mt-6 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                        <h1 class="mt-3 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                             Bună, {{ firstName }}!
                             <span class="text-gradient">Contul tău, sub control.</span>
                         </h1>
-                        <p class="mt-6 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p class="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-ivt-ink-soft">
                             Actualizează-ți datele, parola și securitatea contului — totul dintr-un singur loc.
                         </p>
                     </slot>
@@ -124,7 +125,7 @@ const navItems = [
             </div>
         </div>
 
-        <div class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <div class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-5">
             <div v-if="$slots.stats" class="mb-6">
                 <slot name="stats" />
             </div>

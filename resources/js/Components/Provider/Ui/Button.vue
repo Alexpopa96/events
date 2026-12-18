@@ -34,6 +34,9 @@ const sizes = {
     lg: 'px-7 py-3.5 text-sm',
 };
 
+// Phone, mail and other non-app links must be real anchors, not Inertia visits.
+const external = computed(() => /^(tel:|mailto:)/.test(props.href ?? ''));
+
 const classes = computed(() => [
     'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60',
     variants[props.variant] ?? variants.primary,
@@ -43,7 +46,8 @@ const classes = computed(() => [
 </script>
 
 <template>
-    <Link v-if="href && !disabled" :href="href" :class="classes"><slot /></Link>
+    <a v-if="external && !disabled" :href="href" :class="classes"><slot /></a>
+    <Link v-else-if="href && !disabled" :href="href" :class="classes"><slot /></Link>
     <button v-else :type="type" :disabled="disabled || loading" :class="classes">
         <IconCircleNotch v-if="loading" class="h-4 w-4 animate-spin" />
         <slot />

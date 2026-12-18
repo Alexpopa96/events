@@ -37,7 +37,7 @@ class Edit extends Controller
             'listing' => [
                 ...$listing->only([
                     'id', 'title', 'category_id', 'description', 'price_type',
-                    'price_from', 'price_to', 'benefits', 'event_types', 'county_id', 'locality_id', 'serves_nationwide',
+                    'price_from', 'price_to', 'deposit_type', 'deposit_value', 'benefits', 'event_types', 'county_id', 'locality_id', 'serves_nationwide',
                     'shows_availability', 'availability_note',
                     'status', 'hidden_by_plan', 'rejection_reason', 'views_count',
                 ]),

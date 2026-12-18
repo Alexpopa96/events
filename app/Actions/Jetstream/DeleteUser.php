@@ -2,9 +2,11 @@
 
 namespace App\Actions\Jetstream;
 
+use App\Models\ClientEvent;
 use App\Models\ProviderProfile;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Jetstream\Contracts\DeletesUsers;
 
 class DeleteUser implements DeletesUsers
@@ -27,6 +29,12 @@ class DeleteUser implements DeletesUsers
 
             return;
         }
+
+        // The rows cascade with the account; the photo files have to be removed by hand.
+        ClientEvent::where('user_id', $user->id)->pluck('id')->each(function (int $id) {
+            Storage::disk('local')->deleteDirectory("event-photos/{$id}");
+            Storage::disk('public')->deleteDirectory("invitation-photos/{$id}");
+        });
 
         $user->deleteProfilePhoto();
         $user->tokens->each->delete();

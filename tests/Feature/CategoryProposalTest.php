@@ -58,6 +58,7 @@ class CategoryProposalTest extends TestCase
             'title' => 'Artificii de nuntă',
             'new_category' => 'foc de artificii',
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
         ])->assertSessionHasNoErrors();
 
         return Listing::sole();
@@ -80,6 +81,7 @@ class CategoryProposalTest extends TestCase
             'title' => $listing->title,
             'category_id' => $listing->category_id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             ...$this->place(),
             'action' => 'submit',
         ])->assertSessionHasNoErrors();
@@ -148,6 +150,7 @@ class CategoryProposalTest extends TestCase
             'title' => $listing->title,
             'category_id' => $listing->category_id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             ...$this->place(),
             'action' => 'submit',
         ])->assertSessionHasErrors('category_id');

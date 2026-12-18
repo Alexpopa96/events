@@ -2,7 +2,8 @@
 import { Head } from '@inertiajs/vue3';
 import SiteHeader from '@/Components/SiteHeader.vue';
 import SiteFooter from '@/Components/SiteFooter.vue';
-import FloatingChatBubble from '@/Components/Messages/FloatingChatBubble.vue';
+import ChatWidget from '@/Components/Messages/ChatWidget.vue';
+import CompareBar from '@/Components/Listing/CompareBar.vue';
 
 defineProps({
     title: {
@@ -39,6 +40,7 @@ defineProps({
 
         <SiteFooter />
 
-        <FloatingChatBubble />
+        <CompareBar />
+        <ChatWidget />
     </div>
 </template>

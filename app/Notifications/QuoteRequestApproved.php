@@ -37,8 +37,8 @@ class QuoteRequestApproved extends Notification implements ShouldQueue
                     'Cererea ta "'.$this->quoteRequest->title.'" a fost aprobată și este acum vizibilă furnizorilor.',
                     'Vei primi oferte direct de la furnizorii interesați, pe email sau telefon.',
                 ],
-                'actionText' => 'Vezi cererile mele',
-                'actionUrl' => route('quote-requests.index'),
+                'actionText' => 'Vezi cererea',
+                'actionUrl' => route('quote-requests.show', $this->quoteRequest->id),
             ]);
     }
 }

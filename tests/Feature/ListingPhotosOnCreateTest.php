@@ -31,6 +31,7 @@ class ListingPhotosOnCreateTest extends TestCase
             'title' => 'Foto',
             'category_id' => Category::create(['name' => 'Fotograf', 'slug' => 'fotograf'])->id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             'photos' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
         ])->assertSessionHasNoErrors();
 

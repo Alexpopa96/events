@@ -36,7 +36,7 @@ defineProps({
         <!-- Phones: immersive gradient hero, the form rises over it like a sheet. -->
         <div
             class="absolute inset-x-0 top-0 overflow-hidden bg-gradient-to-br from-primary-deep via-primary to-ivt-blue sm:hidden"
-            :class="immersive ? 'h-full' : 'h-[20rem] rounded-b-[40px]'"
+            :class="immersive ? 'h-full' : 'h-[calc(20rem+env(safe-area-inset-top))] rounded-b-[40px]'"
         >
             <div class="absolute -right-16 -top-20 h-64 w-64 rounded-full bg-primary-bright/60 blur-3xl animate-float-slow" />
             <div class="absolute -left-10 bottom-4 h-44 w-44 rounded-full bg-ivt-blue-bright/50 blur-3xl animate-float-slower" />
@@ -45,7 +45,7 @@ defineProps({
             <div v-if="immersive" class="absolute -bottom-24 -right-16 h-72 w-72 rounded-full bg-primary-bright/50 blur-3xl animate-float-slower" />
         </div>
 
-        <div class="relative flex min-h-screen flex-col items-center px-4 py-10 max-sm:px-0 max-sm:pb-0 max-sm:pt-5 sm:justify-center sm:py-14">
+        <div class="relative flex min-h-screen flex-col items-center px-4 py-10 max-sm:px-0 max-sm:pb-0 max-sm:pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:justify-center sm:py-14">
             <!-- Phone header: back, logo, title on the gradient -->
             <div class="w-full px-5 sm:hidden">
                 <div class="flex items-center justify-between">
@@ -70,7 +70,7 @@ defineProps({
 
             <div
                 :class="maxWidth"
-                class="app-rise w-full rounded-[24px] border border-ivt-line bg-white px-6 py-8 shadow-ivt-soft max-sm:flex max-sm:flex-1 max-sm:flex-col max-sm:justify-end max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-5 max-sm:pb-[max(2rem,env(safe-area-inset-bottom))] max-sm:pt-0 max-sm:shadow-none sm:px-9 sm:py-10"
+                class="app-rise w-full rounded-[24px] border border-ivt-line bg-white px-6 py-8 shadow-ivt-soft max-sm:flex max-sm:flex-1 max-sm:flex-col max-sm:justify-start max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-5 max-sm:pb-[max(2rem,env(safe-area-inset-bottom))] max-sm:pt-0 max-sm:shadow-none sm:px-9 sm:py-10"
             >
                 <Link
                     :href="backHref"

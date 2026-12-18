@@ -3,6 +3,7 @@ import Button from '@/Components/Provider/Ui/Button.vue';
 import Card from '@/Components/Provider/Ui/Card.vue';
 import { computed, ref, watch } from 'vue';
 import { useForm, Link } from '@inertiajs/vue3';
+import { depositLabel } from '@/Composables/useDeposit';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
 import DetailsSection from './Partials/Sections/DetailsSection.vue';
 import PriceSection from './Partials/Sections/PriceSection.vue';
@@ -33,6 +34,8 @@ const form = useForm({
     price_type: props.listing.price_type,
     price_from: props.listing.price_from ?? '',
     price_to: props.listing.price_to ?? '',
+    deposit_type: props.listing.deposit_type ?? '',
+    deposit_value: props.listing.deposit_value ?? '',
     benefits: props.listing.benefits ?? [],
     event_types: props.listing.event_types ?? [],
     new_event_type: '',
@@ -123,7 +126,7 @@ const tabs = computed(() => [
         title: 'Preț și beneficii',
         hint: 'Cât costă serviciul și ce include.',
         summary: form.price_type === 'on_request' ? 'La cerere' : form.price_from ? `${Number(form.price_from).toLocaleString('ro-RO')} RON` : 'Necompletat',
-        hasError: !!(form.errors.price_from || form.errors.price_to || Object.keys(form.errors).some((key) => key.startsWith('benefits'))),
+        hasError: !!(form.errors.price_from || form.errors.price_to || form.errors.deposit_type || form.errors.deposit_value || Object.keys(form.errors).some((key) => key.startsWith('benefits'))),
     },
     {
         key: 'location',
@@ -160,6 +163,7 @@ const checklist = computed(() => [
     { label: 'Categorie', done: !!(form.category_id || form.new_category), tab: 'details' },
     { label: 'Descriere', done: !!previewListing.value.excerpt, tab: 'details' },
     { label: 'Preț', done: hasPrice.value, tab: 'price' },
+    { label: 'Avans', done: !!depositLabel(form), tab: 'price' },
     { label: 'Locație', done: !!form.county_id, tab: 'location' },
     { label: 'Fotografii', done: props.listing.media.some((m) => m.type === 'photo'), tab: 'media' },
 ]);
@@ -254,12 +258,16 @@ watch(() => form.errors, (errors) => {
                             </div>
                             <div v-show="activeTab === 'price'">
                                 <PriceSection :form="form" :heading="false" />
+                                <p class="mt-4 text-sm text-ivt-ink-soft">
+                                    Vrei o reducere pentru anumite zile?
+                                    <Link :href="route('provider.discounts.index')" class="font-semibold text-primary underline">Adaugă o promoție</Link>.
+                                </p>
                             </div>
                             <div v-show="activeTab === 'location'">
                                 <LocationSection :form="form" :counties="counties" :service-area="serviceArea" :heading="false" />
                             </div>
                             <div v-show="activeTab === 'availability'">
-                                <AvailabilitySection :form="form" />
+                                <AvailabilitySection :form="form" :listing-id="listing.id" :published="listing.status === 'published'" />
                             </div>
                             <div v-show="activeTab === 'media'">
                                 <MediaManager :listing-id="listing.id" :media="listing.media" :limits="mediaLimits" />

@@ -58,6 +58,7 @@ class EventTypeProposalTest extends TestCase
             'title' => 'Foto',
             'category_id' => Category::create(['name' => 'Fotograf', 'slug' => 'fotograf'])->id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             'event_types' => ['nunta'],
             'new_event_type' => $name,
         ])->assertSessionHasNoErrors();

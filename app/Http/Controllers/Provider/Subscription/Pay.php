@@ -33,6 +33,10 @@ class Pay extends Controller
         $response = redirect()->route('provider.subscription.index');
 
         if (Billing::isSimulated()) {
+            if ($request->boolean('saved_card') && ($profile->paymentCard?->declines() ?? true)) {
+                return back()->withErrors(['card' => 'Cardul salvat a fost refuzat. Folosește alt card.']);
+            }
+
             return $profile->switchToPlan($plan, $period)
                 ? $response->with('success', ['message' => "Plată reușită. Planul {$plan->name} este activ."])
                 : $response;

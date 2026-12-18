@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Support\Listings\Deposit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Offer extends Model
 {
@@ -27,6 +29,13 @@ class Offer extends Model
         'provider_profile_id',
         'listing_id',
         'price',
+        'items',
+        'deposit_type',
+        'deposit_value',
+        'deposit_paid_at',
+        'event_date',
+        'guest_count',
+        'location',
         'includes',
         'message',
         'valid_until',
@@ -40,11 +49,34 @@ class Offer extends Model
     {
         return [
             'price' => 'integer',
+            'items' => 'array',
+            'deposit_value' => 'float',
+            'deposit_paid_at' => 'datetime',
+            'event_date' => 'date',
             'includes' => 'array',
             'valid_until' => 'date',
             'viewed_at' => 'datetime',
             'responded_at' => 'datetime',
         ];
+    }
+
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(OfferRevision::class)->orderBy('version');
+    }
+
+    /** Keeps a copy of the offer as it stands right now. */
+    public function recordRevision(): OfferRevision
+    {
+        return $this->revisions()->create([
+            ...$this->only(['price', 'items', 'includes', 'message', 'valid_until', 'event_date', 'guest_count', 'location', 'deposit_type', 'deposit_value']),
+            'version' => (int) $this->revisions()->max('version') + 1,
+        ]);
+    }
+
+    public function depositAmount(): ?int
+    {
+        return Deposit::amount($this->deposit_type, $this->deposit_value, $this->price);
     }
 
     public function quoteRequest(): BelongsTo
@@ -60,6 +92,12 @@ class Offer extends Model
     public function listing(): BelongsTo
     {
         return $this->belongsTo(Listing::class);
+    }
+
+    /** The provider may write to it: still unanswered, or withdrawn by them and open to a new try. */
+    public function isEditable(): bool
+    {
+        return in_array($this->status, [...self::OPEN_STATUSES, self::WITHDRAWN], true);
     }
 
     /**

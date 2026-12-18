@@ -1,3 +1,11 @@
+<script>
+// The page and the chat bubble can show the same thread, so the channel is only
+// left once the last of them is gone.
+const listeners = new Map();
+// Unsent text per thread, so closing the bubble doesn't lose it.
+const drafts = new Map();
+</script>
+
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { router, usePage } from '@inertiajs/vue3';
@@ -20,12 +28,16 @@ const props = defineProps({
     counterpartLastReadId: { type: Number, default: 0 },
     // Canned openers (providers only) shown as tappable chips above the composer.
     quickReplies: { type: Array, default: () => [] },
+    // Send in the background instead of through an Inertia visit (the chat bubble).
+    background: { type: Boolean, default: false },
 });
+
+const emit = defineEmits(['sent', 'received']);
 
 const page = usePage();
 const myId = computed(() => page.props.auth.user?.id);
 
-const draft = ref('');
+const draft = ref(props.background ? drafts.get(props.resetKey) ?? '' : '');
 const errorMessage = ref('');
 const scroller = ref(null);
 const composer = ref(null);
@@ -44,6 +56,7 @@ const counterpartTyping = ref(false);
 let typingClearTimer = null;
 let typingThrottle = 0;
 let channel = null;
+let handlers = null;
 
 /* ---------- outgoing: shown at once, with a clock until the server has them ---------- */
 const outbox = ref([]);
@@ -65,6 +78,11 @@ const flush = () => {
     const message = outbox.value.find((m) => !m.failed);
     if (!message) return;
     sending = message.id;
+
+    if (props.background) {
+        post(message);
+        return;
+    }
 
     let delivered = false;
     const fail = () => { message.failed = true; };
@@ -88,6 +106,21 @@ const flush = () => {
     });
 };
 
+const post = async (message) => {
+    try {
+        const { data } = await window.axios.post(message.url, message.payload);
+        outbox.value = outbox.value.filter((m) => m.id !== message.id);
+        if (message.thread === props.resetKey) liveMessages.value.push(data.message);
+        emit('sent');
+    } catch (error) {
+        message.failed = true;
+        errorMessage.value = error.response?.data?.errors?.body?.[0] ?? error.response?.data?.message ?? '';
+    } finally {
+        sending = null;
+        flush();
+    }
+};
+
 const retry = (message) => {
     if (!message.failed) return;
     errorMessage.value = '';
@@ -99,26 +132,40 @@ const retryAll = () => outbox.value.forEach(retry);
 const subscribe = (id) => {
     if (!id || !window.Echo) return;
 
-    channel = window.Echo.private(`conversation.${id}`)
-        .listen('.message.sent', (event) => {
+    handlers = {
+        sent: (event) => {
             if (event.sender_id === myId.value) return; // my own send already lands via the form response
 
             liveMessages.value.push({ id: event.id, body: event.body, mine: false, time: event.time, day: event.day });
             counterpartTyping.value = false;
             scrollToBottom(true);
-        })
-        .listen('.conversation.read', (event) => {
+            emit('received');
+        },
+        read: (event) => {
             seenUpTo.value = Math.max(seenUpTo.value, event.last_read_id);
-        })
-        .listenForWhisper('typing', () => {
+        },
+        typing: () => {
             counterpartTyping.value = true;
             clearTimeout(typingClearTimer);
             typingClearTimer = setTimeout(() => { counterpartTyping.value = false; }, 3000);
-        });
+        },
+    };
+
+    listeners.set(id, (listeners.get(id) ?? 0) + 1);
+    channel = window.Echo.private(`conversation.${id}`)
+        .listen('.message.sent', handlers.sent)
+        .listen('.conversation.read', handlers.read)
+        .listenForWhisper('typing', handlers.typing);
 };
 
 const unsubscribe = (id) => {
-    if (id && window.Echo) window.Echo.leave(`conversation.${id}`);
+    if (id && channel && window.Echo) {
+        channel.stopListening('.message.sent', handlers.sent)
+            .stopListening('.conversation.read', handlers.read)
+            .stopListeningForWhisper('typing', handlers.typing);
+        listeners.set(id, listeners.get(id) - 1);
+        if (!listeners.get(id)) window.Echo.leave(`conversation.${id}`);
+    }
     channel = null;
     clearTimeout(typingClearTimer);
     counterpartTyping.value = false;
@@ -163,12 +210,68 @@ const groups = computed(() => {
 
 const isSeen = (message) => message.mine && message.id <= seenUpTo.value;
 
+/* ---------- composer size ---------- */
+// Null until the user drags the handle: until then the box grows with the text.
+const HEIGHT_KEY = 'events.composerHeight';
+const MIN_HEIGHT = 40;
+const root = ref(null);
+const height = ref(null);
+let dragFrom = null;
+
+const maxHeight = () => Math.max(MIN_HEIGHT, Math.round((root.value?.clientHeight ?? 600) * 0.6));
+const clampHeight = (value) => Math.min(Math.max(value, MIN_HEIGHT), maxHeight());
+
 const resize = () => nextTick(() => {
     const el = composer.value;
     if (!el) return;
+    if (height.value) {
+        el.style.height = `${clampHeight(height.value)}px`;
+        return;
+    }
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
 });
+
+const saveHeight = () => {
+    try {
+        if (height.value) window.localStorage.setItem(HEIGHT_KEY, height.value);
+        else window.localStorage.removeItem(HEIGHT_KEY);
+    } catch { /* storage unavailable */ }
+};
+const setHeight = (value) => {
+    height.value = value === null ? null : clampHeight(value);
+    resize();
+};
+
+// Followed on the window, so the drag holds however far the pointer strays from the handle.
+const onGripMove = (event) => dragFrom && setHeight(dragFrom.height + dragFrom.y - event.clientY);
+const stopDrag = () => {
+    window.removeEventListener('pointermove', onGripMove);
+    window.removeEventListener('pointerup', onGripUp);
+    window.removeEventListener('pointercancel', onGripUp);
+};
+const onGripUp = () => {
+    stopDrag();
+    dragFrom = null;
+    saveHeight();
+};
+const onGripDown = (event) => {
+    event.preventDefault();
+    // The handle sits above the box, so dragging up makes it taller.
+    dragFrom = { y: event.clientY, height: composer.value.offsetHeight };
+    window.addEventListener('pointermove', onGripMove);
+    window.addEventListener('pointerup', onGripUp);
+    window.addEventListener('pointercancel', onGripUp);
+};
+onBeforeUnmount(stopDrag);
+const nudgeHeight = (step) => {
+    setHeight(composer.value.offsetHeight + step);
+    saveHeight();
+};
+const resetHeight = () => {
+    setHeight(null);
+    saveHeight();
+};
 
 const send = () => {
     const body = draft.value.trim();
@@ -206,15 +309,23 @@ const onKeydown = (event) => {
     }
 };
 
-const onViewportResize = () => scrollToBottom();
+// The keyboard shortens the list gradually; the latest message stays in view all the way.
+let sizeObserver = null;
+watch(draft, (value) => props.background && drafts.set(props.resetKey, value));
+
 onMounted(() => {
+    try {
+        height.value = Number(window.localStorage.getItem(HEIGHT_KEY)) || null;
+    } catch { /* storage unavailable */ }
+    resize();
     window.addEventListener('online', retryAll);
     scrollToBottom();
-    window.visualViewport?.addEventListener('resize', onViewportResize);
+    sizeObserver = new ResizeObserver(() => { if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight; });
+    sizeObserver.observe(scroller.value);
 });
 onBeforeUnmount(() => {
     window.removeEventListener('online', retryAll);
-    window.visualViewport?.removeEventListener('resize', onViewportResize);
+    sizeObserver?.disconnect();
 });
 
 watch(() => props.resetKey, () => {
@@ -230,8 +341,8 @@ watch(() => allMessages.value.length, (now, before) => {
 </script>
 
 <template>
-    <div class="flex h-full min-h-0 flex-col">
-        <div ref="scroller" class="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain bg-gradient-to-b from-primary/[0.04] to-primary/[0.02] px-4 py-5 [scrollbar-width:thin] sm:px-6">
+    <div ref="root" class="flex h-full min-h-0 flex-col">
+        <div ref="scroller" class="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain bg-gradient-to-b from-primary/[0.04] to-primary/[0.02] px-4 py-5 [scrollbar-width:thin]" :class="background ? '' : 'sm:px-6'">
             <div v-if="!allMessages.length" class="flex h-full flex-col items-center justify-center px-6 text-center">
                 <span class="flex h-14 w-14 items-center justify-center rounded-full bg-white text-primary shadow-lg shadow-primary/10 ring-1 ring-primary/10">
                     <IconChats class="h-7 w-7" />
@@ -275,7 +386,19 @@ watch(() => allMessages.value.length, (now, before) => {
             </div>
         </div>
 
-        <form @submit.prevent="send" class="border-t border-ivt-line bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
+        <form @submit.prevent="send" class="border-t border-ivt-line bg-white p-3 max-lg:border-0 max-lg:shadow-[0_-14px_34px_-24px_rgba(11,16,32,0.45)] lg:!pt-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
+            <button
+                type="button"
+                class="group hidden h-5 w-full cursor-ns-resize touch-none select-none items-center lg:flex justify-center"
+                aria-label="Mărește sau micșorează zona de scriere (săgeți sus/jos)"
+                title="Trage pentru a mări sau micșora · dublu clic pentru dimensiunea inițială"
+                @pointerdown="onGripDown"
+                @dblclick="resetHeight"
+                @keydown.up.prevent="nudgeHeight(32)"
+                @keydown.down.prevent="nudgeHeight(-32)"
+            >
+                <span class="h-1.5 w-12 rounded-full bg-primary/30 transition-colors group-hover:bg-primary/60 group-focus-visible:bg-primary" />
+            </button>
             <div v-if="quickReplies.length" class="mb-2.5 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:thin]">
                 <button
                     v-for="reply in quickReplies"
@@ -299,12 +422,12 @@ watch(() => allMessages.value.length, (now, before) => {
                     :disabled="disabled"
                     @keydown="onKeydown"
                     @input="resize(); notifyTyping()"
-                    class="max-h-36 min-h-[2.5rem] flex-1 resize-none border-0 bg-transparent px-3.5 py-2.5 text-sm text-ivt-ink placeholder:text-sm placeholder:text-ivt-ink-soft/60 focus:ring-0"
+                    class="min-h-[2.5rem] flex-1 resize-none border-0 bg-transparent px-3.5 py-2.5 text-sm text-ivt-ink placeholder:text-sm placeholder:text-ivt-ink-soft/60 focus:ring-0"
                 ></textarea>
                 <button
                     type="submit"
                     :disabled="disabled || !draft.trim()"
-                    class="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-brand text-white shadow-md shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue active:scale-95 disabled:pointer-events-none disabled:opacity-40"
+                    class="flex h-10 w-10 flex-none items-center justify-center rounded-full max-lg:h-11 max-lg:w-11 bg-brand text-white shadow-md shadow-primary/25 transition-all duration-200 hover:brightness-110 hover:shadow-glow-blue active:scale-95 disabled:pointer-events-none disabled:opacity-40"
                     aria-label="Trimite"
                 >
                     <IconPaperPlaneTilt class="h-[18px] w-[18px]" />

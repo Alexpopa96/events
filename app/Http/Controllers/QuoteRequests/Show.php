@@ -5,6 +5,7 @@ namespace App\Http\Controllers\QuoteRequests;
 use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Support\EventTypes;
+use App\Support\Offers\OfferChanges;
 use App\Models\Category;
 use App\Models\County;
 use App\Models\Offer;
@@ -25,13 +26,19 @@ class Show extends Controller
         $quoteRequest->offers()->where('status', Offer::SENT)->update(['status' => Offer::VIEWED, 'viewed_at' => now()]);
 
         $offers = $quoteRequest->offers()
-            ->with(['providerProfile:id,company_name,slug,logo_path', 'listing:id,title,slug'])
+            ->with(['providerProfile:id,company_name,slug,logo_path', 'listing:id,title,slug', 'revisions'])
             ->get()
             ->map(fn (Offer $offer) => [
                 'id' => $offer->id,
                 'status' => $offer->effectiveStatus(),
                 'price' => $offer->price,
                 'includes' => $offer->includes ?? [],
+                'items' => $offer->items ?? [],
+                'deposit' => $offer->depositAmount(),
+                'deposit_paid' => $offer->deposit_paid_at !== null,
+                'changes' => OfferChanges::between($quoteRequest, $offer),
+                // The price before the latest change, to show the client how it moved.
+                'previous_price' => $offer->revisions->count() > 1 ? $offer->revisions->slice(-2, 1)->first()->price : null,
                 'message' => $offer->message,
                 'valid_until' => $offer->valid_until->format('d.m.Y'),
                 'valid_until_iso' => $offer->valid_until->toDateString(),

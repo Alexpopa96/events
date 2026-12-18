@@ -46,6 +46,8 @@ class ProviderRejected extends Notification implements ShouldQueue
                 'badge' => 'Cerere respinsă',
                 'greeting' => 'Salut, '.$notifiable->name.'!',
                 'lines' => $lines,
+                'actionText' => 'Vezi detaliile',
+                'actionUrl' => route('provider.pending'),
             ]);
     }
 }

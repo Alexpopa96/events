@@ -20,7 +20,7 @@ class ListingQueryScope
                 $q, $term, ['title', 'description', 'category.name', 'providerProfile.company_name', 'locality.name']
             ))
             ->when($filters->availableOn, fn (Builder $q, string $date) => $q->whereDoesntHave(
-                'providerProfile.availabilityBlocks', fn (Builder $q) => $q->whereDate('date', $date)
+                'availabilityBlocks', fn (Builder $q) => $q->whereDate('date', $date)
             ))
             ->when(! in_array('category', $except) ? $filters->categorySlugs : [], fn (Builder $q, array $slugs) => $q->whereHas(
                 'category', fn (Builder $q) => $q->whereIn('slug', $slugs)

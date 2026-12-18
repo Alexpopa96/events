@@ -29,7 +29,7 @@ class OfferAccepted extends Notification implements ShouldQueue
         return (new WebPushMessage)
             ->title('Oferta ta a fost acceptată')
             ->body($request->name.' a acceptat oferta ta pentru "'.$request->title.'"')
-            ->data(['url' => route('provider.offers.index')]);
+            ->data(['url' => route('provider.leads.offer.create', $this->offer->quote_request_id)]);
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -49,7 +49,7 @@ class OfferAccepted extends Notification implements ShouldQueue
                     'Contactează clientul cât mai repede ca să stabiliți detaliile.'.($request->phone ? ' Telefon: '.$request->phone.'.' : ''),
                 ],
                 'actionText' => 'Vezi oferta',
-                'actionUrl' => route('provider.offers.index'),
+                'actionUrl' => route('provider.leads.offer.create', $this->offer->quote_request_id),
             ]);
     }
 }

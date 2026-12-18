@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { useFavoriteState } from '@/Composables/useFavoriteState';
+import { adjustFavoritesCount } from '@/Composables/useFavoritesCount';
 import { useFavoriteFly } from '@/Composables/useFavoriteFly';
 
 export function useFavoriteToggle(listingSlug, initial, onToggled, imageUrl = null) {
@@ -15,8 +16,10 @@ export function useFavoriteToggle(listingSlug, initial, onToggled, imageUrl = nu
 
         const next = !isFavorited.value;
         const sourceEl = event?.currentTarget ?? null;
+        const delta = next ? 1 : -1;
         isFavorited.value = next;
         toggling.value = true;
+        adjustFavoritesCount(delta);
 
         router.post(route('listings.favorite', listingSlug), {}, {
             preserveScroll: true,
@@ -28,7 +31,10 @@ export function useFavoriteToggle(listingSlug, initial, onToggled, imageUrl = nu
                 onToggled?.(next);
             },
             onError: () => { isFavorited.value = !next; },
-            onFinish: () => { toggling.value = false; },
+            onFinish: () => {
+                toggling.value = false;
+                adjustFavoritesCount(-delta);
+            },
         });
     };
 

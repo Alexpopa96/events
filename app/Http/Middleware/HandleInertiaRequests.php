@@ -10,6 +10,7 @@ use App\Models\ProviderProfile;
 use App\Models\QuoteRequest;
 use App\Models\Review;
 use App\Support\Inbox;
+use App\Support\Planning\EventList;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -45,6 +46,8 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            'assistantEnabled' => filled(config('services.anthropic.key')),
+            'myEvents' => fn () => $user?->can('submit quote request') ? EventList::for($user) : null,
             'ziggy' => fn () => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),
@@ -89,6 +92,7 @@ class HandleInertiaRequests extends Middleware
                 'enabled' => $user->hasEmailTwoFactor(),
                 'email' => $user->email,
             ] : null,
+            'favoritesCount' => fn () => $user ? $user->favorites()->count() + $user->providerFavorites()->count() : 0,
             'unreadMessages' => fn () => $user ? Inbox::unreadCount($user) : 0,
             'unreadNotifications' => fn () => $user ? $user->unreadNotifications()->count() : 0,
             'adminBadges' => function () use ($user) {
@@ -131,7 +135,6 @@ class HandleInertiaRequests extends Middleware
                 $contactedIds = $profile->events()
                     ->where('type', 'quote_request_view')
                     ->pluck('quote_request_id');
-
 
                 return [
                     'company_name' => $profile->company_name,

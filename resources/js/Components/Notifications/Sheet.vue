@@ -34,9 +34,10 @@ watch(open, (isOpen) => isOpen && load());
 
 const visit = (item) => {
     if (item.url) open.value = false;
+    // With a link the destination opens fresh (also when it is the current page); without one, stay put.
     router.post(route('notifications.read', item.id), {}, {
-        preserveScroll: true,
-        preserveState: true,
+        preserveScroll: !item.url,
+        preserveState: !item.url,
         onSuccess: () => { item.read = true; },
     });
 };

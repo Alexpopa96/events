@@ -13,6 +13,7 @@ class AvailabilityBlock extends Model
 
     protected $fillable = [
         'provider_profile_id',
+        'listing_id',
         'date',
         'source',
         'offer_id',
@@ -29,6 +30,11 @@ class AvailabilityBlock extends Model
     public function providerProfile(): BelongsTo
     {
         return $this->belongsTo(ProviderProfile::class);
+    }
+
+    public function listing(): BelongsTo
+    {
+        return $this->belongsTo(Listing::class);
     }
 
     public function offer(): BelongsTo

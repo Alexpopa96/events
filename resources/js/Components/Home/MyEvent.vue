@@ -1,10 +1,9 @@
 <script setup>
-/* The top of a client's home: their event, what is left to find, and picks for it. */
+/* The top of a client's home: their event, the way into organising it, and picks for it. */
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import ListingCard from '@/Components/Listing/Card.vue';
-import { categoryIcon } from '@/Composables/useCategoryIcon';
-import { IconArrowRight, IconSparkle } from '@/icons';
+import { IconArrowRight, IconSparkle, IconCheckCircle } from '@/icons';
 
 const props = defineProps({
     personal: { type: Object, required: true },
@@ -12,14 +11,6 @@ const props = defineProps({
 });
 
 const event = computed(() => props.personal.event);
-
-const statuses = {
-    todo: { label: 'De căutat', tone: 'bg-ivt-paper-2 text-ivt-ink-soft' },
-    favorite: { label: 'La favorite', tone: 'bg-primary/10 text-primary' },
-    requested: { label: 'Ofertă cerută', tone: 'bg-ivt-blue/10 text-ivt-blue' },
-    talking: { label: 'În discuții', tone: 'bg-ivt-accent-bright/20 text-ivt-accent-ink' },
-    booked: { label: 'Rezolvat ✓', tone: 'bg-ivt-teal/10 text-ivt-teal' },
-};
 
 const solved = computed(() => props.personal.plan.filter((item) => item.status === 'booked').length);
 const listingsFor = (slug) => route('listings.index', { categories: [slug] });
@@ -57,37 +48,33 @@ const listingsFor = (slug) => route('listings.index', { categories: [slug] });
             </p>
         </section>
 
-        <section v-if="personal.plan.length">
-            <div class="mb-3 flex items-end justify-between gap-3">
-                <h2 class="font-display text-[22px] font-bold tracking-tight">Planul tău</h2>
-                <span class="text-[13px] font-semibold text-ivt-ink-faint">{{ solved }} din {{ personal.plan.length }} rezolvate</span>
-            </div>
-            <ul class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                <li v-for="item in personal.plan" :key="item.id">
-                    <Link :href="listingsFor(item.slug)" class="pressable flex items-center gap-3 rounded-3xl bg-white p-3 shadow-ivt-soft">
-                        <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                            <component :is="categoryIcon(item.slug)" class="h-5 w-5" />
-                        </span>
-                        <span class="min-w-0 flex-1 truncate text-[14px] font-bold">{{ item.name }}</span>
-                        <span class="flex-none rounded-full px-2.5 py-1 text-[11px] font-bold" :class="statuses[item.status].tone">{{ statuses[item.status].label }}</span>
-                    </Link>
-                </li>
-            </ul>
-        </section>
+        <Link :href="route('planning.checklist')" class="pressable group relative flex items-center gap-4 overflow-hidden rounded-[28px] bg-gradient-to-br from-primary-deep via-primary to-ivt-blue p-5 text-white shadow-glow-primary">
+            <span class="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+            <span class="relative flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25"><IconCheckCircle class="h-7 w-7" /></span>
+            <span class="relative min-w-0 flex-1">
+                <span class="block font-display text-[20px] font-bold leading-tight">Organizare</span>
+                <span class="mt-0.5 block text-[13px] text-white/80">{{ personal.plan.length ? `${solved} din ${personal.plan.length} servicii rezolvate` : 'Checklist, buget și invitați' }}</span>
+                <span v-if="personal.plan.length" class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-white/20">
+                    <span class="block h-full rounded-full bg-ivt-accent-bright transition-all" :style="{ width: Math.round((solved / personal.plan.length) * 100) + '%' }" />
+                </span>
+            </span>
+            <span class="relative flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white text-primary transition-transform group-hover:translate-x-0.5"><IconArrowRight class="h-5 w-5" /></span>
+        </Link>
 
         <section v-for="section in personal.sections" :key="section.slug">
             <div class="mb-3 flex items-end justify-between gap-3">
                 <h2 class="font-display text-[22px] font-bold tracking-tight">{{ section.name }} pentru tine</h2>
                 <Link :href="listingsFor(section.slug)" class="flex-none text-[13px] font-bold text-primary">Vezi toate →</Link>
             </div>
-            <div class="scroll-row">
+            <!-- A scrolling row clips what leaves it: the padding makes room for the hover lift and shadow. -->
+            <div class="scroll-row -mb-6 -mt-3 !pb-8 !pt-3">
                 <ListingCard
                     v-for="listing in section.listings"
                     :key="listing.id"
                     :listing="listing"
                     :favorited="favoriteListingIds.includes(listing.id)"
                     show-favorite
-                    class="w-[72%] max-w-[300px] flex-none"
+                    class="w-[54%] max-w-[220px] flex-none"
                 />
             </div>
         </section>

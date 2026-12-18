@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Administration\DatePromotions;
 use App\Http\Controllers\Administration\Invoices;
 use App\Http\Controllers\Administration\PlanRequests;
+use App\Http\Controllers\Administration\PlusOrders;
 use App\Http\Controllers\Administration\SubscriptionPlans;
 use App\Http\Controllers\Administration\Subscriptions;
 use Illuminate\Support\Facades\Route;
@@ -28,5 +30,9 @@ Route::middleware(['auth', 'can:view subscriptions'])
             Route::post('subscriptions/{subscription}/cancel', Subscriptions\Cancel::class)->name('subscriptions.cancel');
             Route::post('plan-requests/{planRequest}/confirm', PlanRequests\Confirm::class)->name('plan-requests.confirm');
             Route::post('plan-requests/{planRequest}/reject', PlanRequests\Reject::class)->name('plan-requests.reject');
+            Route::post('plus-orders/{plusOrder}/confirm', PlusOrders\Confirm::class)->name('plus-orders.confirm');
+            Route::post('plus-orders/{plusOrder}/reject', PlusOrders\Reject::class)->name('plus-orders.reject');
+            Route::post('date-promotions/{promotion}/confirm', DatePromotions\Confirm::class)->name('date-promotions.confirm');
+            Route::post('date-promotions/{promotion}/reject', DatePromotions\Reject::class)->name('date-promotions.reject');
         });
     });

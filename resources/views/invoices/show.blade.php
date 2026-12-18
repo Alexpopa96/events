@@ -155,7 +155,7 @@
                 <tr>
                     <td>1</td>
                     <td>
-                        <strong>Abonament{{ $plan ? ' — plan '.$plan : '' }}</strong>
+                        <strong>{{ $invoice->description ?? 'Abonament'.($plan ? ' — plan '.$plan : '') }}</strong>
                         @if ($period)
                             <small>Perioada {{ $period }}</small>
                         @endif

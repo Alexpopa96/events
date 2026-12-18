@@ -84,7 +84,7 @@ const badge = (count) => (count > 99 ? '99+' : count);
     <div class="h-[var(--tabbar-h)] lg:hidden" aria-hidden="true" />
 
     <nav
-        class="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md font-invita lg:hidden"
+        class="app-tabbar fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md font-invita lg:hidden"
         aria-label="Navigare principală"
     >
         <div class="glass grid h-16 grid-cols-5 items-center rounded-[26px] px-1.5 shadow-[0_18px_40px_-18px_rgba(11,16,32,0.45)] ring-1 ring-ivt-ink/[0.06]">

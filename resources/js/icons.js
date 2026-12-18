@@ -129,6 +129,8 @@ import {
     ViewOffIcon,
     VolumeHighIcon,
     Wallet01Icon,
+    ArrowExpand01Icon,
+    ArrowShrink01Icon,
 } from '@hugeicons/core-free-icons';
 
 const make = (icon, { strokeWidth = 1.7, filled = false } = {}) => {
@@ -236,6 +238,8 @@ export const IconMusicNote = make(MusicNote01Icon);
 export const IconNote = make(Note01Icon);
 export const IconPaintBrush = make(PaintBrush01Icon);
 export const IconPaperPlaneTilt = make(SentIcon);
+export const IconExpand = make(ArrowExpand01Icon);
+export const IconShrink = make(ArrowShrink01Icon);
 export const IconPencil = make(PencilIcon);
 export const IconPencilSimple = make(PencilEdit02Icon);
 export const IconPhone = make(Call02Icon);

@@ -5,11 +5,14 @@ namespace App\Support\Personalization;
 use App\Models\Category;
 use App\Models\ClientEvent;
 use App\Models\Conversation;
+use App\Models\DatePromotion;
 use App\Models\EventType;
 use App\Models\Listing;
 use App\Models\Offer;
 use App\Models\User;
 use App\Support\Listings\ListingCardData;
+use App\Support\Planning\PlanningEvent;
+use App\Support\PromotionStats;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -18,7 +21,7 @@ class ClientHome
 {
     public static function for(User $user): array
     {
-        $event = $user->clientEvent;
+        $event = PlanningEvent::for($user);
 
         if (! $event) {
             return ['completed' => false, 'event' => null, 'plan' => [], 'sections' => []];
@@ -59,10 +62,10 @@ class ClientHome
             ->where('is_active', true)
             ->orderBy('position')
             ->get()
-            ->map(function (Category $category) use ($user) {
+            ->map(function (Category $category) use ($user, $event) {
                 $ids = [$category->id, ...$category->children->pluck('id')];
                 $inCategory = fn (Builder $listing) => $listing->whereIn('category_id', $ids);
-                $requests = $user->quoteRequests()->whereIn('category_id', $ids)->where('status', '!=', 'rejected');
+                $requests = $user->quoteRequests()->where('client_event_id', $event->id)->whereIn('category_id', $ids)->where('status', '!=', 'rejected');
 
                 return [
                     'id' => $category->id,
@@ -89,15 +92,27 @@ class ClientHome
                 $query = ListingCardData::withRelations(Listing::query()->publiclyVisible())
                     ->whereIn('category_id', $ids);
 
+                $day = $event->upcomingDay();
+
+                if ($day) {
+                    DatePromotion::boost($query, $day, array_filter([$event->county_id]));
+                }
+
+                $listings = Recommendations::order(Recommendations::nearby($query, $event), $event)->take(6)->get()
+                    ->map(fn (Listing $listing) => ListingCardData::from($listing, $day));
+
                 return [
                     'name' => $item['name'],
                     'slug' => $item['slug'],
-                    'listings' => Recommendations::order($query, $event)->take(6)->get()->map(ListingCardData::from(...)),
+                    'listings' => $listings,
                 ];
             })
             ->filter(fn (array $section) => $section['listings']->isNotEmpty())
             ->take(3)
             ->values()
+            ->each(fn (array $section) => PromotionStats::shown(
+                request(), $section['listings']->whereNotNull('promoted_date')->pluck('id'), $event->upcomingDay()
+            ))
             ->all();
     }
 }

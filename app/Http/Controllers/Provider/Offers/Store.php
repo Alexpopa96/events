@@ -9,6 +9,7 @@ use App\Notifications\OfferReceived;
 use App\Support\Offers\OfferData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A provider sends (or, called again, edits) their one offer for a lead.
@@ -27,19 +28,25 @@ class Store extends Controller
 
         // Only requests in the provider's category and area; one already answered stays editable.
         abort_unless($existing || QuoteRequest::visibleTo($profile)->whereKey($lead->id)->exists(), 404);
-        abort_if($existing && ! in_array($existing->status, Offer::OPEN_STATUSES, true), 403, 'Această ofertă nu mai poate fi modificată.');
+        abort_if($existing && ! $existing->isEditable(), 403, 'Această ofertă nu mai poate fi modificată.');
 
         $data = OfferData::validate($request, $lead, $profile);
+        // To the client, an offer sent again after being withdrawn is a new one, not an edit.
+        $updated = $existing && $existing->status !== Offer::WITHDRAWN;
 
-        $offer = Offer::updateOrCreate(
-            ['quote_request_id' => $lead->id, 'provider_profile_id' => $profile->id],
-            [...$data, 'status' => Offer::SENT, 'viewed_at' => null, 'responded_at' => null]
-        );
+        [$offer, $revision] = DB::transaction(function () use ($lead, $profile, $data) {
+            $offer = Offer::updateOrCreate(
+                ['quote_request_id' => $lead->id, 'provider_profile_id' => $profile->id],
+                [...$data, 'status' => Offer::SENT, 'viewed_at' => null, 'responded_at' => null]
+            );
+
+            return [$offer, $offer->recordRevision()];
+        });
 
         if ($lead->user_id) {
-            $lead->user->notify(new OfferReceived($offer->load(['quoteRequest', 'providerProfile']), updated: (bool) $existing));
+            $lead->user->notify(new OfferReceived($offer->load(['quoteRequest', 'providerProfile']), updated: $updated, revision: $revision));
         }
 
-        return back()->with('success', ['message' => $existing ? 'Oferta a fost actualizată.' : 'Oferta a fost trimisă.']);
+        return back()->with('success', ['message' => $updated ? 'Oferta a fost actualizată.' : 'Oferta a fost trimisă.']);
     }
 }

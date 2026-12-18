@@ -28,6 +28,9 @@ Route::middleware(['web', 'guest'])->group(function () {
         ->name('auth.google.redirect');
     Route::get('/auth/google/callback', [GoogleController::class, 'callback'])
         ->name('auth.google.callback');
+    Route::get('/auth/google/app-login', [GoogleController::class, 'appLogin'])
+        ->middleware('throttle:10,1')
+        ->name('auth.google.app-login');
 });
 
 Route::middleware(['web', 'auth'])->group(function () {

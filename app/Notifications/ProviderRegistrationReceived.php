@@ -38,6 +38,8 @@ class ProviderRegistrationReceived extends Notification implements ShouldQueue
                     'Contul tău este în curs de validare de către echipa noastră. Vei primi un email imediat ce firma ta este aprobată.',
                     'Îți mulțumim pentru răbdare!',
                 ],
+                'actionText' => 'Vezi starea contului',
+                'actionUrl' => route('provider.pending'),
             ]);
     }
 }

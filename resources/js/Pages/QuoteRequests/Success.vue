@@ -333,7 +333,7 @@ const confetti = [
                             <span class="pointer-events-none absolute -bottom-16 right-10 h-40 w-40 rounded-full bg-primary-bright/50 blur-2xl" />
                             <div class="relative">
                                 <p class="text-[12px] font-bold uppercase tracking-[0.1em] text-white/75">{{ currentService ? currentService.category : (isPackage ? `Pachet · ${services.length} servicii` : quoteRequest.category) }}</p>
-                                <h2 class="mt-1.5 break-words font-display text-[26px] !font-extrabold leading-tight sm:text-[30px]">{{ quoteRequest.title }}</h2>
+                                <h2 class="mt-1.5 break-words font-display text-[26px] !font-extrabold leading-tight text-white sm:text-[30px]">{{ quoteRequest.title }}</h2>
                                 <div class="mt-4 flex flex-wrap gap-2">
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold ring-1 ring-white/20"><IconCalendarDays class="h-4 w-4" /> {{ eventTypeLabel }} · {{ quoteRequest.event_date || 'Dată flexibilă' }}</span>
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[13px] font-semibold ring-1 ring-white/20"><IconMapPin class="h-4 w-4" /> {{ locationLabel }}</span>

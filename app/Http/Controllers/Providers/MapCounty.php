@@ -52,20 +52,6 @@ class MapCounty extends Controller
             ->map(fn ($row) => ['name' => $row->name, 'count' => (int) $row->total])
             ->values();
 
-        $pins = (clone $listings)->reorder()->toBase()
-            ->join('provider_profiles', 'provider_profiles.id', '=', 'listings.provider_profile_id')
-            ->join('localities', 'localities.id', '=', 'provider_profiles.locality_id')
-            ->where('localities.county_id', $county->id)
-            ->whereNotNull('localities.latitude')
-            ->whereNotNull('localities.longitude')
-            ->select('localities.name', 'localities.latitude', 'localities.longitude', DB::raw('count(distinct provider_profiles.id) as total'))
-            ->groupBy('localities.id', 'localities.name', 'localities.latitude', 'localities.longitude')
-            ->orderByDesc('total')
-            ->limit(40)
-            ->get()
-            ->map(fn ($row) => ['name' => $row->name, 'lat' => (float) $row->latitude, 'lon' => (float) $row->longitude, 'count' => (int) $row->total])
-            ->values();
-
         $providers = ProviderProfile::query()
             ->whereIn('id', $providerIds)
             ->with(['county:id,name', 'locality:id,name', 'listings' => fn ($query) => $query->publiclyVisible()->with('category:id,name,slug')])
@@ -96,7 +82,6 @@ class MapCounty extends Controller
             'county' => ['id' => $county->id, 'name' => $county->name],
             'total' => $total,
             'localities' => $localities,
-            'pins' => $pins,
             'categories' => $byCategory->map(fn ($count, $id) => ['name' => $categoryNames[$id] ?? '–', 'count' => (int) $count])->values(),
             'listings' => $providers,
         ]);

@@ -8,11 +8,17 @@
 
 html {
     scroll-behavior: smooth;
-    /* Reserve the scrollbar's space so pages with and without a vertical
-       scrollbar keep the same width and don't shift sideways on navigation. */
-    scrollbar-gutter: stable;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+}
+
+/* Reserve the scrollbar's space so pages with and without a vertical
+   scrollbar keep the same width on navigation. Desktop only: on phones it
+   shows up as a white strip on the right edge. */
+@media (min-width: 1024px) and (hover: hover) {
+    html {
+        scrollbar-gutter: stable;
+    }
 }
 
 /* Space taken by the floating mobile tab bar (MobileTabBar.vue); fixed and
@@ -27,10 +33,19 @@ html {
     }
 }
 
+/* In the iOS app, while typing: the tab bar makes room for the keyboard. */
+html.keyboard-open {
+    --tabbar-h: 0px;
+}
+
+html.keyboard-open .app-tabbar {
+    display: none;
+}
+
 /* Smaller text on phones; postcss.config.js multiplies every font-size by this. */
 @media (max-width: 639px) {
     :root {
-        --fs-scale: 0.82;
+        --fs-scale: 0.96;
     }
 }
 
@@ -397,7 +412,17 @@ html {
 
 /* An open conversation on phones draws its own header (Messages/Inbox.vue). */
 @media (max-width: 1023px) {
-    body.chat-open header.safe-top {
+    body.chat-open header.safe-top,
+    body.chat-open header.chat-aside {
         display: none;
+    }
+}
+
+/* iOS zooms the whole page when a focused field has text under 16px. */
+@supports (-webkit-touch-callout: none) {
+    input:not([class*='text-lg']):not([class*='text-xl']):not([class*='text-2xl']):not([class*='text-3xl']):not([class*='text-4xl']),
+    textarea,
+    select {
+        font-size: max(16px, 1em) !important; /* max() keeps the phone font scale off it */
     }
 }

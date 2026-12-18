@@ -46,6 +46,8 @@ class QuoteRequestRejected extends Notification implements ShouldQueue
                 'badge' => 'Cerere respinsă',
                 'greeting' => 'Salut, '.$notifiable->name.'!',
                 'lines' => $lines,
+                'actionText' => 'Vezi cererea',
+                'actionUrl' => route('quote-requests.show', $this->quoteRequest->id),
             ]);
     }
 }

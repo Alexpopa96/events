@@ -7,6 +7,7 @@ const props = defineProps({
     error: { type: String, default: '' },
     disabled: Boolean,
     autofocus: Boolean,
+    glass: Boolean,
 });
 
 const emit = defineEmits(['update:modelValue', 'complete']);
@@ -108,8 +109,8 @@ defineExpose({ focus: () => focusAt(0) });
                 :autofocus="autofocus && index === 0"
                 :disabled="disabled"
                 :aria-label="`Cifra ${index + 1} din ${length}`"
-                class="h-14 w-11 rounded-xl border border-ivt-line bg-white text-center font-mono text-2xl font-semibold text-primary focus:border-ivt-blue focus:outline-none focus:ring-2 focus:ring-ivt-blue/20 disabled:opacity-60 sm:h-16 sm:w-12"
-                :class="{ 'border-danger-400 focus:border-danger-400 focus:ring-danger-400/20': error }"
+                class="h-14 w-11 rounded-xl border border-ivt-line bg-white text-center font-mono text-2xl font-semibold text-primary focus:border-ivt-blue focus:outline-none focus:ring-2 focus:ring-ivt-blue/20 disabled:opacity-60 sm:h-16 sm:w-12 max-sm:h-16 max-sm:rounded-2xl"
+                :class="{ 'max-sm:!border-transparent max-sm:shadow-[0_10px_30px_-12px_rgba(20,0,80,0.5)] max-sm:focus:ring-4 max-sm:focus:ring-white/30': glass, 'border-danger-400 focus:border-danger-400 focus:ring-danger-400/20': error }"
                 @input="onInput(index, $event)"
                 @keydown="onKeydown(index, $event)"
                 @paste="onPaste(index, $event)"
@@ -117,6 +118,6 @@ defineExpose({ focus: () => focusAt(0) });
             />
         </div>
 
-        <p v-if="error" class="mt-2 px-1 text-center text-sm text-danger-600">{{ error }}</p>
+        <p v-if="error" class="mt-2 px-1 text-center text-sm text-danger-600" :class="{ 'max-sm:mx-auto max-sm:w-fit max-sm:rounded-lg max-sm:bg-white/90 max-sm:px-3 max-sm:py-1': glass }">{{ error }}</p>
     </div>
 </template>

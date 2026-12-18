@@ -84,6 +84,55 @@ class CategoryLandingSeo
     }
 
     /**
+     * Questions people ask before booking, answered from the real numbers on the page.
+     * Shown on the page and mirrored in FAQPage JSON-LD (the two must match).
+     *
+     * @return array<int, array{q: string, a: string}>
+     */
+    public function faq(Landing $landing, array $stats): array
+    {
+        $n = $stats['listingsCount'];
+
+        if ($n === 0) {
+            return [];
+        }
+
+        $heading = $landing->heading();
+        $faq = [];
+
+        $faq[] = [
+            'q' => "Câți furnizori găsesc pentru {$heading}?",
+            'a' => 'Pe EventsHub poți compara '.self::count($n, 'furnizor', 'furnizori')." pentru {$heading}, cu portofolii, prețuri și recenzii.",
+        ];
+
+        $faq[] = [
+            'q' => "Cât costă {$heading}?",
+            'a' => $stats['minPrice']
+                ? 'Prețurile pornesc de la '.number_format($stats['minPrice'], 0, ',', '.').' RON și diferă în funcție de pachet, durată și data evenimentului. Cere oferte gratuite ca să compari prețurile exacte.'
+                : 'Prețul depinde de pachet, durată și data evenimentului, iar mulți furnizori oferă preț la cerere. Cere oferte gratuite ca să compari variantele.',
+        ];
+
+        if ($stats['avgRating'] && $stats['reviewsCount']) {
+            $faq[] = [
+                'q' => 'Cât de bine sunt evaluați furnizorii?',
+                'a' => "Ratingul mediu este {$stats['avgRating']}/5, calculat din ".self::count($stats['reviewsCount'], 'recenzie verificată', 'recenzii verificate').' lăsate de clienți.',
+            ];
+        }
+
+        $faq[] = [
+            'q' => 'Cum primesc oferte de la furnizori?',
+            'a' => 'Completezi o cerere de ofertă gratuită cu data și detaliile evenimentului, iar furnizorii disponibili îți trimit oferte. Poți și să le scrii direct, din pagina fiecărui anunț.',
+        ];
+
+        $faq[] = [
+            'q' => 'Cum verific dacă furnizorul este disponibil la data mea?',
+            'a' => 'Pe anunțurile cu calendar activ vezi zilele deja rezervate. Pentru confirmare, cere o ofertă pentru data evenimentului.',
+        ];
+
+        return $faq;
+    }
+
+    /**
      * Groups of internal links to related landing pages, so crawlers (and people)
      * can reach every indexable combination.
      *
@@ -169,11 +218,20 @@ class CategoryLandingSeo
         }
 
         $items = collect($listings->items());
+        $faq = $this->faq($landing, $stats);
 
         return Seo::make($title, $description, $canonical)
             ->noindex($hasFilters || ! self::indexable($landing, $stats))
             ->image($items->firstWhere('cover_url')['cover_url'] ?? null)
             ->breadcrumbs($landing->breadcrumbs())
+            ->jsonLd($faq ? [
+                '@type' => 'FAQPage',
+                'mainEntity' => array_map(fn (array $item) => [
+                    '@type' => 'Question',
+                    'name' => $item['q'],
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $item['a']],
+                ], $faq),
+            ] : null)
             ->jsonLd($items->isEmpty() ? null : [
                 '@type' => 'ItemList',
                 'name' => trim("{$landing->subject()} {$landing->placeName()}"),

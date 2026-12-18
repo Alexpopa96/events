@@ -338,22 +338,6 @@ const view = ref({ x: 0, y: 0, w: W, h: H });
 const zoom = computed(() => W / view.value.w);
 // Text grows more slowly than the map, so it stays readable at every zoom.
 const zoomRoot = computed(() => Math.sqrt(zoom.value));
-
-/* ---------- pins: towns of the picked county, placed by their GPS coordinates ---------- */
-// The map is a plain (equirectangular) picture of Romania, so latitude/longitude map linearly onto it.
-const GEO = { lon0: 20.26, lon1: 29.69, lat0: 43.62, lat1: 48.27 };
-const project = (lat, lon) => ({
-    x: ((lon - GEO.lon0) / (GEO.lon1 - GEO.lon0)) * romania.width,
-    y: ((GEO.lat1 - lat) / (GEO.lat1 - GEO.lat0)) * romania.height,
-});
-const pins = computed(() => {
-    if (!picked.value || comparing.value || !preview.value?.pins) return [];
-    const max = Math.max(...preview.value.pins.map((pin) => pin.count), 1);
-
-    return preview.value.pins.map((pin) => ({ ...pin, ...project(pin.lat, pin.lon), weight: pin.count / max }));
-});
-const pinHref = (pin) => route(T.listRoute, { county_ids: [picked.value], q: pin.name });
-const openPin = (pin) => router.get(pinHref(pin));
 const viewBox = computed(() => `${view.value.x} ${view.value.y} ${view.value.w} ${view.value.h}`);
 
 const clampView = ({ x, y, w }) => {
@@ -611,7 +595,7 @@ onBeforeUnmount(() => {
                 </div>
             </div>
 
-            <section class="hidden lg:block relative z-30 pb-8 pt-8 lg:pb-10 lg:pt-10">
+            <section class="hidden lg:block relative z-30 pb-5 pt-4 lg:pb-6 lg:pt-4">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                     <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
                     <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
@@ -631,13 +615,14 @@ onBeforeUnmount(() => {
                         <span class="text-ivt-ink-soft">Hartă</span>
                     </nav>
 
-                    <div class="mt-8 lg:mt-10">
+                    <div class="mt-4 grid items-end gap-x-10 gap-y-4 lg:grid-cols-[1fr_auto]">
+                      <div>
                         <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 py-1 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
                             <span class="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">{{ total }}</span>
                             {{ T.many }} active în {{ countiesWithListings }} din {{ counties.length }} județe
                         </p>
 
-                        <h1 class="mt-6 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                        <h1 class="mt-3 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                             Găsește furnizori
                             <span class="relative whitespace-nowrap">
                                 <span class="text-gradient">aproape de tine.</span>
@@ -647,12 +632,13 @@ onBeforeUnmount(() => {
                             </span>
                         </h1>
 
-                        <p class="mt-6 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p class="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-ivt-ink-soft">
                             Fiecare județ, colorat după câte oferte are. Caută direct localitatea evenimentului sau explorează harta de mai jos.
                         </p>
+                      </div>
 
                         <form
-                            class="ring-gradient relative z-20 mt-9 grid max-w-[560px] gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]"
+                            class="ring-gradient relative z-20 grid w-[520px] max-w-full gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]"
                             @submit.prevent="goToCounty"
                         >
                             <SearchModalField
@@ -808,7 +794,7 @@ onBeforeUnmount(() => {
                                 class="h-auto w-full select-none drop-shadow-[0_18px_30px_rgba(11,16,32,0.12)]"
                                 :style="{ touchAction: zoom > 1.02 ? 'none' : 'pan-x pan-y' }"
                                 role="img"
-                                aria-label="Harta României cu numărul de anunțuri pe județ"
+                                :aria-label="`Harta României cu numărul de ${T.many} pe județ`"
                                 @wheel="onWheel"
                                 @pointerdown="onPointerDown"
                                 @pointermove="onPointerMove"
@@ -876,16 +862,6 @@ onBeforeUnmount(() => {
                                     stroke-linejoin="round"
                                     class="pointer-events-none"
                                 />
-
-                                <!-- Pins: one per town of the picked county, bigger where there is more. -->
-                                <g :style="{ '--zs': zoomRoot }" font-family="Inter, sans-serif">
-                                    <g v-for="pin in pins" :key="pin.name" class="cursor-pointer" :transform="`translate(${pin.x} ${pin.y})`" role="link" :aria-label="`${pin.name}: ${pin.count}`" @click.stop="openPin(pin)" @pointerdown.stop @touchstart.stop>
-                                        <title>{{ pin.name }} · {{ pin.count }}</title>
-                                        <circle :r="(11 + pin.weight * 7) / zoomRoot" fill="#fff" fill-opacity="0.95" stroke="none" />
-                                        <circle :r="(7 + pin.weight * 6) / zoomRoot" :fill="primary.DEFAULT" />
-                                        <text v-if="zoom >= 2.5" class="pointer-events-none [font-size:calc(10px/var(--zs))]" text-anchor="middle" :y="-(16 + pin.weight * 8) / zoomRoot" font-weight="600" :fill="ivt.ink" stroke="#fff" :stroke-width="3 / zoomRoot" stroke-linejoin="round" paint-order="stroke">{{ pin.name }}</text>
-                                    </g>
-                                </g>
 
                                 <g class="pointer-events-none" text-anchor="middle" font-weight="700" font-family="Inter, sans-serif" :style="{ '--zs': zoomRoot }">
                                     <!-- The number of each county; sizes and offsets shrink with the zoom so they never pile up. -->

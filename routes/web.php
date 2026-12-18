@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Planning\PlanningEvent;
 use App\Http\Controllers\Impersonate;
 use App\Http\Middleware\KeepStaffOutOfClientPages;
 use App\Support\Listings\ListingCardData;
@@ -101,7 +102,7 @@ if (! function_exists('homepageProps')) {
 function homepageProps(): array
 {
     $user = auth()->user();
-    $event = $user?->hasRole('client') ? $user->clientEvent : null;
+    $event = $user?->hasRole('client') ? PlanningEvent::for($user) : null;
 
     $listings = ListingCardData::withRelations(Listing::query()->publiclyVisible())
         ->when(
@@ -209,6 +210,8 @@ Route::post('/exitimpersonate', [Impersonate::class, 'exitImpersonate'])->middle
 //    })->name('dashboard');
 //});
 
+Route::get('oferte/{offer}/pdf', \App\Http\Controllers\Offers\Pdf::class)->middleware('auth')->name('offers.pdf');
+
 require __DIR__.'/app/permissions.php';
 require __DIR__.'/app/users.php';
 require __DIR__.'/app/roles.php';
@@ -227,5 +230,9 @@ require __DIR__.'/app/client_auth.php';
 require __DIR__.'/app/two_factor.php';
 Route::middleware(KeepStaffOutOfClientPages::class)->group(__DIR__.'/app/listings.php');
 require __DIR__.'/app/push-subscriptions.php';
+require __DIR__.'/app/promotion-reminders.php';
 require __DIR__.'/app/search.php';
 require __DIR__.'/app/seo.php';
+require __DIR__.'/app/articles.php';
+require __DIR__.'/app/planning.php';
+require __DIR__.'/app/invitation-shop.php';

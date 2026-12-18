@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import { IconCurrency, IconInfo, IconPlus, IconX } from '@/icons';
 import { fieldClass, fieldErrorClass } from '@/Composables/useFieldClasses';
 import Field from '@/Components/Provider/Field.vue';
+import DepositFields from '@/Components/Provider/DepositFields.vue';
 
 const props = defineProps({
     form: Object,
@@ -95,6 +96,8 @@ const iconWrapClass = 'w-7 h-7 rounded-full bg-ivt-paper-2 text-primary flex ite
                     Anunțul va afișa „Preț la cerere”, iar clienții te vor putea contacta direct pentru a primi o ofertă personalizată.
                 </p>
             </div>
+
+            <DepositFields :form="form" hint="Clienții îl văd pe anunț, lângă preț." />
 
             <Field label="Ce include prețul" for="benefit-draft" optional hint="Scrie un beneficiu și apasă Enter — ex. „Album foto printat”, „2 fotografi”, „Editare inclusă”.">
                 <div

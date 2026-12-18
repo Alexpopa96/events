@@ -40,7 +40,7 @@ const unread = computed(() => (props.conversations ?? []).filter((conversation) 
                 {{ unread === 1 ? 'conversație necitită' : 'conversații necitite' }} · {{ total }} în total
             </p>
 
-            <h1 class="mt-4 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[40px]">
+            <h1 class="mt-3 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                 Vorbește direct cu furnizorii,
                 <span class="relative whitespace-nowrap">
                     <span class="text-gradient">fără intermediari.</span>

@@ -21,6 +21,8 @@ const props = defineProps({
     placeholder: { type: String, default: '' },
     // Only bold, italic, underline and lists (client-facing forms).
     compact: { type: Boolean, default: false },
+    // Adds H2/H3 buttons, for long-form content such as guides.
+    headings: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -55,6 +57,10 @@ onBeforeUnmount(() => {
 });
 
 const buttons = [
+    ...(props.headings ? [
+        { key: 'h2', label: 'H2', title: 'Titlu secțiune', run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(), active: (e) => e.isActive('heading', { level: 2 }) },
+        { key: 'h3', label: 'H3', title: 'Subtitlu', run: (e) => e.chain().focus().toggleHeading({ level: 3 }).run(), active: (e) => e.isActive('heading', { level: 3 }) },
+    ] : []),
     { key: 'bold', icon: IconTextBold, title: 'Bold', run: (e) => e.chain().focus().toggleBold().run(), active: (e) => e.isActive('bold') },
     { key: 'italic', icon: IconTextItalic, title: 'Italic', run: (e) => e.chain().focus().toggleItalic().run(), active: (e) => e.isActive('italic') },
     { key: 'underline', icon: IconTextUnderline, title: 'Subliniat', run: (e) => e.chain().focus().toggleUnderline().run(), active: (e) => e.isActive('underline') },
@@ -80,7 +86,8 @@ const visibleButtons = props.compact ? buttons.filter((b) => !b.key.startsWith('
                 class="flex items-center justify-center w-8 h-8 rounded-lg transition-colors duration-150"
                 :class="button.active(editor) ? 'bg-ivt-paper-2 text-primary' : 'text-ivt-ink-soft hover:bg-ivt-paper hover:text-ivt-ink'"
             >
-                <component :is="button.icon" class="w-4 h-4" />
+                <span v-if="button.label" class="text-[12px] font-bold">{{ button.label }}</span>
+                <component :is="button.icon" v-else class="w-4 h-4" />
             </button>
         </div>
         <EditorContent :editor="editor" class="px-4 py-3" />

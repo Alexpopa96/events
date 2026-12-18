@@ -30,7 +30,7 @@ class OfferDeclined extends Notification implements ShouldQueue
         return (new WebPushMessage)
             ->title($this->chosenAnother ? 'Clientul a ales altă ofertă' : 'Oferta ta a fost refuzată')
             ->body('Pentru "'.$title.'"')
-            ->data(['url' => route('provider.offers.index')]);
+            ->data(['url' => route('provider.leads.offer.create', $this->offer->quote_request_id)]);
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -55,7 +55,7 @@ class OfferDeclined extends Notification implements ShouldQueue
                 'greeting' => 'Salut, '.$notifiable->name.'!',
                 'lines' => $lines,
                 'actionText' => 'Vezi ofertele mele',
-                'actionUrl' => route('provider.offers.index'),
+                'actionUrl' => route('provider.leads.offer.create', $this->offer->quote_request_id),
             ]);
     }
 }

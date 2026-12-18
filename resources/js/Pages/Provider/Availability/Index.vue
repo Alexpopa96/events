@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { IconCaretLeft, IconCaretRight, IconBriefcase, IconProhibit, IconCalendarDays, IconCheckCircle, IconTrash, IconX } from '@/icons';
 import ProviderLayout from '@/Layouts/ProviderLayout.vue';
@@ -7,10 +7,14 @@ import ConfirmDialog from '@/Components/ConfirmDialog.vue';
 import Card from '@/Components/Provider/Ui/Card.vue';
 import Button from '@/Components/Provider/Ui/Button.vue';
 import EmptyState from '@/Components/Provider/Ui/EmptyState.vue';
+import PromoteDay from '@/Components/Provider/PromoteDay.vue';
 import { fieldClass } from '@/Composables/useFieldClasses';
 
 const props = defineProps({
+    listings: Array,
+    selectedListingId: Number,
     blocks: Array,
+    promotion: Object,
 });
 
 const MONTHS = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
@@ -77,6 +81,22 @@ const rangeMode = ref(false);
 const anchor = ref(null);
 const note = ref('');
 const busy = ref(false);
+const allListings = ref(false);            // apply blocking / unblocking to every service
+
+// Arriving from a listing's edit page, its card may be off screen.
+const rail = ref(null);
+onMounted(() => {
+    const active = rail.value?.querySelector('[aria-pressed="true"]');
+    if (active) rail.value.scrollLeft = active.offsetLeft - rail.value.offsetLeft - 4;
+});
+
+const showListing = (id) => {
+    if (id === props.selectedListingId) return;
+    router.get(route('provider.availability.index'), { listing: id }, { preserveState: true, preserveScroll: true, replace: true });
+};
+
+// A selection belongs to the calendar it was made on.
+watch(() => props.selectedListingId, () => { clearSelection(); allListings.value = false; });
 
 const hasSelection = computed(() => selected.value.size || selectedBlocked.value.size);
 
@@ -158,7 +178,11 @@ const selectAllBlockedInMonth = () => { selectedBlocked.value = new Set(manualBl
 const blockSelected = () => {
     if (!selected.value.size || busy.value) return;
     busy.value = true;
-    router.post(route('provider.availability.store'), { dates: [...selected.value].sort(), note: note.value.trim() || null }, {
+    router.post(route('provider.availability.store'), {
+        listing_ids: allListings.value ? props.listings.map((listing) => listing.id) : [props.selectedListingId],
+        dates: [...selected.value].sort(),
+        note: note.value.trim() || null,
+    }, {
         preserveScroll: true,
         onSuccess: () => { selected.value = new Set(); note.value = ''; anchor.value = null; },
         onFinish: () => { busy.value = false; },
@@ -169,7 +193,7 @@ const releaseSelected = () => {
     if (!selectedBlocked.value.size || busy.value) return;
     busy.value = true;
     router.delete(route('provider.availability.bulk-destroy'), {
-        data: { ids: [...selectedBlocked.value] },
+        data: { ids: [...selectedBlocked.value], all_listings: allListings.value },
         preserveScroll: true,
         onSuccess: () => { selectedBlocked.value = new Set(); },
         onFinish: () => { busy.value = false; },
@@ -219,7 +243,43 @@ const cellClass = (cell) => {
 
 <template>
     <ProviderLayout title="Calendar disponibilitate">
-        <div class="grid items-start gap-5 lg:grid-cols-[21.5rem_1fr]">
+        <Card v-if="!listings.length">
+            <EmptyState title="Niciun serviciu activ" description="Fiecare anunț are calendarul lui. Apare aici după ce este aprobat și activ." :icon="IconCalendarDays" class="!border-0" />
+        </Card>
+
+        <section v-if="listings.length" class="mb-5" aria-labelledby="calendar-services">
+            <div class="mb-2 flex items-baseline justify-between gap-3">
+                <h2 id="calendar-services" class="text-sm font-semibold text-ivt-ink">Calendarul serviciului</h2>
+                <p class="text-xs text-ivt-ink-faint">{{ listings.length }} {{ listings.length === 1 ? 'serviciu' : 'servicii' }}</p>
+            </div>
+            <div ref="rail" class="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 pt-1">
+                <button
+                    v-for="listing in listings"
+                    :key="listing.id"
+                    type="button"
+                    :aria-pressed="listing.id === selectedListingId"
+                    class="group flex w-72 flex-none snap-start items-center gap-3 rounded-2xl border p-2.5 pr-3.5 text-left shadow-sm transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    :class="listing.id === selectedListingId ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-ivt-line bg-white hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md'"
+                    @click="showListing(listing.id)"
+                >
+                    <span class="flex h-14 w-14 flex-none items-center justify-center overflow-hidden rounded-xl bg-primary/10 text-primary">
+                        <img v-if="listing.cover_url" :src="listing.cover_url" alt="" loading="lazy" class="h-full w-full object-cover" />
+                        <IconCalendarDays v-else class="h-6 w-6" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="block truncate text-sm font-semibold text-ivt-ink" :title="listing.title">{{ listing.title }}</span>
+                        <span class="block truncate text-xs text-ivt-ink-soft">{{ listing.category }}</span>
+                        <span class="mt-1 flex items-center gap-1.5 text-[11px] font-semibold" :class="listing.busy_days ? 'text-primary' : 'text-success-600'">
+                            <span class="h-1.5 w-1.5 rounded-full bg-current" />
+                            {{ listing.busy_days ? `${listing.busy_days} ${listing.busy_days === 1 ? 'zi ocupată' : 'zile ocupate'}` : 'Liber' }}
+                        </span>
+                    </span>
+                    <IconCheckCircle class="h-5 w-5 flex-none text-primary transition-opacity" :class="listing.id === selectedListingId ? 'opacity-100' : 'opacity-0'" />
+                </button>
+            </div>
+        </section>
+
+        <div v-if="listings.length" class="grid items-start gap-5 lg:grid-cols-[21.5rem_1fr]">
             <!-- Calendar -->
             <Card padded class="lg:sticky lg:top-20">
                 <div class="mb-3 flex items-center justify-between gap-2">
@@ -303,6 +363,11 @@ const cellClass = (cell) => {
                             </div>
                         </div>
 
+                        <label v-if="listings.length > 1" class="mt-4 flex cursor-pointer items-center gap-2.5 text-sm text-ivt-ink">
+                            <input v-model="allListings" type="checkbox" class="h-5 w-5 flex-none rounded border-ivt-line text-primary focus:ring-primary" />
+                            Aplică la toate serviciile
+                        </label>
+
                         <div class="mt-4 flex flex-wrap gap-2">
                             <Button v-if="selected.size" :loading="busy" @click="blockSelected"><IconProhibit class="h-4 w-4" /> Blochează</Button>
                             <Button v-if="selectedBlocked.size" variant="outline" :loading="busy" @click="releaseSelected"><IconCheckCircle class="h-4 w-4" /> Deblochează</Button>
@@ -327,6 +392,15 @@ const cellClass = (cell) => {
                         </div>
                     </div>
                 </Card>
+
+                <PromoteDay
+                    :listing-id="selectedListingId"
+                    :promotion="promotion"
+                    :listing-title="listings.find((listing) => listing.id === selectedListingId)?.title"
+                    :busy-dates="blocks.map((block) => block.date)"
+                    :day="selected.size === 1 && !selectedBlocked.size ? [...selected][0] : null"
+                    :today="todayIso"
+                />
 
                 <!-- Lists -->
                 <Card>

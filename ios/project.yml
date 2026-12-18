@@ -8,7 +8,7 @@ settings:
     SWIFT_VERSION: "5.9"
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-    DEVELOPMENT_TEAM: ""   # pune Team ID-ul tău Apple
+    DEVELOPMENT_TEAM: "4995783G3K"   # Team ID Apple
 configs:
   Debug: debug
   Release: release
@@ -36,6 +36,9 @@ targets:
         CFBundleDisplayName: EventsHub
         AppScheme: $(APP_SCHEME)
         AppHost: $(APP_HOST)
+        CFBundleURLTypes:
+          - CFBundleURLName: ro.eventshub.app
+            CFBundleURLSchemes: [eventshub]
         UILaunchScreen:
           UIColorName: LaunchBackground
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -44,6 +47,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
           NSAllowsArbitraryLoads: true   # doar pentru dev (http://events.test); scoate-l la Release
+        NSLocalNetworkUsageDescription: Pentru a te conecta la serverul de dezvoltare din rețeaua ta.
         NSCameraUsageDescription: Pentru a face poze la anunțurile tale.
         NSPhotoLibraryUsageDescription: Pentru a încărca poze în anunțuri și profil.
         NSLocationWhenInUseUsageDescription: Pentru a găsi furnizori aproape de tine.

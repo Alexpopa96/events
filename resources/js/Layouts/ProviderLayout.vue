@@ -4,6 +4,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { IconArrowLeft, IconX, IconBell, IconArrowSquareOut, IconHome, IconCaretRight } from '@/icons';
 import SideNav from '@/Components/Provider/SideNav.vue';
 import BottomNav from '@/Components/Provider/BottomNav.vue';
+import ChatWidget from '@/Components/Messages/ChatWidget.vue';
 import ProviderRail from '@/Components/Provider/ProviderRail.vue';
 import SidebarHeader from '@/Components/Provider/SidebarHeader.vue';
 import AccountMenu from '@/Components/Provider/AccountMenu.vue';
@@ -38,7 +39,9 @@ const sections = [
     { pattern: 'provider.messages.*', label: 'Mesaje', route: 'provider.messages.index' },
     { pattern: 'provider.leads.*', label: 'Cereri clienți', route: 'provider.leads.index' },
     { pattern: 'provider.offers.*', label: 'Ofertele mele', route: 'provider.offers.index' },
+    { pattern: 'provider.bookings.*', label: 'Rezervările mele', route: 'provider.bookings.index' },
     { pattern: 'provider.availability.*', label: 'Calendar', route: 'provider.availability.index' },
+    { pattern: 'provider.discounts.*', label: 'Promoții', route: 'provider.discounts.index' },
     { pattern: 'provider.reviews.*', label: 'Recenzii', route: 'provider.reviews.index' },
     { pattern: 'provider.subscription.*', label: 'Abonament & facturi', route: 'provider.subscription.index' },
     { pattern: 'provider.profile.*', label: 'Profil companie', route: 'provider.profile.edit' },
@@ -130,7 +133,7 @@ const drawerOpen = ref(false);
 
         <div class="lg:pl-64">
             <!-- Top bar -->
-            <header class="sticky top-0 z-40 border-b border-ivt-line bg-white/85 backdrop-blur-xl">
+            <header class="chat-aside sticky top-0 z-40 border-b border-ivt-line bg-white/85 backdrop-blur-xl">
                 <div class="mx-auto flex h-14 sm:h-16 max-w-[100rem] items-center gap-3 px-3 sm:px-4">
                     <button
                         v-if="nav"
@@ -215,5 +218,7 @@ const drawerOpen = ref(false);
         </div>
 
         <BottomNav v-if="nav" />
+
+        <ChatWidget />
     </div>
 </template>

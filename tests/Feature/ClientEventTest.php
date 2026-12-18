@@ -98,14 +98,14 @@ class ClientEventTest extends TestCase
             ->put(route('my-event.update'), ['county_id' => $this->cluj->id, 'leave' => true])
             ->assertRedirect(route('home'));
 
-        $this->assertNull($this->client->clientEvent()->first()->completed_at);
+        $this->assertNull($this->client->events()->sole()->completed_at);
 
         // Each request reads the user anew, as in real life.
         $this->actingAs($this->client->fresh())
             ->put(route('my-event.update'), ['category_ids' => [$this->dj->id], 'finish' => true])
             ->assertRedirect(route('home'));
 
-        $event = $this->client->clientEvent()->first();
+        $event = $this->client->events()->sole();
         $this->assertNotNull($event->completed_at);
         $this->assertSame($this->cluj->id, $event->county_id);
         $this->assertSame(1, ClientEvent::count());

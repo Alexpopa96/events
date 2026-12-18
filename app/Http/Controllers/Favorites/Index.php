@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Favorites;
 use App\Http\Controllers\Controller;
 use App\Models\Listing;
 use App\Models\ProviderProfile;
+use App\Support\Listings\ListingCardData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,26 +16,13 @@ class Index extends Controller
     {
         $user = $request->user();
 
-        $listings = $user->favorites()
-            ->with([
-                'listing.category:id,name,slug',
-                'listing.providerProfile:id,company_name,slug,status',
-                'listing.media' => fn ($query) => $query->where('is_cover', true),
-            ])
-            ->latest()
+        $favoriteListingIds = $user->favorites()->latest()->pluck('listing_id');
+
+        $listings = ListingCardData::withRelations(Listing::query()->publiclyVisible())
+            ->whereIn('id', $favoriteListingIds)
             ->get()
-            ->filter(fn ($favorite) => $favorite->listing?->isPubliclyVisible())
-            ->map(fn ($favorite) => [
-                'id' => $favorite->listing->id,
-                'slug' => $favorite->listing->slug,
-                'title' => $favorite->listing->title,
-                'category' => $favorite->listing->category->name,
-                'category_slug' => $favorite->listing->category->slug,
-                'price_from' => $favorite->listing->price_from,
-                'price_type' => $favorite->listing->price_type,
-                'cover_url' => $favorite->listing->media->first() ? "/storage/{$favorite->listing->media->first()->path}" : null,
-                'provider' => ['company_name' => $favorite->listing->providerProfile->company_name, 'slug' => $favorite->listing->providerProfile->slug],
-            ])
+            ->sortBy(fn (Listing $listing) => $favoriteListingIds->search($listing->id))
+            ->map(fn (Listing $listing) => ListingCardData::from($listing))
             ->values();
 
         $favoriteProviderIds = $user->providerFavorites()->latest()->pluck('provider_profile_id');

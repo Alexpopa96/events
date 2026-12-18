@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Administration\Subscriptions;
 
 use App\Http\Controllers\Controller;
+use App\Models\DatePromotion;
 use App\Models\PlanRequest;
+use App\Models\PlusOrder;
 use App\Models\ProviderSubscription;
 use App\Models\SubscriptionPlan;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,6 +58,19 @@ class Index extends Controller
                 'expiring' => $this->expiring($filtered())->count(),
             ],
             'stats' => $this->stats(),
+            'plusOrders' => PlusOrder::pending()->with('user:id,name,email')->oldest()->get()
+                ->map(fn (PlusOrder $order) => [
+                    ...$order->summary(),
+                    'client' => $order->user->only(['name', 'email']),
+                ]),
+            'promotionRequests' => DatePromotion::pending()
+                ->with(['listing:id,title', 'providerProfile:id,company_name'])
+                ->oldest()
+                ->get()
+                ->map(fn (DatePromotion $promotion) => [
+                    ...$promotion->summary(),
+                    'provider' => $promotion->providerProfile?->only(['id', 'company_name']),
+                ]),
             // Waiting for staff to see the transfer in the bank account, oldest first.
             'planRequests' => PlanRequest::pending()
                 ->with(['plan:id,name', 'providerProfile:id,company_name,cui'])

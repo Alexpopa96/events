@@ -1,17 +1,15 @@
 <script setup>
-import AppHero from '@/Components/App/AppHero.vue';
 import AppSearch from '@/Components/App/AppSearch.vue';
 import { computed, ref, watch } from 'vue';
 import { Head, Link, router } from '@inertiajs/vue3';
 import debounce from 'lodash/debounce';
-import { IconMagnifyingGlass, IconFaceSad, IconX, IconCaretDown, IconArrowsDownUp, IconCheck } from '@/icons';
+import { IconArrowRight, IconMagnifyingGlass, IconFaceSad, IconX, IconCaretDown, IconArrowsDownUp, IconCheck } from '@/icons';
 import SiteHeader from '@/Components/SiteHeader.vue';
 import Modal from '@/Components/Modal.vue';
 import SiteFooter from '@/Components/SiteFooter.vue';
 import Pagination from '@/Components/Pagination.vue';
-import VendorCard from '@/Components/Listing/VendorCard.vue';
+import ListingCard from '@/Components/Listing/Card.vue';
 import CategoryFilterPanel from '@/Components/Categories/CategoryFilterPanel.vue';
-import { groupCategories } from '@/Composables/useCategoryGroups';
 
 const props = defineProps({
     category: { type: Object, required: true },
@@ -30,6 +28,7 @@ const props = defineProps({
     breadcrumbs: { type: Array, default: () => [] },
     intro: { type: String, default: null },
     places: { type: Array, default: () => [] },
+    faq: { type: Array, default: () => [] },
     seo: { type: Object, default: null },
 });
 
@@ -122,45 +121,7 @@ const removeChip = (chip) => {
     if (chip.key !== 'q') applyFilters();
 };
 
-// Desktop filter bar: one dropdown open at a time.
-const openMenu = ref(null);
-const toggleMenu = (key) => { openMenu.value = openMenu.value === key ? null : key; };
-const availableCounties = computed(() => props.counties.filter((county) => county.count > 0 || selectedCounties.value.includes(county.id)));
-const toggleCounty = (id) => {
-    selectedCounties.value = selectedCounties.value.includes(id)
-        ? selectedCounties.value.filter((item) => item !== id)
-        : [...selectedCounties.value, id];
-    applyFilters();
-};
-const applyPrice = () => {
-    openMenu.value = null;
-    applyFilters();
-};
-const ratingOptions = [{ value: 0, label: 'Orice rating' }, { value: 4, label: '★ 4.0+' }, { value: 4.5, label: '★ 4.5+' }];
-const setRating = (value) => {
-    rating.value = value;
-    openMenu.value = null;
-    applyFilters();
-};
-const toggleFeatured = () => {
-    featuredOnly.value = !featuredOnly.value;
-    applyFilters();
-};
-
-const pill = (active) => [
-    'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-semibold transition-colors',
-    active ? 'border-primary bg-primary/10 text-primary' : 'border-ivt-line bg-white text-ivt-ink hover:border-ivt-ink',
-];
-const dropdown = 'absolute left-0 top-full z-30 mt-2 w-64 rounded-2xl border border-ivt-line bg-white p-3 shadow-ivt-deep';
-
 const favoritedIds = computed(() => new Set(props.favoriteListingIds));
-
-const similarCategories = computed(() => {
-    const groups = groupCategories(props.categories);
-    const group = groups.find((g) => g.categories.some((c) => c.slug === props.category.slug));
-    const pool = group ? group.categories : props.categories;
-    return pool.filter((c) => c.slug !== props.category.slug).slice(0, 6);
-});
 </script>
 
 <template>
@@ -170,22 +131,89 @@ const similarCategories = computed(() => {
         <SiteHeader />
 
         <main>
-            <!-- CATEGORY HERO -->
-            <AppHero
-                compact
-                :title="heading"
-                :subtitle="[`${stats.listingsCount} furnizori`, stats.avgRating && `★ ${stats.avgRating}`, `${stats.reviewsCount} recenzii`].filter(Boolean).join(' · ')"
-            >
-                <template #top>
-                    <div class="h-3" />
-                </template>
-                <AppSearch compact v-model="search" placeholder="Nume sau zonă…" filters :filter-count="activeFilterCount" @filters="showMobileFilters = true">
-                    <!-- Same look as the filter button. -->
-                    <button type="button" class="pressable flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-ivt-accent-bright text-ivt-accent-ink shadow-glow-accent" aria-label="Sortare" aria-haspopup="dialog" @click="showSort = true">
-                        <IconArrowsDownUp class="h-6 w-6" />
-                    </button>
-                </AppSearch>
-            </AppHero>
+            <!-- Phones: title, then search, filters and sort that stay under the app bar while scrolling. -->
+            <header class="px-3 pb-3 pt-5 sm:px-6 lg:hidden">
+                <div class="mx-auto max-w-3xl">
+                    <h1 class="px-1 font-display text-[28px] !font-extrabold leading-[1.08] tracking-tight text-ivt-ink">{{ heading }}</h1>
+                    <p class="mt-1.5 px-1 text-[14px] text-ivt-ink-soft">{{ [`${stats.listingsCount} furnizori`, stats.avgRating && `★ ${stats.avgRating}`, `${stats.reviewsCount} recenzii`].filter(Boolean).join(' · ') }}</p>
+                </div>
+            </header>
+
+            <div class="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-30 border-b border-ivt-line bg-ivt-paper/90 px-3 pb-2.5 pt-2 shadow-[0_8px_16px_-14px_rgba(11,16,32,0.35)] backdrop-blur-xl sm:px-6 lg:hidden">
+                <div class="mx-auto max-w-3xl">
+                    <AppSearch v-model="search" compact bordered placeholder="Nume sau zonă…" filters :filter-count="activeFilterCount" @filters="showMobileFilters = true">
+                        <button type="button" class="pressable flex h-12 w-12 flex-none items-center justify-center rounded-2xl bg-ivt-accent-bright text-ivt-accent-ink shadow-glow-accent" aria-label="Sortare" aria-haspopup="dialog" @click="showSort = true">
+                            <IconArrowsDownUp class="h-6 w-6" />
+                        </button>
+                    </AppSearch>
+                </div>
+            </div>
+
+            <!-- Desktop hero -->
+            <section class="relative z-30 hidden pb-5 pt-4 lg:block lg:pb-6">
+                <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
+                    <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
+                    <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
+                    <div class="absolute bottom-0 left-1/3 h-[320px] w-[320px] rounded-full bg-ivt-accent-bright/15 blur-3xl animate-float-slower" />
+                    <div
+                        class="absolute inset-0 opacity-[0.35]"
+                        style="background-image: radial-gradient(rgba(11,16,32,0.12) 1px, transparent 1px); background-size: 22px 22px; mask-image: radial-gradient(ellipse 70% 60% at 30% 30%, #000 30%, transparent 75%);"
+                    />
+                </div>
+
+                <div class="relative mx-auto max-w-[1600px] px-6 lg:px-8">
+                    <p class="flex flex-wrap items-center gap-2 text-[13px] text-ivt-ink-faint">
+                        <template v-for="(crumb, index) in breadcrumbs" :key="crumb.url">
+                            <span v-if="index > 0" class="opacity-50">/</span>
+                            <Link v-if="index < breadcrumbs.length - 1" :href="crumb.url" class="transition-colors hover:text-primary">{{ crumb.name }}</Link>
+                            <span v-else class="text-ivt-ink-soft">{{ crumb.name }}</span>
+                        </template>
+                    </p>
+
+                    <div class="mt-4 grid items-end gap-x-10 gap-y-4 lg:grid-cols-[1fr_auto]">
+                        <div class="min-w-0">
+                            <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 py-1 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
+                                <span class="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">{{ stats.listingsCount }}</span>
+                                furnizori<template v-if="stats.avgRating"> · ★ {{ stats.avgRating }}</template> · {{ stats.reviewsCount }} recenzii
+                            </p>
+                            <h1 class="mt-3 max-w-3xl text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">{{ heading }}</h1>
+                            <p class="mt-2 max-w-[560px] text-[14.5px] leading-relaxed text-ivt-ink-soft">{{ intro || category.description }}</p>
+                        </div>
+
+                        <div class="ring-gradient relative z-20 grid w-[520px] max-w-full gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
+                            <label class="group flex h-full cursor-text items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors hover:bg-ivt-paper-2">
+                                <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 text-ivt-blue transition-colors group-focus-within:bg-brand group-focus-within:text-white group-hover:bg-white">
+                                    <IconMagnifyingGlass class="h-[18px] w-[18px]" />
+                                </span>
+                                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-faint">Furnizor</span>
+                                    <input
+                                        v-model="search"
+                                        type="text"
+                                        placeholder="nume sau zonă…"
+                                        autocomplete="off"
+                                        aria-label="Caută după nume sau zonă"
+                                        class="w-full truncate border-0 bg-transparent p-0 text-[14.5px] font-semibold text-ivt-ink placeholder:font-semibold placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0"
+                                    />
+                                </span>
+                                <button
+                                    v-if="search"
+                                    type="button"
+                                    class="flex h-6 w-6 flex-none items-center justify-center rounded-full text-ivt-ink-faint transition-colors hover:bg-ivt-paper-3 hover:text-ivt-ink"
+                                    aria-label="Șterge căutarea"
+                                    @click.prevent="search = ''"
+                                >
+                                    <IconX class="h-3.5 w-3.5" />
+                                </button>
+                            </label>
+                            <a href="#rezultate" class="btn-brand whitespace-nowrap rounded-2xl px-7 py-3.5 text-sm font-bold">
+                                {{ search ? `${listings.total} rezultate` : 'Vezi furnizorii' }}
+                                <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
             <Modal :show="showSort" max-width="sm" @close="showSort = false">
                 <div class="p-4">
@@ -212,114 +240,71 @@ const similarCategories = computed(() => {
                 </div>
             </Modal>
 
-            <section class="mx-auto max-w-[1280px] px-4 pb-12 pt-4 sm:px-6 lg:px-8 lg:pb-20 lg:pt-8">
-                <!-- Heading (phones get it from the app header) -->
-                <div class="hidden lg:block">
-                    <p class="flex flex-wrap items-center gap-2 text-[13px] text-ivt-ink-faint">
-                        <template v-for="(crumb, index) in breadcrumbs" :key="crumb.url">
-                            <span v-if="index > 0">›</span>
-                            <Link v-if="index < breadcrumbs.length - 1" :href="crumb.url" class="hover:text-primary">{{ crumb.name }}</Link>
-                            <span v-else>{{ crumb.name }}</span>
-                        </template>
+            <section id="rezultate" class="mx-auto max-w-[1600px] scroll-mt-28 px-3 pb-12 pt-4 sm:px-6 lg:scroll-mt-36 lg:px-8 lg:pb-20 lg:pt-2">
+                <div class="grid grid-cols-1 gap-8 lg:grid-cols-[272px_1fr] lg:py-2">
+                    <!-- FILTERS -->
+                    <aside class="hidden self-start rounded-[24px] border border-ivt-line bg-white p-6 shadow-ivt-soft lg:sticky lg:top-[130px] lg:block lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:[scrollbar-width:thin]">
+                        <div class="mb-5 flex items-center justify-between">
+                            <h2 class="flex items-center gap-2 font-display text-[19px] tracking-tight">
+                                Filtre
+                                <span v-if="activeFilterCount" class="flex h-5 min-w-5 items-center justify-center rounded-full bg-ivt-ink px-1.5 font-invita text-[11px] font-bold text-ivt-accent-bright">{{ activeFilterCount }}</span>
+                            </h2>
+                            <button v-if="activeFilterCount" type="button" class="text-[12.5px] font-semibold text-primary hover:underline" @click="resetFilters">Resetează</button>
+                        </div>
+                        <CategoryFilterPanel
+                            v-model:selected-counties="selectedCounties"
+                            v-model:price-min="priceMin"
+                            v-model:price-max="priceMax"
+                            v-model:rating="rating"
+                            v-model:featured-only="featuredOnly"
+                            :counties="counties"
+                            :facets="facets"
+                            @apply="applyFilters()"
+                        />
+                    </aside>
+
+                    <!-- RESULTS -->
+                    <div class="min-w-0">
+                <div class="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:gap-4">
+                    <p class="text-[13.5px] text-ivt-ink-soft">
+                        <span class="font-display text-[18px] tabular-nums text-ivt-ink sm:text-[22px]">{{ listings.total }}</span>
+                        {{ listings.total === 1 ? 'rezultat' : 'rezultate' }}
                     </p>
-                    <h1 class="mt-3 font-display text-3xl font-semibold tracking-tight text-ivt-ink">{{ heading }}</h1>
-                    <p class="mt-2 max-w-2xl text-[15px] leading-relaxed text-ivt-ink-soft">{{ intro || category.description }}</p>
-                </div>
-
-                <!-- Filter bar -->
-                <div class="hidden items-center justify-between gap-3 lg:mt-6 lg:flex lg:border-y lg:border-ivt-line lg:py-3">
-                    <div class="hidden min-w-0 flex-wrap items-center gap-2 lg:flex" @keydown.esc="openMenu = null">
-                        <label class="flex w-56 items-center gap-2 rounded-full border border-ivt-line bg-white pl-3.5 pr-2 focus-within:border-primary">
-                            <IconMagnifyingGlass class="h-4 w-4 flex-none text-ivt-ink-faint" />
-                            <input v-model="search" type="text" placeholder="Caută…" aria-label="Caută după nume sau zonă" class="w-full border-0 bg-transparent px-0 py-2 text-[13px] text-ivt-ink placeholder:text-ivt-ink-faint focus:ring-0" />
-                        </label>
-
-                        <div v-if="availableCounties.length" class="relative">
-                            <button type="button" :aria-expanded="openMenu === 'county'" :class="pill(selectedCounties.length)" @click="toggleMenu('county')">
-                                Județ<template v-if="selectedCounties.length"> ({{ selectedCounties.length }})</template>
-                                <IconCaretDown class="h-3.5 w-3.5" />
-                            </button>
-                            <div v-if="openMenu === 'county'" :class="dropdown">
-                                <div class="max-h-64 overflow-y-auto">
-                                    <label v-for="county in availableCounties" :key="county.id" class="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-ivt-ink hover:bg-ivt-paper-2">
-                                        <input type="checkbox" :checked="selectedCounties.includes(county.id)" class="rounded border-ivt-line text-primary focus:ring-primary/40" @change="toggleCounty(county.id)" />
-                                        {{ county.name }}
-                                        <span class="ml-auto text-xs text-ivt-ink-faint">{{ county.count }}</span>
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="relative">
-                            <button type="button" :aria-expanded="openMenu === 'price'" :class="pill(priceMin || priceMax)" @click="toggleMenu('price')">
-                                Preț <IconCaretDown class="h-3.5 w-3.5" />
-                            </button>
-                            <form v-if="openMenu === 'price'" :class="dropdown" @submit.prevent="applyPrice">
-                                <div class="flex items-center gap-2">
-                                    <input v-model="priceMin" type="number" min="0" placeholder="Min" aria-label="Preț minim" class="w-full rounded-lg border-ivt-line px-2.5 py-2 text-sm focus:border-primary focus:ring-primary/20" />
-                                    <span class="text-ivt-ink-faint">–</span>
-                                    <input v-model="priceMax" type="number" min="0" placeholder="Max" aria-label="Preț maxim" class="w-full rounded-lg border-ivt-line px-2.5 py-2 text-sm focus:border-primary focus:ring-primary/20" />
-                                </div>
-                                <button type="submit" class="mt-3 w-full rounded-full bg-primary py-2 text-[13px] font-semibold text-white hover:bg-primary-bright">Aplică</button>
-                            </form>
-                        </div>
-
-                        <div class="relative">
-                            <button type="button" :aria-expanded="openMenu === 'rating'" :class="pill(Number(rating) > 0)" @click="toggleMenu('rating')">
-                                {{ Number(rating) > 0 ? `★ ${rating}+` : 'Rating' }} <IconCaretDown class="h-3.5 w-3.5" />
-                            </button>
-                            <div v-if="openMenu === 'rating'" :class="dropdown">
-                                <button
-                                    v-for="option in ratingOptions"
-                                    :key="option.value"
-                                    type="button"
-                                    class="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-ivt-paper-2"
-                                    :class="Number(rating) === option.value ? 'font-semibold text-primary' : 'text-ivt-ink'"
-                                    @click="setRating(option.value)"
-                                >
-                                    {{ option.label }}
-                                </button>
-                            </div>
-                        </div>
-
-                        <button v-if="facets.featured || featuredOnly" type="button" :aria-pressed="!!featuredOnly" :class="pill(featuredOnly)" @click="toggleFeatured">Premium</button>
-                        <button v-if="activeFilterCount || search" type="button" class="px-2 text-[13px] font-semibold text-ivt-ink-soft underline hover:text-primary" @click="resetFilters">Șterge filtrele</button>
-
-                        <div v-if="openMenu" class="fixed inset-0 z-20" @click="openMenu = null"></div>
+                    <div class="relative max-lg:hidden">
+                        <select
+                            :value="sort"
+                            aria-label="Sortează"
+                            class="appearance-none rounded-full border border-ivt-line bg-white bg-none py-2 pl-4 pr-9 text-[13px] font-semibold text-ivt-ink transition-colors hover:border-primary/30 focus:border-primary focus:ring-2 focus:ring-primary/20"
+                            @change="setSort"
+                        >
+                            <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                        </select>
+                        <IconCaretDown class="pointer-events-none absolute right-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ivt-ink-faint" stroke-width="2.5" />
                     </div>
-
-                    <select
-                        :value="sort"
-                        aria-label="Sortare"
-                        class="min-w-0 flex-none rounded-full border-ivt-line bg-white py-2 pl-4 pr-9 text-[13px] font-semibold text-ivt-ink focus:border-primary focus:ring-primary/30"
-                        @change="setSort"
-                    >
-                        <option v-for="option in sortOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                    </select>
                 </div>
 
-                <p class="text-sm text-ivt-ink-soft lg:mt-4"><b class="tabular-nums text-ivt-ink">{{ listings.total }}</b> {{ listings.total === 1 ? 'furnizor' : 'furnizori' }}</p>
-
-                <div v-if="chips.length" class="mt-3 flex flex-wrap items-center gap-2 lg:hidden">
+                <div v-if="chips.length" class="mb-5 flex flex-wrap items-center gap-2">
                     <button
                         v-for="chip in chips"
                         :key="chip.key"
                         type="button"
-                        class="inline-flex max-w-full items-center gap-1.5 rounded-full bg-primary/10 py-1.5 pl-3 pr-2 text-xs font-semibold text-primary"
+                        class="group inline-flex max-w-full items-center gap-1.5 rounded-full bg-primary/[0.08] py-1 pl-3 pr-1.5 text-[12.5px] font-semibold text-primary transition-colors hover:bg-primary/[0.14]"
                         :aria-label="`Elimină filtrul ${chip.label}`"
                         @click="removeChip(chip)"
                     >
-                        <span class="truncate">{{ chip.label }}</span> <IconX class="h-3.5 w-3.5 flex-none" />
+                        <span class="truncate">{{ chip.label }}</span>
+                        <span class="flex h-5 w-5 flex-none items-center justify-center rounded-full bg-white/70 transition-colors group-hover:bg-white"><IconX class="h-3 w-3" stroke-width="2.5" /></span>
                     </button>
+                    <button type="button" class="ml-1 text-[12.5px] font-semibold text-ivt-ink-faint underline-offset-4 transition-colors hover:text-ivt-ink hover:underline" @click="resetFilters">Șterge tot</button>
                 </div>
 
-                <div v-if="listings.data.length" class="mt-4 grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-5 lg:gap-y-8">
-                    <VendorCard
+
+                <div v-if="listings.data.length" class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+                    <ListingCard
                         v-for="item in listings.data"
                         :key="item.id"
                         :listing="item"
                         :favorited="favoritedIds.has(item.id)"
-                        :category-slug="category.slug"
                     />
                 </div>
 
@@ -331,29 +316,37 @@ const similarCategories = computed(() => {
 
                 <Pagination v-if="listings.last_page > 1" class="mt-10" :name="listings" :links="listings.links"
                             @navigate="(url) => router.get(url, {}, { preserveState: true, preserveScroll: true, only: ['listings', 'filters', 'favoriteListingIds'] })" />
+                    </div>
+                </div>
             </section>
 
-            <!-- Internal links: category × place pages, then other categories -->
-            <section v-if="places.length || similarCategories.length" class="border-t border-ivt-line">
-                <div class="mx-auto flex max-w-[1280px] flex-col gap-6 px-4 py-10 sm:px-6 lg:px-8">
+            <!-- Internal links to related pages + FAQ (also read by search engines) -->
+            <section v-if="places.length || faq.length" class="mx-auto grid max-w-[1600px] gap-10 px-3 pb-16 sm:px-6 lg:grid-cols-2 lg:px-8 lg:pb-24">
+                <div v-if="places.length" class="space-y-7">
                     <nav v-for="group in places" :key="group.title" :aria-label="group.title">
-                        <h3 class="text-sm font-semibold text-ivt-ink">{{ group.title }}</h3>
-                        <ul class="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+                        <h2 class="font-display text-[17px] font-bold text-ivt-ink">{{ group.title }}</h2>
+                        <ul class="mt-3 flex flex-wrap gap-2">
                             <li v-for="item in group.items" :key="item.url">
-                                <Link :href="item.url" class="inline-block py-1 text-sm text-ivt-ink-soft hover:text-primary">
-                                    {{ item.name }} <span class="text-xs text-ivt-ink-faint">{{ item.count }}</span>
+                                <Link :href="item.url" class="inline-flex items-center gap-1.5 rounded-full border border-ivt-line bg-white px-3.5 py-1.5 text-[13px] font-semibold text-ivt-ink-soft transition-colors hover:border-primary hover:text-primary">
+                                    {{ item.name }}
+                                    <span class="text-[11.5px] font-medium text-ivt-ink-faint">{{ item.count }}</span>
                                 </Link>
                             </li>
                         </ul>
                     </nav>
-                    <nav v-if="similarCategories.length" aria-label="Alte categorii">
-                        <h3 class="text-sm font-semibold text-ivt-ink">Alte categorii</h3>
-                        <ul class="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-                            <li v-for="cat in similarCategories" :key="cat.id">
-                                <Link :href="route('categories.show', cat.slug)" class="inline-block py-1 text-sm text-ivt-ink-soft hover:text-primary">{{ cat.name }}</Link>
-                            </li>
-                        </ul>
-                    </nav>
+                </div>
+
+                <div v-if="faq.length">
+                    <h2 class="font-display text-[17px] font-bold text-ivt-ink">Întrebări frecvente</h2>
+                    <div class="mt-3 divide-y divide-ivt-line rounded-2xl border border-ivt-line bg-white">
+                        <details v-for="item in faq" :key="item.q" class="group px-5 py-4">
+                            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-[14.5px] font-semibold text-ivt-ink">
+                                {{ item.q }}
+                                <IconCaretDown class="h-4 w-4 flex-none text-ivt-ink-faint transition-transform group-open:rotate-180" />
+                            </summary>
+                            <p class="mt-2 text-[14px] leading-relaxed text-ivt-ink-soft">{{ item.a }}</p>
+                        </details>
+                    </div>
                 </div>
             </section>
         </main>

@@ -25,8 +25,13 @@
         <meta name="twitter:title" content="{{ $seo['full_title'] }}">
         <meta name="twitter:description" content="{{ $seo['description'] }}">
         {{-- Pages without a photo of their own still get a share image. --}}
-        <meta property="og:image" content="{{ $seo['image'] ?: url('/icons/icon-512.png') }}">
-        <meta name="twitter:image" content="{{ $seo['image'] ?: url('/icons/icon-512.png') }}">
+        <meta property="og:image" content="{{ $seo['image'] ?: url('/icons/og-default.png') }}">
+        <meta property="og:image:alt" content="{{ $seo['title'] }}">
+        @unless ($seo['image'])
+            <meta property="og:image:width" content="1200">
+            <meta property="og:image:height" content="630">
+        @endunless
+        <meta name="twitter:image" content="{{ $seo['image'] ?: url('/icons/og-default.png') }}">
         @foreach ($seo['json_ld'] as $schema)
             <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
         @endforeach
@@ -40,7 +45,8 @@
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300..800&display=swap"></noscript>
 
     <!-- Favicon -->
-    <link rel="icon" type="image/x-icon" href="/assets/favicon.ico">
+    <link rel="icon" type="image/x-icon" href="/assets/favicon.ico" sizes="48x48">
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" sizes="192x192">
 
     <!-- PWA -->
     <link rel="manifest" href="/manifest.json">

@@ -119,19 +119,21 @@ const back = () => {
     step.value = 1;
 };
 
-const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold text-ivt-paper transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0';
+const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to-primary px-4 py-3 text-sm font-semibold max-sm:h-14 max-sm:rounded-2xl max-sm:text-base max-sm:bg-none max-sm:bg-white max-sm:text-primary max-sm:shadow-[0_14px_30px_-10px_rgba(0,0,0,0.45)] max-sm:active:scale-[0.98] text-ivt-paper max-sm:!text-primary transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_28px_-12px_rgba(90,24,214,0.4)] active:translate-y-0 focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0';
 </script>
 
 <template>
     <Head title="Recuperare parolă" />
 
     <GuestAuthLayout
+        immersive
         back-href="/login"
         title="Ai uitat parola?"
         :subtitle="subtitle"
     >
         <form v-if="step === 1" @submit.prevent="sendCode" class="space-y-4">
             <IconField
+                glass
                 id="identifier"
                 v-model="identifier"
                 type="text"
@@ -150,6 +152,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
         <form v-else-if="step === 2" @submit.prevent="verifyCode" class="space-y-4">
             <OtpInput
                 ref="otp"
+                glass
                 v-model="code"
                 autofocus
                 :disabled="busy"
@@ -164,7 +167,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
             <div class="flex items-center justify-between px-1 text-sm">
                 <button
                     type="button"
-                    class="font-medium text-ivt-ink-soft transition-colors duration-150 hover:text-ivt-ink"
+                    class="font-medium text-ivt-ink-soft max-sm:text-white/80 transition-colors duration-150 hover:text-ivt-ink max-sm:hover:text-white"
                     @click="back"
                 >
                     Schimbă contul
@@ -172,7 +175,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
                 <button
                     type="button"
                     :disabled="busy || cooldown > 0"
-                    class="font-medium text-primary transition-colors duration-150 hover:text-primary-bright disabled:cursor-not-allowed disabled:text-ivt-ink-faint"
+                    class="font-medium text-primary max-sm:text-white transition-colors duration-150 hover:text-primary-bright disabled:cursor-not-allowed disabled:text-ivt-ink-faint max-sm:disabled:text-white/50"
                     @click="sendCode"
                 >
                     {{ cooldown > 0 ? `Retrimite codul (${cooldown}s)` : 'Retrimite codul' }}
@@ -182,6 +185,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
 
         <form v-else @submit.prevent="resetPassword" class="space-y-4">
             <IconField
+                glass
                 id="password"
                 v-model="passwordForm.password"
                 type="password"
@@ -192,6 +196,7 @@ const buttonClass = 'w-full rounded-full bg-gradient-to-b from-primary-bright to
             />
 
             <IconField
+                glass
                 id="password_confirmation"
                 v-model="passwordForm.password_confirmation"
                 type="password"

@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Listings;
 use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\Listing;
+use App\Support\Listings\ListingCardData;
 use App\Models\ListingEvent;
-use App\Models\ProviderProfile;
 use App\Models\User;
 use App\Support\EventTypes;
 use App\Support\Seo\Landing;
@@ -50,7 +50,7 @@ class Show extends Controller
             ->publiclyVisible()
             ->where('category_id', $listing->category_id)
             ->where('id', '!=', $listing->id)
-            ->with(['category:id,name,slug', 'providerProfile:id,company_name,slug', 'media' => fn ($query) => $query->where('is_cover', true)])
+            ->with(['category:id,name,slug', 'providerProfile:id,company_name,slug,anaf_verified_at', 'media' => fn ($query) => $query->where('is_cover', true), 'discounts' => fn ($query) => $query->running()])
             ->withAvg('approvedReviews', 'rating')
             ->take(4)
             ->get()
@@ -62,9 +62,11 @@ class Show extends Controller
                 'category_slug' => $item->category->slug,
                 'price_from' => $item->price_from,
                 'price_type' => $item->price_type,
+                'discount_label' => $item->discountLabel(),
                 'cover_url' => $item->media->first() ? "/storage/{$item->media->first()->path}" : null,
                 'rating' => $item->approved_reviews_avg_rating ? round((float) $item->approved_reviews_avg_rating, 1) : null,
                 'provider' => ['company_name' => $item->providerProfile->company_name, 'slug' => $item->providerProfile->slug],
+                ...ListingCardData::extras($item),
             ]);
 
         return Inertia::render('Listings/Show', [
@@ -78,6 +80,8 @@ class Show extends Controller
                 'price_from' => $listing->price_from,
                 'price_to' => $listing->price_to,
                 'price_type' => $listing->price_type,
+                'deposit_type' => $listing->deposit_type,
+                'deposit_value' => $listing->deposit_value,
                 'benefits' => $listing->benefits ?? [],
                 'county' => $listing->county?->name,
                 'locality' => $listing->locality?->name,
@@ -119,10 +123,11 @@ class Show extends Controller
                 ],
             ],
             'related' => $related,
+            'discounts' => $listing->discounts()->running()->orderByDesc('percent')->get()->map->summary(),
             'eventTypes' => EventTypes::options(),
             'canMessage' => $user ? $listing->providerProfile->user_id !== $user->id : true,
             'reviewState' => $this->reviewState($listing, $user),
-            'unavailableDates' => $listing->shows_availability ? $this->unavailableDates($listing->providerProfile) : [],
+            'unavailableDates' => $listing->shows_availability ? $this->unavailableDates($listing) : [],
             'isFavorited' => $user ? $user->favorites()->where('listing_id', $listing->id)->exists() : false,
             'seo' => $this->seo($listing)->toArray(),
         ]);
@@ -173,13 +178,13 @@ class Show extends Controller
     }
 
     /**
-     * Dates the provider is already booked on, for the next 6 months.
+     * Dates this service is already booked on, for the next 6 months.
      *
      * @return array<int, string>
      */
-    private function unavailableDates(ProviderProfile $providerProfile): array
+    private function unavailableDates(Listing $listing): array
     {
-        return $providerProfile->availabilityBlocks()
+        return $listing->availabilityBlocks()
             ->whereBetween('date', [now()->toDateString(), now()->addMonths(6)->toDateString()])
             ->orderBy('date')
             ->pluck('date')

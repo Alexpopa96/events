@@ -63,10 +63,11 @@ class CategoryPage
         $listings = ListingQueryScope::apply(
             $base()
                 ->with([
-                    'providerProfile:id,company_name,slug,logo_path,phone,whatsapp,email',
+                    'providerProfile:id,company_name,slug,logo_path,phone,whatsapp,email,anaf_verified_at',
                     'county:id,name',
                     'locality:id,name',
                     'media' => fn ($query) => $query->where('is_cover', true)->orWhere('position', 0),
+                    'discounts' => fn ($query) => $query->running(),
                 ])
                 ->withAvg('approvedReviews', 'rating')
                 ->withCount('approvedReviews'),
@@ -155,6 +156,7 @@ class CategoryPage
             'breadcrumbs' => $landing->breadcrumbs(),
             'intro' => $this->seo->intro($landing, $stats),
             'places' => $this->seo->places($landing),
+            'faq' => $this->seo->faq($landing, $stats),
             'stats' => $stats,
             'listings' => $listings,
             'recommended' => $recommended,
@@ -195,6 +197,7 @@ class CategoryPage
             'is_promoted' => (bool) $listing->is_promoted,
             'county' => $listing->county?->name,
             'locality' => $listing->locality?->name,
+            'discount_label' => $listing->discountLabel(),
             'cover_url' => $listing->media->first() ? "/storage/{$listing->media->first()->path}" : null,
             'rating' => $listing->approved_reviews_avg_rating ? round((float) $listing->approved_reviews_avg_rating, 1) : null,
             'reviews_count' => $listing->approved_reviews_count ?? 0,
@@ -206,6 +209,7 @@ class CategoryPage
                 'whatsapp' => $listing->providerProfile->whatsapp,
                 'email' => $listing->providerProfile->email,
             ],
+            ...ListingCardData::extras($listing),
         ];
     }
 }

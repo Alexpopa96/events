@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use App\Support\Listings\CategoryChoice;
+use App\Support\Listings\Deposit;
 use App\Support\Listings\EventTypeChoice;
 use App\Support\Listings\ServiceArea;
 use Illuminate\Validation\Rule;
@@ -33,6 +34,7 @@ class Store extends Controller
             'price_type' => ['required', Rule::in(['fixed', 'starting_from', 'per_hour', 'on_request'])],
             'price_from' => ['nullable', 'numeric', 'min:0'],
             'price_to' => ['nullable', 'numeric', 'min:0', 'gte:price_from'],
+            ...Deposit::rules($request->input('deposit_type'), true),
             'benefits' => ['nullable', 'array'],
             'benefits.*' => ['string', 'max:120'],
             ...EventTypeChoice::rules($profile),
@@ -44,6 +46,7 @@ class Store extends Controller
             'photos' => ['nullable', 'array', ...($plan?->max_photos_per_listing !== null ? ['max:'.$plan->max_photos_per_listing] : [])],
             'photos.*' => ['image', 'max:5120'],
         ], [
+            ...Deposit::messages(),
             'photos.max' => 'Planul tău permite maximum :max fotografii pe anunț.',
             'photos.*.image' => 'Poți încărca doar fotografii.',
             'photos.*.max' => 'O fotografie poate avea cel mult 5 MB.',
@@ -52,6 +55,7 @@ class Store extends Controller
         $photos = $data['photos'] ?? [];
         unset($data['photos']);
 
+        $data = Deposit::apply($data);
         $data = CategoryChoice::apply($data, $profile);
         $data = EventTypeChoice::apply($data, $profile);
         [$data, $extraCounties] = ServiceArea::extract($data, $profile);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Listings;
 
 use App\Http\Controllers\Controller;
+use App\Support\PromotionStats;
 use App\Models\Listing;
 use App\Models\ListingEvent;
 use App\Models\QuoteRequest;
@@ -28,11 +29,14 @@ class RequestQuote extends Controller
         // Providers can't send requests to themselves.
         abort_if($listing->providerProfile->user_id === $user->id, 403);
 
+        $request->merge(['guest_count' => $request->filled('guest_count') ? (string) $request->input('guest_count') : null]);
+
         $data = $request->validate([
             'phone' => ['required', 'string', 'max:30', new RomanianPhone],
             'event_type' => ['nullable', 'string', Rule::in(EventTypes::values())],
             'event_date' => ['nullable', 'date', 'after:today'],
-            'guest_count' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            // An exact number, or the range kept on the event ("100 - 200").
+            'guest_count' => ['nullable', 'string', 'max:50'],
             'message' => ['required', 'string', 'max:2000'],
         ]);
 
@@ -59,6 +63,8 @@ class RequestQuote extends Controller
             'type' => 'contact_form_submit',
             'ip_hash' => hash('sha256', $request->ip()),
         ]);
+
+        PromotionStats::contacted($request, $listing);
 
         $listing->providerProfile->user->notify(new DirectQuoteRequestReceived($quoteRequest));
 

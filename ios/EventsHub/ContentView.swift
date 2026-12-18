@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var model = WebModel()
+    @State private var showSplash = true
 
     var body: some View {
         ZStack {
@@ -21,6 +22,16 @@ struct ContentView: View {
                         .buttonStyle(.borderedProminent)
                 }
             }
+
+            if showSplash {
+                SplashView()
+                    .transition(.opacity.combined(with: .scale(scale: 1.08)))
+                    .zIndex(1)
+            }
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            withAnimation(.easeInOut(duration: 0.45)) { showSplash = false }
         }
     }
 }

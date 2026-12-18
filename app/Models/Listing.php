@@ -24,6 +24,8 @@ class Listing extends Model
         'benefits',
         'event_types',
         'currency',
+        'deposit_type',
+        'deposit_value',
         'county_id',
         'locality_id',
         'serves_nationwide',
@@ -41,6 +43,7 @@ class Listing extends Model
         return [
             'price_from' => 'decimal:2',
             'price_to' => 'decimal:2',
+            'deposit_value' => 'float',
             'benefits' => 'array',
             'event_types' => 'array',
             'is_featured' => 'boolean',
@@ -95,6 +98,23 @@ class Listing extends Model
     public function servedCounties(): BelongsToMany
     {
         return $this->belongsToMany(County::class, 'listing_county');
+    }
+
+    /** Each listing (service) keeps its own calendar. */
+    public function availabilityBlocks(): HasMany
+    {
+        return $this->hasMany(AvailabilityBlock::class);
+    }
+
+    public function discounts(): BelongsToMany
+    {
+        return $this->belongsToMany(ListingDiscount::class, 'listing_discount_listing');
+    }
+
+    /** The label for a card: the biggest running percentage first. Eager load `discounts` with `running()`. */
+    public function discountLabel(): ?string
+    {
+        return $this->discounts->sortByDesc('percent')->first()?->label();
     }
 
     public function media(): HasMany

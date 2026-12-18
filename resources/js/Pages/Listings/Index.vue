@@ -264,7 +264,7 @@ const submitSaveSearch = () => {
                 </div>
             </div>
 
-            <section class="hidden lg:block relative z-30 pb-4 pt-8 sm:pb-8 lg:pb-10 lg:pt-10">
+            <section class="hidden lg:block relative z-30 pb-4 pt-4 lg:pb-6 lg:pt-4">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                     <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
                     <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
@@ -287,13 +287,14 @@ const submitSaveSearch = () => {
                         </template>
                     </nav>
 
-                    <div class="mt-8 min-w-0 lg:mt-10">
+                    <div class="mt-4 grid min-w-0 items-end gap-x-10 gap-y-4 lg:grid-cols-[1fr_auto]">
+                      <div>
                         <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 py-1 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
                             <span class="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">{{ listings.total }}</span>
                             {{ listings.total === 1 ? 'anunț' : 'anunțuri' }} de la furnizori verificați
                         </p>
 
-                        <h1 class="mt-6 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                        <h1 class="mt-3 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                             {{ heroTitle.lead }}
                             <span class="relative whitespace-nowrap">
                                 <span class="text-gradient">{{ heroTitle.accent }}</span>
@@ -303,11 +304,12 @@ const submitSaveSearch = () => {
                             </span>
                         </h1>
 
-                        <p class="mt-6 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p class="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-ivt-ink-soft">
                             Caută după serviciu sau după data evenimentului și compară ofertele furnizorilor verificați.
                         </p>
+                      </div>
 
-                        <div class="ring-gradient relative z-20 mt-9 grid max-w-[640px] gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
+                        <div class="ring-gradient relative z-20 grid w-[640px] max-w-full gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
                             <label class="group flex cursor-text items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors hover:bg-ivt-paper-2">
                                 <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 text-ivt-blue transition-colors group-focus-within:bg-brand group-focus-within:text-white group-hover:bg-white">
                                     <IconMagnifyingGlass class="h-[18px] w-[18px]" />
@@ -436,7 +438,7 @@ const submitSaveSearch = () => {
                     </div>
 
                     <div class="transition-opacity duration-300" :class="loading && 'pointer-events-none opacity-50'">
-                        <div v-if="listings.data.length" class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+                        <div v-if="listings.data.length" class="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
                             <ListingCard
                                 v-for="listing in listings.data"
                                 :key="listing.id"

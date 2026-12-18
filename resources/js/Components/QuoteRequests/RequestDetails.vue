@@ -44,8 +44,8 @@ const statusMeta = (status) => ({
         </div>
 
         <!-- Services + itemised budget -->
-        <div class="rounded-[28px] bg-white p-4 ring-1 ring-ivt-line sm:p-6">
-            <p class="flex items-center gap-2 px-1 text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">
+        <div class="sm:p-2">
+            <p class="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">
                 <IconMoney class="h-4 w-4" /> {{ isPackage ? 'Servicii și buget defalcat' : 'Serviciu și buget' }}
             </p>
             <ul class="mt-2 divide-y divide-ivt-line">
@@ -56,7 +56,7 @@ const statusMeta = (status) => ({
                         class="flex items-center justify-between gap-3 px-1 py-3"
                     >
                         <span class="flex min-w-0 items-center gap-2.5">
-                            <span class="h-2 w-2 flex-none rounded-full" :class="service.id === quoteRequest.id ? 'bg-primary' : 'bg-ivt-line'" aria-hidden="true" />
+                            <span class="h-2 w-2 flex-none rounded-full" :class="service.id === quoteRequest.id ? 'bg-ivt-ink' : 'bg-ivt-line'" aria-hidden="true" />
                             <span class="truncate text-[15px] font-semibold text-ivt-ink">{{ service.category }}</span>
                             <span v-if="isPackage && service.status" class="hidden flex-none rounded-full px-2 py-0.5 text-[11px] font-bold sm:inline" :class="statusMeta(service.status).class">{{ statusMeta(service.status).label }}</span>
                         </span>
@@ -70,37 +70,37 @@ const statusMeta = (status) => ({
         </div>
 
         <!-- Details -->
-        <ul class="divide-y divide-ivt-line overflow-hidden rounded-[28px] bg-white ring-1 ring-ivt-line">
-            <li v-if="!headline && (eventTypeLabel || quoteRequest.event_date)" class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconCalendarDays class="h-5 w-5" stroke-width="1.6" /></span>
+        <ul class="divide-y divide-ivt-line">
+            <li v-if="!headline && (eventTypeLabel || quoteRequest.event_date)" class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconCalendarDays class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Eveniment</p>
                     <p class="mt-0.5 text-[15px] font-semibold text-ivt-ink">{{ [eventTypeLabel, quoteRequest.event_date].filter(Boolean).join(' · ') }}</p>
                 </div>
             </li>
-            <li v-if="!headline && location" class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconMapPin class="h-5 w-5" stroke-width="1.6" /></span>
+            <li v-if="!headline && location" class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconMapPin class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Locație</p>
                     <p class="mt-0.5 text-[15px] font-semibold text-ivt-ink">{{ location }}</p>
                 </div>
             </li>
-            <li v-if="!headline && quoteRequest.guest_count" class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconUsers class="h-5 w-5" stroke-width="1.6" /></span>
+            <li v-if="!headline && quoteRequest.guest_count" class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconUsers class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Invitați</p>
                     <p class="mt-0.5 text-[15px] font-semibold text-ivt-ink">~{{ quoteRequest.guest_count }} persoane</p>
                 </div>
             </li>
-            <li v-if="quoteRequest.message" class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconTag class="h-5 w-5" stroke-width="1.6" /></span>
+            <li v-if="quoteRequest.message" class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconTag class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Descriere</p>
                     <RichContent :html="quoteRequest.message" class="mt-1 text-[14.5px] leading-relaxed text-ivt-ink" />
                 </div>
             </li>
-            <li class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconSparkle class="h-5 w-5" stroke-width="1.6" /></span>
+            <li class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconSparkle class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Preferințe</p>
                     <div v-if="quoteRequest.preferences?.length" class="mt-1.5 flex flex-wrap gap-1.5">
@@ -109,15 +109,15 @@ const statusMeta = (status) => ({
                     <p v-else class="mt-0.5 text-[15px] font-semibold text-ivt-ink-faint">Niciuna selectată</p>
                 </div>
             </li>
-            <li v-if="quoteRequest.notes" class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconPencilSimple class="h-5 w-5" stroke-width="1.6" /></span>
+            <li v-if="quoteRequest.notes" class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconPencilSimple class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Alte detalii</p>
                     <p class="mt-0.5 whitespace-pre-line break-words text-[15px] leading-snug text-ivt-ink">{{ quoteRequest.notes }}</p>
                 </div>
             </li>
-            <li class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconUser class="h-5 w-5" stroke-width="1.6" /></span>
+            <li class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconUser class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Contact</p>
                     <p class="mt-0.5 break-words text-[15px] font-semibold leading-snug text-ivt-ink">{{ quoteRequest.name || '–' }}</p>
@@ -125,8 +125,8 @@ const statusMeta = (status) => ({
                     <p v-if="quoteRequest.email" class="mt-0.5 break-all text-[14px] text-ivt-ink-soft">{{ quoteRequest.email }}</p>
                 </div>
             </li>
-            <li class="flex items-start gap-3.5 p-4 sm:px-6">
-                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-primary"><IconChats class="h-5 w-5" stroke-width="1.6" /></span>
+            <li class="flex items-start gap-3.5 py-4 sm:px-2">
+                <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-ivt-paper-2 text-ivt-ink-soft"><IconChats class="h-5 w-5" stroke-width="1.6" /></span>
                 <div class="min-w-0 flex-1">
                     <p class="text-[12px] font-bold uppercase tracking-[0.08em] text-ivt-ink-faint">Cum te contactează furnizorii</p>
                     <p class="mt-0.5 text-[15px] font-semibold leading-snug text-ivt-ink">{{ quoteRequest.platform_only ? 'Doar prin mesaje în platformă' : (quoteRequest.contact_method || '–') }}</p>

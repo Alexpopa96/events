@@ -25,6 +25,13 @@ class Index extends Controller
                 'url' => $notification->data['url'] ?? null,
                 'read' => $notification->read_at !== null,
                 'created_at' => $notification->created_at->diffForHumans(),
+                // The heading it sits under in the list.
+                'group' => match (true) {
+                    $notification->created_at->isToday() => 'Azi',
+                    $notification->created_at->isYesterday() => 'Ieri',
+                    $notification->created_at->gt(now()->subWeek()) => 'Săptămâna aceasta',
+                    default => 'Mai vechi',
+                },
             ]);
 
         // The phone panel under the bell asks for the same list as plain JSON.

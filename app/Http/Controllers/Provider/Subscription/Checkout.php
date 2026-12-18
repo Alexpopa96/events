@@ -41,6 +41,13 @@ class Checkout extends Controller
                 'features' => $plan->features ?? [],
                 'max_listings' => $plan->max_listings,
             ],
+            // Both prices, so the page can offer the switch between paying by the month and by the year.
+            'prices' => [
+                'monthly' => $plan->priceFor('monthly'),
+                'yearly' => $plan->hasYearly() ? $plan->priceFor('yearly') : null,
+                'savings' => $plan->yearlySavingsPercent(),
+            ],
+            'savedCard' => Billing::isSimulated() ? $profile->paymentCard?->summary() : null,
             // The price is VAT inclusive, split the same way as on the invoice.
             'vat' => ['rate' => $vatRate, 'amount' => round($price * $vatRate / (100 + $vatRate), 2)],
             'billing' => ['mode' => Billing::mode(), 'bank' => Index::bankDetails()],

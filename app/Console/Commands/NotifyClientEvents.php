@@ -33,8 +33,7 @@ class NotifyClientEvents extends Command
             ->whereHas('user', fn (Builder $user) => $user->whereNotNull('email_verified_at'))
             ->chunkById(100, function (Collection $events) use (&$matches, &$reminders) {
                 foreach ($events as $event) {
-                    // Only the event the client is organising now.
-                    if ($event->isPast() || $event->user->clientEvent?->id !== $event->id) {
+                    if ($event->isPast()) {
                         continue;
                     }
 

@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Models\PlusOrder;
+use App\Notifications\Concerns\StoresInApp;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+
+class NewPlusOrder extends Notification implements ShouldQueue
+{
+    use Queueable, StoresInApp;
+
+    public function __construct(private readonly PlusOrder $order) {}
+
+    public function via(object $notifiable): array
+    {
+        return ['mail', 'database'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $subject = 'Comandă nouă: Eveniment Plus';
+
+        return (new MailMessage)
+            ->subject($subject)
+            ->view('emails.notification', [
+                'subject' => $subject,
+                'tone' => 'info',
+                'badge' => 'Eveniment Plus',
+                'greeting' => 'Salut, '.$notifiable->name.'!',
+                'lines' => [
+                    $this->order->user->name.' a comandat pachetul și plătește '.number_format((float) $this->order->amount, 2, ',', '.').' '
+                        .$this->order->currency.' prin transfer, cu referința '.$this->order->reference.'.',
+                    'Confirmă plata după ce o vezi în cont.',
+                ],
+                'actionText' => 'Vezi comenzile',
+                'actionUrl' => route('administration.subscriptions.index'),
+            ]);
+    }
+}

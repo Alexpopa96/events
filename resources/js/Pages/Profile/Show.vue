@@ -153,9 +153,9 @@ const jumpTo = (key) => {
 
 <template>
     <component :is="shell.component" v-bind="shell.props">
-        <div class="grid gap-8 lg:grid-cols-[340px_1fr] lg:items-start xl:gap-10">
+        <div class="grid gap-6 lg:grid-cols-[320px_1fr] lg:items-start xl:gap-8">
             <!-- SIDE: identity (non-client shells) + security status + quick nav -->
-            <aside class="space-y-5 lg:sticky lg:top-32">
+            <aside class="space-y-4 lg:sticky lg:top-32">
                 <div v-if="shell.component !== ClientAccountLayout" class="flex items-center gap-4 rounded-[22px] border-2 border-ivt-line bg-white p-5">
                     <span class="flex h-14 w-14 flex-none items-center justify-center rounded-2xl bg-ivt-ink text-lg font-semibold tracking-wide text-white">
                         {{ initials }}
@@ -171,11 +171,11 @@ const jumpTo = (key) => {
                 </div>
 
                 <!-- Security status -->
-                <div class="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-ivt-ink-2 to-ivt-ink p-6 text-ivt-on-dark">
+                <div class="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-ivt-ink-2 to-ivt-ink p-5 text-ivt-on-dark">
                     <span class="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full" style="background: radial-gradient(circle, rgba(21,99,214,0.28), transparent 70%);" />
 
                     <div class="relative flex items-center gap-5">
-                        <div class="relative h-24 w-24 flex-none">
+                        <div class="relative h-20 w-20 flex-none">
                             <svg viewBox="0 0 100 100" class="h-full w-full -rotate-90">
                                 <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="8" />
                                 <circle
@@ -198,7 +198,7 @@ const jumpTo = (key) => {
                         </div>
                     </div>
 
-                    <ul class="relative mt-6 space-y-2">
+                    <ul class="relative mt-4 space-y-1.5">
                         <li v-for="check in checks" :key="check.label">
                             <component
                                 :is="check.key && !check.done ? 'button' : 'div'"
@@ -243,14 +243,14 @@ const jumpTo = (key) => {
             </aside>
 
             <!-- MAIN: grouped settings -->
-            <div class="min-w-0 space-y-10">
+            <div class="min-w-0 space-y-7">
                 <section v-for="group in groups" :key="group.title">
                     <div class="mb-4 flex items-baseline gap-4 border-b border-ivt-line pb-3">
-                        <h2 class="font-display text-[22px] font-medium" :class="group.danger ? 'text-danger-600' : 'text-ivt-ink'">{{ group.title }}</h2>
+                        <h2 class="font-display text-[20px] font-medium" :class="group.danger ? 'text-danger-600' : 'text-ivt-ink'">{{ group.title }}</h2>
                         <span class="text-[13px] text-ivt-ink-faint">{{ group.rows.length }} {{ group.rows.length === 1 ? 'setare' : 'setări' }}</span>
                     </div>
 
-                    <div class="space-y-3.5">
+                    <div class="space-y-3">
                         <div
                             v-for="row in group.rows"
                             :id="`row-${row.key}`"
@@ -264,18 +264,18 @@ const jumpTo = (key) => {
                         >
                             <button
                                 type="button"
-                                class="group flex w-full items-center gap-4 px-5 py-5 text-left sm:px-6"
+                                class="group flex w-full items-center gap-4 px-5 py-3.5 text-left sm:px-6"
                                 :aria-expanded="open === row.key"
                                 :aria-controls="`setting-${row.key}`"
                                 @click="toggle(row.key)"
                             >
                                 <span
-                                    class="flex h-12 w-12 flex-none items-center justify-center rounded-2xl transition-all duration-300"
+                                    class="flex h-10 w-10 flex-none items-center justify-center rounded-xl transition-all duration-300"
                                     :class="group.danger
                                         ? 'bg-danger-50 text-danger-600'
                                         : open === row.key ? 'rotate-[-6deg] bg-brand text-white' : 'bg-ivt-paper-2 text-primary group-hover:rotate-[-6deg] group-hover:scale-105'"
                                 >
-                                    <component :is="row.icon" class="h-6 w-6" stroke-width="1.5" />
+                                    <component :is="row.icon" class="h-5 w-5" stroke-width="1.5" />
                                 </span>
 
                                 <span class="min-w-0 flex-1">
@@ -316,7 +316,7 @@ const jumpTo = (key) => {
                                 :inert="open !== row.key"
                             >
                                 <div class="overflow-hidden">
-                                    <div class="mx-5 mb-5 border-t-2 border-dashed pt-5 sm:mx-6 sm:mb-6 sm:ml-[5.5rem] sm:pt-6" :class="group.danger ? 'border-danger-100' : 'border-ivt-line'">
+                                    <div class="mx-5 mb-5 border-t-2 border-dashed pt-5 sm:mx-6 sm:mb-6 sm:ml-[5rem] sm:pt-5" :class="group.danger ? 'border-danger-100' : 'border-ivt-line'">
                                         <UpdateProfileInformationForm v-if="row.key === 'date'" :user="user" />
                                         <UpdatePasswordForm v-else-if="row.key === 'parola'" />
                                         <TwoFactorAuthenticationForm v-else-if="row.key === '2fa'" />

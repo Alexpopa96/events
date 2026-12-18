@@ -4,13 +4,14 @@ namespace App\Support\Personalization;
 
 use App\Models\Category;
 use App\Models\ClientEvent;
+use App\Models\County;
 use App\Models\Listing;
 use App\Support\Listings\ListingQueryScope;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Ranks listings against a client's event. It only ever reorders: nothing is hidden,
- * and featured and priority-plan listings come first, ranked by the event among themselves.
+ * Ranks listings against a client's event. It reorders, and `nearby()` narrows to one county away;
+ * featured and priority-plan listings come first, ranked by the event among themselves.
  */
 class Recommendations
 {
@@ -20,6 +21,14 @@ class Recommendations
         $ids = $event->category_ids ?? [];
 
         return $ids ? [...$ids, ...Category::whereIn('parent_id', $ids)->pluck('id')->all()] : [];
+    }
+
+    /** Keeps the listings based in, or serving, the event's county or one bordering it. */
+    public static function nearby(Builder $query, ClientEvent $event): Builder
+    {
+        return $event->county_id
+            ? $query->servingCounties(County::idsWithinOneCounty($event->county_id))
+            : $query;
     }
 
     public static function order(Builder $query, ClientEvent $event): Builder
@@ -64,7 +73,7 @@ class Recommendations
 
         if ($day = $event->upcomingDay()) {
             $criteria[] = [$event->priority === 'availability' ? 35 : 15, fn (Builder $q) => $q->whereDoesntHave(
-                'providerProfile.availabilityBlocks', fn (Builder $blocks) => $blocks->whereDate('date', $day)
+                'availabilityBlocks', fn (Builder $blocks) => $blocks->whereDate('date', $day)
             )];
         }
 

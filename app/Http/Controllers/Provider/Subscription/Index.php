@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Provider\Subscription;
 
 use App\Http\Controllers\Controller;
 use App\Models\SubscriptionPlan;
+use App\Support\Billing;
 use App\Support\InvoiceSettings;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,6 +30,8 @@ class Index extends Controller
             'currentPlanId' => $profile->activePlan()?->id,
             'pendingRequest' => $profile->pendingPlanRequest()->with('plan')->first()?->summary(),
             'bank' => self::bankDetails(),
+            // Null when cards are not available at all, so the page leaves the block out.
+            'cards' => Billing::isSimulated() ? ['saved' => $profile->paymentCard?->summary()] : null,
             'subscription' => $profile->currentSubscription ? [
                 'status' => $profile->currentSubscription->status,
                 'billing_period' => $profile->currentSubscription->billing_period,

@@ -46,6 +46,8 @@ class ProviderSuspended extends Notification implements ShouldQueue
                 'badge' => 'Cont suspendat',
                 'greeting' => 'Salut, '.$notifiable->name.'!',
                 'lines' => $lines,
+                'actionText' => 'Vezi detaliile',
+                'actionUrl' => route('provider.pending'),
             ]);
     }
 }

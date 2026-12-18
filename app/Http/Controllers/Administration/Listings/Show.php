@@ -23,7 +23,7 @@ class Show extends Controller
 
         return Inertia::render('Administration/Listings/Show', [
             'listing' => [
-                ...$listing->only(['id', 'title', 'slug', 'status', 'hidden_by_plan', 'rejection_reason', 'price_type', 'price_from', 'price_to', 'currency']),
+                ...$listing->only(['id', 'title', 'slug', 'status', 'hidden_by_plan', 'rejection_reason', 'price_type', 'price_from', 'price_to', 'currency', 'deposit_type', 'deposit_value']),
                 'description_html' => RichText::html($listing->description),
                 'category' => $listing->category?->name,
                 'category_status' => $listing->category?->approval_status,

@@ -73,6 +73,7 @@ class ListingModerationTest extends TestCase
             'title' => $listing->title,
             'category_id' => $listing->category_id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             ...$this->place(),
             'action' => 'submit',
         ])->assertSessionHasNoErrors();

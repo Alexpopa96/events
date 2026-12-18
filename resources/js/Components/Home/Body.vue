@@ -4,7 +4,6 @@ import { Link, usePage } from '@inertiajs/vue3';
 import {
     IconMagnifyingGlass,
     IconMapPin,
-    IconHeart,
     IconArrowRight,
     IconArrowUpRight,
     IconSquaresFour,
@@ -15,16 +14,15 @@ import {
     IconCreditCard,
     IconImage,
     IconChartBar,
-    IconHeartFilled,
     IconStarFilled,
 } from '@/icons';
 import MobileHome from '@/Components/Home/MobileHome.vue';
 import MyEvent from '@/Components/Home/MyEvent.vue';
+import ListingCard from '@/Components/Listing/Card.vue';
 import SectionHeading from '@/Components/Home/SectionHeading.vue';
 import SearchModalField from '@/Components/Home/SearchModalField.vue';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
 import { formatListingPrice } from '@/Composables/useListingPrice';
-import { useFavoriteToggle } from '@/Composables/useFavoriteToggle';
 
 const props = defineProps({
     categories: { type: Array, default: () => [] },
@@ -73,15 +71,6 @@ const countyOptions = computed(() => props.counties.map((county) => ({ value: co
 const location = (listing) => [listing.locality, listing.county].filter(Boolean).join(', ');
 
 const coverStyle = (listing) => (listing.cover_url ? { backgroundImage: `url(${listing.cover_url})` } : {});
-
-/* One favorite-toggle state per listing, built once at setup — safe since
-   useFavoriteToggle only wraps refs, no lifecycle hooks. */
-const favoriteStates = new Map(
-    props.listings.map((listing) => [
-        listing.id,
-        useFavoriteToggle(listing.slug, props.favoriteListingIds.includes(listing.id), () => {}, listing.cover_url),
-    ]),
-);
 
 const audience = ref('clients');
 
@@ -156,8 +145,6 @@ const heroStats = computed(() => [
 
         <!-- Desktop home -->
         <div class="hidden lg:block">
-        <MyEvent v-if="personal" :personal="personal" :favorite-listing-ids="favoriteListingIds" />
-
         <!-- Hero -->
         <section class="relative pb-12 pt-8 sm:pb-16 sm:pt-14 lg:pb-24 lg:pt-20">
             <div class="pointer-events-none absolute inset-0 overflow-hidden">
@@ -295,6 +282,11 @@ const heroStats = computed(() => [
             </div>
         </section>
 
+        <!-- The client's own event: under the hero, which stays first -->
+        <div v-if="personal" class="pb-12 lg:pb-16">
+            <MyEvent :personal="personal" :favorite-listing-ids="favoriteListingIds" />
+        </div>
+
         <!-- Bandă de categorii -->
         <div v-if="categories.length" class="relative -rotate-1 bg-brand py-4 shadow-glow-primary">
             <div class="group flex overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
@@ -397,50 +389,14 @@ const heroStats = computed(() => [
                 Anunțurile Premium apar primele în rezultate și beneficiază de vizibilitate extinsă.
             </SectionHeading>
 
-            <div class="scroll-row mt-8 gap-4 sm:mx-0 sm:mt-12 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 lg:grid-cols-4">
-                <div v-for="(listing, index) in listings" :key="listing.id" v-reveal="index * 80" class="w-[80%] max-w-[320px] flex-none sm:w-auto sm:max-w-none">
-                    <article v-spotlight class="ring-gradient group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-ivt-line bg-white transition-all duration-300 hover:-translate-y-1.5 hover:shadow-ivt-deep">
-                        <Link :href="route('listings.show', listing.slug)" class="relative block aspect-[4/3] overflow-hidden">
-                            <div
-                                class="absolute inset-0 bg-cover bg-center bg-gradient-to-br transition-transform duration-700 group-hover:scale-105"
-                                :class="!listing.cover_url && swatches[index % swatches.length]"
-                                :style="coverStyle(listing)"
-                            />
-                            <span v-if="listing.is_featured" class="absolute left-3 top-3 rounded-full border border-white/20 bg-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-white shadow-glow-primary">
-                                Premium
-                            </span>
-                            <span v-if="listing.rating" class="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold text-ivt-ink backdrop-blur-md">
-                                <IconStarFilled class="h-3.5 w-3.5 text-ivt-accent-bright" /> {{ listing.rating }}
-                                <span class="font-normal text-ivt-ink-faint">({{ listing.reviews_count }})</span>
-                            </span>
-                        </Link>
-                        <button
-                            v-if="page.props.auth.user"
-                            type="button"
-                            @click="favoriteStates.get(listing.id).toggle($event)"
-                            class="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/85 text-primary shadow-sm backdrop-blur-md transition-transform hover:scale-110 active:scale-95"
-                            :aria-label="favoriteStates.get(listing.id).isFavorited.value ? 'Elimină de la favorite' : 'Adaugă la favorite'"
-                        >
-                            <IconHeartFilled v-if="favoriteStates.get(listing.id).isFavorited.value" class="h-4 w-4" />
-                            <IconHeart v-else class="h-4 w-4" />
-                        </button>
-
-                        <div class="flex flex-1 flex-col p-4 sm:p-5">
-                            <p class="text-[11px] font-bold uppercase tracking-[0.1em] text-primary">{{ listing.category }}</p>
-                            <Link :href="route('listings.show', listing.slug)" class="mt-1.5 block font-display text-lg font-semibold leading-snug text-ivt-ink line-clamp-2 hover:text-primary">
-                                {{ listing.title }}
-                            </Link>
-                            <p v-if="location(listing)" class="mt-1.5 flex items-center gap-1.5 text-[13px] text-ivt-ink-faint">
-                                <IconMapPin class="h-3.5 w-3.5 flex-none" /> {{ location(listing) }}
-                            </p>
-                            <div class="mt-auto flex items-center justify-between pt-4">
-                                <span class="font-display text-[15px] font-bold text-ivt-ink">{{ formatListingPrice(listing) }}</span>
-                                <Link :href="route('listings.show', listing.slug)" class="flex h-9 w-9 items-center justify-center rounded-full bg-ivt-paper-2 text-ivt-ink transition-all group-hover:bg-brand group-hover:text-white group-hover:shadow-glow-primary" aria-label="Vezi anunțul">
-                                    <IconArrowRight class="h-4 w-4 transition-transform group-hover:-rotate-45" />
-                                </Link>
-                            </div>
-                        </div>
-                    </article>
+            <div class="scroll-row mt-8 gap-4 sm:mx-0 sm:mt-10 sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 lg:max-w-5xl lg:grid-cols-4">
+                <div v-for="(listing, index) in listings" :key="listing.id" v-reveal="index * 80" class="w-[62%] max-w-[240px] flex-none sm:w-auto sm:max-w-none">
+                    <ListingCard
+                        :listing="listing"
+                        :favorited="favoriteListingIds.includes(listing.id)"
+                        :show-favorite="!!page.props.auth.user"
+                        class="h-full"
+                    />
                 </div>
             </div>
 

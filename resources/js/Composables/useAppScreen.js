@@ -22,15 +22,19 @@ const SCREENS = {
     'quote-requests.browse': { title: 'Cereri de ofertă' },
     'quote-requests.index': { title: 'Cererile mele' },
     'quote-requests.show': { title: 'Cererea mea' },
+    'quote-requests.compare': { title: 'Compară ofertele' },
     'quote-requests.create': { title: 'Cerere nouă' },
     'quote-requests.success': { title: 'Cerere trimisă' },
     'my-event.edit': { title: 'Evenimentul meu' },
-    'favorites.index': { title: 'Favorite', root: true },
+    'favorites.index': { title: 'Favorite' },
     'saved-searches.index': { title: 'Căutări salvate' },
-    'messages.index': { title: 'Mesaje', root: true },
+    'messages.index': { title: 'Mesaje' },
     'notifications.index': { title: 'Notificări' },
     'profile.show': { title: 'Contul meu' },
     'subscriptions.index': { title: 'Abonamente' },
+    'shop.index': { title: 'Invitații' },
+    'shop.show': { title: 'Invitație' },
+    'my-invitation.show': { title: 'Invitația mea' },
 };
 
 export function useAppScreen() {

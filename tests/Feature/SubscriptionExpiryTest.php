@@ -62,6 +62,7 @@ class SubscriptionExpiryTest extends TestCase
             'title' => $slug,
             'slug' => $slug,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             'status' => $status,
         ]);
     }
@@ -126,6 +127,7 @@ class SubscriptionExpiryTest extends TestCase
             'title' => $draft->title,
             'category_id' => $draft->category_id,
             'price_type' => 'on_request',
+            'deposit_type' => 'none',
             ...$this->place(),
             'action' => 'submit',
         ])->assertSessionHas('error');

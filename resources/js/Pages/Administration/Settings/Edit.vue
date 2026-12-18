@@ -6,10 +6,17 @@ import TextInput from '@/Components/TextInput.vue';
 
 const props = defineProps({
     invoice: Object,
+    promotion: Object,
+    plus: Object,
 });
 
 const form = useForm(
-    Object.fromEntries(Object.entries(props.invoice).map(([key, value]) => [key, String(value ?? '')])),
+    {
+        ...Object.fromEntries(Object.entries(props.invoice).map(([key, value]) => [key, String(value ?? '')])),
+        promotion_price: String(props.promotion.price),
+        promotion_max_slots: String(props.promotion.max_slots),
+        plus_price: String(props.plus.price),
+    },
 );
 
 const sections = [
@@ -45,6 +52,21 @@ const sections = [
             { key: 'footer_note', label: 'Mențiune în subsol', wide: true },
         ],
     },
+    {
+        title: 'Promovare „date libere”',
+        hint: 'Prețul unei zile promovate (TVA inclus) și câte se pot vinde pe zi, categorie și județ.',
+        icon: IconMoney,
+        fields: [
+            { key: 'promotion_price', label: 'Preț pe zi (lei)', type: 'number' },
+            { key: 'promotion_max_slots', label: 'Locuri disponibile', type: 'number' },
+        ],
+    },
+    {
+        title: 'Pachet „Eveniment Plus”',
+        hint: 'Plată unică pe eveniment (TVA inclus), cumpărată de client.',
+        icon: IconMoney,
+        fields: [{ key: 'plus_price', label: 'Preț (lei)', type: 'number' }],
+    },
 ];
 
 const submit = () => form.put(route('administration.settings.update'), {
@@ -57,7 +79,7 @@ const submit = () => form.put(route('administration.settings.update'), {
     <Head title="Setări platformă" />
     <Layout title="Setări platformă" :breadcrumbs="['Administrare', 'Setări platformă']">
         <form class="max-w-3xl space-y-6" novalidate @submit.prevent="submit">
-            <p class="text-sm text-ivt-ink-soft">Datele folosite pe facturile emise furnizorilor. Modificările se aplică doar facturilor noi; cele emise rămân neschimbate.</p>
+            <p class="text-sm text-ivt-ink-soft">Datele de facturare și prețurile promovărilor. Modificările se aplică doar facturilor și cererilor noi.</p>
 
             <section v-for="section in sections" :key="section.title" class="rounded-3xl border border-ivt-line/70 bg-white p-5 shadow-ivt-soft sm:p-7">
                 <div class="flex items-center gap-3">

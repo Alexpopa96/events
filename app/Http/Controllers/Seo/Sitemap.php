@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Seo;
 
 use App\Http\Controllers\Controller;
+use App\Models\Article;
 use App\Models\Category;
+use App\Models\InvitationDesign;
 use App\Models\Listing;
 use App\Models\ProviderProfile;
 use App\Support\EventTypes;
@@ -48,7 +50,16 @@ class Sitemap extends Controller
             [route('providers.index'), null, '0.7'],
             [route('quote-requests.browse'), null, '0.5'],
             [route('subscriptions.index'), null, '0.4'],
+            [route('shop.index'), null, '0.6'],
+            [route('articles.index'), null, '0.7'],
         ]);
+
+        Article::published()->get(['slug', 'updated_at'])
+            ->each(fn (Article $article) => $urls->push([$article->url(), $article->updated_at, '0.7']));
+
+        foreach (InvitationDesign::active()->get(['slug', 'updated_at']) as $design) {
+            $urls->push([route('shop.show', $design->slug), $design->updated_at, '0.5']);
+        }
 
         $categories = Category::where('is_active', true)->get(['id', 'name', 'slug', 'updated_at'])->keyBy('id');
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Planning\PlanningEvent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -48,6 +49,16 @@ class QuoteRequest extends Model
             'approved_at' => 'datetime',
             'rejected_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Offers, bookings and budget follow the event that was selected when the request was sent.
+        static::creating(function (self $request) {
+            if (! $request->client_event_id && $request->user_id && $user = User::find($request->user_id)) {
+                $request->client_event_id = PlanningEvent::for($user)?->id;
+            }
+        });
     }
 
     /**

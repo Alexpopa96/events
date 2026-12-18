@@ -38,7 +38,7 @@ const imageLoaded = ref(false);
                     <component :is="categoryIcon(categorySlug)" class="h-9 w-9 text-primary/30" />
                 </div>
                 <span v-if="listing.is_featured" class="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-ivt-ink">Premium</span>
-                <PromotedBadge v-if="listing.is_promoted" class="absolute bottom-2 left-2" />
+                <PromotedBadge v-if="listing.is_promoted" :date="listing.promoted_date" :class="['absolute left-2', listing.is_featured ? 'top-10' : 'top-2']" />
             </div>
 
             <div class="pt-2.5">

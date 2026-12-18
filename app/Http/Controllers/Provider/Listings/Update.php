@@ -10,6 +10,7 @@ use App\Notifications\NewListingPendingApproval;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use App\Support\Listings\CategoryChoice;
+use App\Support\Listings\Deposit;
 use App\Support\Listings\EventTypeChoice;
 use App\Support\Listings\ServiceArea;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,7 @@ class Update extends Controller
             'price_type' => ['required', Rule::in(['fixed', 'starting_from', 'per_hour', 'on_request'])],
             'price_from' => ['nullable', 'numeric', 'min:0'],
             'price_to' => ['nullable', 'numeric', 'min:0', 'gte:price_from'],
+            ...Deposit::rules($request->input('deposit_type'), $submit),
             'benefits' => ['nullable', 'array'],
             'benefits.*' => ['string', 'max:120'],
             ...EventTypeChoice::rules($request->user()->providerProfile, $listing->event_types ?? []),
@@ -42,6 +44,7 @@ class Update extends Controller
             'availability_note' => ['nullable', 'string', 'max:300'],
             'action' => ['required', Rule::in(['save', 'submit', 'unpublish'])],
         ], [
+            ...Deposit::messages(),
             'county_id.required' => 'Alege județul în care oferi serviciul.',
             'locality_id.required' => 'Alege localitatea înainte să trimiți anunțul spre verificare.',
         ]);
@@ -61,6 +64,7 @@ class Update extends Controller
             }
         }
 
+        $data = Deposit::apply($data);
         $data = CategoryChoice::apply($data, $request->user()->providerProfile);
         $data = EventTypeChoice::apply($data, $request->user()->providerProfile);
         [$data, $extraCounties] = ServiceArea::extract($data, $request->user()->providerProfile);

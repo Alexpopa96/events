@@ -166,10 +166,10 @@ class User extends Authenticatable
         return $this->hasMany(SavedSearch::class);
     }
 
-    /** The event the client is currently organising. */
-    public function clientEvent(): HasOne
+    /** The client's own events. Which one is selected: see `PlanningEvent::for()`. */
+    public function events(): HasMany
     {
-        return $this->hasOne(ClientEvent::class)->latestOfMany();
+        return $this->hasMany(ClientEvent::class);
     }
 
     public function isProvider(): bool

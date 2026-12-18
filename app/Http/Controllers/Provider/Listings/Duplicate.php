@@ -39,6 +39,8 @@ class Duplicate extends Controller
             'price_type' => $listing->price_type,
             'price_from' => $listing->price_from,
             'price_to' => $listing->price_to,
+            'deposit_type' => $listing->deposit_type,
+            'deposit_value' => $listing->deposit_value,
             'benefits' => $listing->benefits,
             'event_types' => $listing->event_types,
             'county_id' => $listing->county_id,

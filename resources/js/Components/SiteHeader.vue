@@ -5,7 +5,9 @@ import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessu
 import {
     IconUserCircle,
     IconClipboardList,
+    IconCheckCircle,
     IconHeart,
+    IconScale,
     IconSignOut,
     IconChats,
     IconBell,
@@ -16,6 +18,7 @@ import {
     IconSquaresFour,
     IconStorefront,
     IconMap,
+    IconEnvelope,
     IconFileText,
     IconSparkle,
     IconCaretDown,
@@ -25,10 +28,14 @@ import {
     IconCaretLeft,
 } from '@/icons';
 import Logo from '@/Components/Logo.vue';
+import EventSwitcher from '@/Components/Planning/EventSwitcher.vue';
+import AssistantPanel from '@/Components/Planning/AssistantPanel.vue';
 import PushNotificationToggle from '@/Components/PushNotificationToggle.vue';
 import GlobalSearch from '@/Components/GlobalSearch.vue';
 import NotificationsSheet from '@/Components/Notifications/Sheet.vue';
 import { useLiveUnreadBadge } from '@/Composables/useLiveUnreadBadge';
+import { useCompare } from '@/Composables/useCompare';
+import { useFavoritesCount } from '@/Composables/useFavoritesCount';
 import { useMobileMenu } from '@/Composables/useMobileMenu';
 import { useAppScreen } from '@/Composables/useAppScreen';
 import { primary } from '@/palette';
@@ -69,6 +76,7 @@ const navLinks = [
     { label: 'Categorii', icon: IconSquaresFour, href: () => route('categories.index'), current: () => route().current('categories.*') },
     { label: 'Anunțuri', icon: IconMegaphone, href: () => route('listings.index'), current: () => route().current('listings.*') && !route().current('listings.map') },
     { label: 'Furnizori', icon: IconStorefront, href: () => route('providers.index'), current: () => route().current('providers.*') },
+    { label: 'Invitații', icon: IconEnvelope, href: () => route('shop.index'), current: () => route().current('shop.*') || route().current('my-invitation.*') },
     { label: 'Hartă', icon: IconMap, href: () => route('listings.map'), current: () => route().current('listings.map') },
     {
         label: 'Cereri de ofertă',
@@ -88,6 +96,8 @@ const visibleNavLinks = computed(() => navLinks.filter((item) => !(item.hideForC
 
 const postAdHref = computed(() => (can.value.submitQuoteRequest ? route('quote-requests.create') : '/register/client'));
 
+const favoritesCount = useFavoritesCount();
+const compare = useCompare();
 const badge = (count) => (count > 99 ? '99+' : count);
 
 const initials = (name) => (name || '')
@@ -101,6 +111,13 @@ const initials = (name) => (name || '')
 const logout = () => router.post(route('logout'));
 
 const searchOpen = ref(false);
+
+// The assistant is part of Eveniment Plus, bought for each event.
+const assistantOpen = ref(false);
+const selectedEvent = computed(() => page.props.myEvents?.items.find((event) => event.id === page.props.myEvents.currentId));
+const showAssistant = computed(() => page.props.assistantEnabled && isClient.value && can.value.submitQuoteRequest && !!selectedEvent.value);
+const hasEvents = computed(() => isClient.value && can.value.submitQuoteRequest && !!page.props.myEvents?.items.length);
+const assistantButton = 'pressable flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold max-lg:bg-white/15 max-lg:text-white lg:bg-primary/10 lg:text-primary';
 const notificationsOpen = ref(false);
 
 // Lift the header with a shadow once the page is scrolled. Its height never
@@ -194,9 +211,20 @@ onUnmounted(() => {
                     </button>
 
                     <template v-if="user">
-                        <!-- Always in sight for clients, on phones too. -->
+                        <!-- Desktop: the selected event and its assistant. Phones get them on a row of their own, below. -->
+                        <div v-if="hasEvents" class="hidden lg:contents">
+                            <EventSwitcher />
+                            <template v-if="showAssistant">
+                                <button v-if="selectedEvent.plus" type="button" aria-haspopup="dialog" :class="assistantButton" @click="assistantOpen = true">
+                                    <IconSparkle class="h-[18px] w-[18px] flex-none" /> Asistent
+                                </button>
+                                <Link v-else :href="route('planning.plus')" :class="assistantButton" aria-label="Asistent, disponibil cu Eveniment Plus">
+                                    <IconLock class="h-4 w-4 flex-none" /> Asistent
+                                </Link>
+                            </template>
+                        </div>
                         <Link
-                            v-if="isClient && can.submitQuoteRequest"
+                            v-else-if="isClient && can.submitQuoteRequest"
                             :href="route('my-event.edit')"
                             class="btn-brand pressable flex h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold max-lg:!bg-none max-lg:!bg-ivt-accent-bright max-lg:!text-ivt-accent-ink"
                         >
@@ -204,8 +232,13 @@ onUnmounted(() => {
                             <span class="sm:hidden">Eveniment</span>
                             <span class="hidden sm:inline">Evenimentul meu</span>
                         </Link>
-                        <Link :href="route('favorites.index')" title="Favorite" aria-label="Favorite" class="nav-favorites icon-btn hidden sm:flex">
+                        <Link :href="compare.href.value" title="Compară anunțuri" aria-label="Compară anunțuri" class="icon-btn relative" :class="compare.items.value.length ? 'flex' : 'hidden sm:flex'">
+                            <IconScale class="h-[22px] w-[22px]" />
+                            <span v-if="compare.items.value.length" class="badge">{{ compare.items.value.length }}</span>
+                        </Link>
+                        <Link :href="route('favorites.index')" title="Favorite" aria-label="Favorite" class="nav-favorites icon-btn relative hidden sm:flex">
                             <IconHeart class="h-[22px] w-[22px]" />
+                            <span v-if="favoritesCount" class="badge">{{ badge(favoritesCount) }}</span>
                         </Link>
                         <Link
                             v-if="can.submitQuoteRequest"
@@ -284,6 +317,11 @@ onUnmounted(() => {
                                         <Link v-if="can.submitQuoteRequest && !page.props.auth.isProvider" :href="route('my-event.edit')" class="menu-item group" @click="closeAccountMenu">
                                             <span class="menu-icon"><IconSparkle class="h-5 w-5" /></span>
                                             <span class="flex-1">Evenimentul meu</span>
+                                            <IconCaretRight class="menu-chevron" />
+                                        </Link>
+                                        <Link v-if="can.submitQuoteRequest && !page.props.auth.isProvider" :href="route('planning.checklist')" class="menu-item group" @click="closeAccountMenu">
+                                            <span class="menu-icon"><IconCheckCircle class="h-5 w-5" /></span>
+                                            <span class="flex-1">Organizare</span>
                                             <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link v-if="can.submitQuoteRequest" :href="route('quote-requests.index')" class="menu-item group" @click="closeAccountMenu">
@@ -487,10 +525,15 @@ onUnmounted(() => {
                                 <!-- Account links -->
                                 <div v-if="user">
                                     <p class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ivt-ink-faint">Contul meu</p>
-                                    <nav class="flex flex-col gap-0.5">
+                                    <nav class="sheet-account flex flex-col gap-0.5">
                                         <Link v-if="can.submitQuoteRequest && !page.props.auth.isProvider" :href="route('my-event.edit')" class="menu-item group">
                                             <span class="menu-icon"><IconSparkle class="h-5 w-5" /></span>
                                             <span class="flex-1">Evenimentul meu</span>
+                                            <IconCaretRight class="menu-chevron" />
+                                        </Link>
+                                        <Link v-if="can.submitQuoteRequest && !page.props.auth.isProvider" :href="route('planning.checklist')" class="menu-item group">
+                                            <span class="menu-icon"><IconCheckCircle class="h-5 w-5" /></span>
+                                            <span class="flex-1">Organizare</span>
                                             <IconCaretRight class="menu-chevron" />
                                         </Link>
                                         <Link v-if="can.submitQuoteRequest" :href="route('quote-requests.index')" class="menu-item group">
@@ -556,6 +599,21 @@ onUnmounted(() => {
         <GlobalSearch v-model:show="searchOpen" />
         <NotificationsSheet v-model:show="notificationsOpen" />
     </header>
+
+    <!-- Phones have no room for these in the app bar. Not sticky, so offsets under the bar stay as they are. -->
+    <div v-if="hasEvents && !screen.immersive" class="flex items-center justify-between gap-2 bg-primary-deep px-4 pb-3 pt-1 font-invita sm:px-6 lg:hidden">
+        <EventSwitcher />
+        <template v-if="showAssistant">
+            <button v-if="selectedEvent.plus" type="button" aria-haspopup="dialog" :class="assistantButton" @click="assistantOpen = true">
+                <IconSparkle class="h-[18px] w-[18px] flex-none" /> Asistent
+            </button>
+            <Link v-else :href="route('planning.plus')" :class="assistantButton" aria-label="Asistent, disponibil cu Eveniment Plus">
+                <IconLock class="h-4 w-4 flex-none" /> Asistent
+            </Link>
+        </template>
+    </div>
+
+    <AssistantPanel v-if="showAssistant && selectedEvent.plus" :key="selectedEvent.id" :open="assistantOpen" @close="assistantOpen = false" />
 </template>
 
 <style scoped>
@@ -576,5 +634,17 @@ onUnmounted(() => {
 }
 .quick-action {
     @apply flex flex-col items-center gap-1.5 rounded-2xl bg-white/[0.07] px-2 py-3 text-xs font-medium text-ivt-on-dark ring-1 ring-white/10 transition-colors hover:bg-white/[0.12];
+}
+/* Phone menu: the account links read like the "Explorează" ones above them. */
+.sheet-account .menu-item,
+.sheet-account :deep(button) {
+    @apply w-full px-3 py-2.5 text-left text-[15px] font-medium;
+}
+.sheet-account .menu-item,
+.sheet-account :deep(button:not(.text-primary)) {
+    @apply text-ivt-ink;
+}
+.sheet-account .menu-chevron {
+    @apply translate-x-0 opacity-100;
 }
 </style>

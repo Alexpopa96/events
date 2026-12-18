@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Listings;
 
 use App\Http\Controllers\Controller;
+use App\Support\PromotionStats;
 use App\Models\Listing;
 use App\Models\ListingEvent;
 use Illuminate\Http\Request;
@@ -23,6 +24,8 @@ class TrackEvent extends Controller
             'type' => $data['type'],
             'ip_hash' => hash('sha256', $request->ip()),
         ]);
+
+        PromotionStats::contacted($request, $listing);
 
         return response()->noContent();
     }

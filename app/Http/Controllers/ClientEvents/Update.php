@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ClientEvents;
 use App\Http\Controllers\Controller;
 use App\Models\ClientEvent;
 use App\Support\EventTypes;
+use App\Support\Planning\PlanningEvent;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,6 +18,7 @@ class Update extends Controller
         $earliest = $request->input('date_precision') === 'month' ? today()->startOfMonth() : today();
 
         $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:60'],
             'event_type' => ['nullable', 'string', Rule::in(EventTypes::values())],
             'date_precision' => ['nullable', 'in:day,month', 'required_with:event_date'],
             'event_date' => ['nullable', 'date', 'after_or_equal:'.$earliest->toDateString()],
@@ -35,7 +37,8 @@ class Update extends Controller
         $request->validate(['finish' => ['boolean'], 'leave' => ['boolean']]);
 
         $user = $request->user();
-        $event = $user->clientEvent ?? new ClientEvent(['user_id' => $user->id]);
+        $event = PlanningEvent::for($user) ?? new ClientEvent(['user_id' => $user->id]);
+        abort_unless($event->user_id === $user->id, 403);
 
         $event->fill($data);
 

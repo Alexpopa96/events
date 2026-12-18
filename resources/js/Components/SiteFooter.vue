@@ -23,6 +23,7 @@ const isClient = computed(() => !!page.props.auth.user && !page.props.auth.isPro
                     <h5 class="text-[13px] font-semibold uppercase tracking-wider text-primary">Platformă</h5>
                     <ul class="mt-4 space-y-2.5">
                         <li><Link :href="route('categories.index')" class="text-sm text-ivt-ink-soft transition-colors hover:text-ivt-ink">Categorii</Link></li>
+                        <li><Link :href="route('articles.index')" class="text-sm text-ivt-ink-soft transition-colors hover:text-ivt-ink">Ghiduri</Link></li>
                         <li><Link :href="route('listings.index')" class="text-sm text-ivt-ink-soft transition-colors hover:text-ivt-ink">Furnizori</Link></li>
                         <li><Link :href="route('quote-requests.browse')" class="text-sm text-ivt-ink-soft transition-colors hover:text-ivt-ink">Cereri de ofertă</Link></li>
                         <li v-if="!isClient"><Link :href="route('subscriptions.index')" class="text-sm text-ivt-ink-soft transition-colors hover:text-ivt-ink">Abonamente</Link></li>

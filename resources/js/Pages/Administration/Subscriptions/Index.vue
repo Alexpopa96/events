@@ -21,6 +21,8 @@ const props = defineProps({
     stats: Object,
     // Plans asked for by bank transfer, waiting for staff to see the payment.
     planRequests: { type: Array, default: () => [] },
+    promotionRequests: { type: Array, default: () => [] },
+    plusOrders: { type: Array, default: () => [] },
 });
 
 const page = usePage();
@@ -82,11 +84,11 @@ const rejectNote = ref('');
 const processing = ref(false);
 
 const decide = () => {
-    const { action, request } = deciding.value;
+    const { action, request, type = 'plan-requests' } = deciding.value;
 
     processing.value = true;
     router.post(
-        route(`administration.plan-requests.${action}`, request.id),
+        route(`administration.${type}.${action}`, request.id),
         action === 'reject' ? { note: rejectNote.value } : {},
         {
             preserveScroll: true,
@@ -139,12 +141,58 @@ const columns = 'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_9rem_
                 </ul>
             </section>
 
+            <section v-if="promotionRequests.length" class="rounded-3xl border border-primary/30 bg-primary/5 p-5 shadow-ivt-soft sm:p-6">
+                <h3 class="font-display text-lg text-ivt-ink">Promovări de confirmat <span class="text-ivt-ink-soft">({{ promotionRequests.length }})</span></h3>
+                <p class="mt-1 text-sm text-ivt-ink-soft">Confirmă după ce vezi suma în cont. Promovarea pornește imediat și factura se emite.</p>
+
+                <ul class="mt-4 divide-y divide-ivt-line/70 rounded-2xl border border-ivt-line/70 bg-white">
+                    <li v-for="request in promotionRequests" :key="request.id" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-ivt-ink">{{ request.provider?.company_name }}</p>
+                            <p class="text-xs text-ivt-ink-soft">
+                                {{ request.listing_title }} · zi {{ new Date(request.date).toLocaleDateString('ro-RO') }} · <span class="font-semibold tabular-nums text-ivt-ink">{{ request.amount.toLocaleString('ro-RO') }} {{ request.currency }}</span>
+                                · referință <span class="font-semibold text-ivt-ink">{{ request.reference }}</span>
+                            </p>
+                        </div>
+                        <div v-if="canManage" class="flex gap-2">
+                            <button type="button" class="rounded-full border border-ivt-line px-3.5 py-1.5 text-sm font-semibold text-ivt-ink hover:border-danger-300 hover:text-danger-600" @click="deciding = { action: 'reject', type: 'date-promotions', request }">Respinge</button>
+                            <button type="button" class="rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-primary-bright" @click="deciding = { action: 'confirm', type: 'date-promotions', request }">Confirmă plata</button>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section v-if="plusOrders.length" class="rounded-3xl border border-primary/30 bg-primary/5 p-5 shadow-ivt-soft sm:p-6">
+                <h3 class="font-display text-lg text-ivt-ink">Pachete Eveniment Plus de confirmat <span class="text-ivt-ink-soft">({{ plusOrders.length }})</span></h3>
+                <p class="mt-1 text-sm text-ivt-ink-soft">Confirmă după ce vezi suma în cont. Pachetul se activează imediat și factura se emite.</p>
+
+                <ul class="mt-4 divide-y divide-ivt-line/70 rounded-2xl border border-ivt-line/70 bg-white">
+                    <li v-for="request in plusOrders" :key="request.id" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                        <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-ivt-ink">{{ request.client.name }} <span class="font-normal text-ivt-ink-soft">{{ request.client.email }}</span></p>
+                            <p class="text-xs text-ivt-ink-soft">
+                                <span class="font-semibold tabular-nums text-ivt-ink">{{ request.amount.toLocaleString('ro-RO') }} {{ request.currency }}</span>
+                                · referință <span class="font-semibold text-ivt-ink">{{ request.reference }}</span> · {{ request.requested_at }}
+                            </p>
+                        </div>
+                        <div v-if="canManage" class="flex gap-2">
+                            <button type="button" class="rounded-full border border-ivt-line px-3.5 py-1.5 text-sm font-semibold text-ivt-ink hover:border-danger-300 hover:text-danger-600" @click="deciding = { action: 'reject', type: 'plus-orders', request }">Respinge</button>
+                            <button type="button" class="rounded-full bg-primary px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-primary-bright" @click="deciding = { action: 'confirm', type: 'plus-orders', request }">Confirmă plata</button>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
             <ConfirmDialog
                 :show="!!deciding"
                 :title="deciding?.action === 'confirm' ? 'Confirmi plata?' : 'Respingi cererea?'"
                 :message="deciding?.action === 'confirm'
-                    ? `Planul ${deciding?.request.plan_name} pornește acum pentru ${deciding?.request.provider?.company_name}, iar factura se emite.`
-                    : `${deciding?.request.provider?.company_name} primește un mesaj că cererea nu a fost confirmată.`"
+                    ? deciding?.type === 'plus-orders'
+                        ? `Pachetul ${deciding.request.reference} se activează acum, iar factura se emite.`
+                        : deciding?.type === 'date-promotions'
+                        ? `Promovarea ${deciding.request.reference} pornește acum, iar factura se emite.`
+                        : `Planul ${deciding?.request.plan_name} pornește acum pentru ${deciding?.request.provider?.company_name}, iar factura se emite.`
+                    : `${deciding?.request.provider?.company_name ?? deciding?.request.client?.name} primește un mesaj că cererea nu a fost confirmată.`"
                 :confirm-label="deciding?.action === 'confirm' ? 'Confirmă plata' : 'Respinge'"
                 :variant="deciding?.action === 'confirm' ? 'primary' : 'danger'"
                 :processing="processing"

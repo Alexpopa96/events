@@ -5,6 +5,9 @@ import InputError from '@/Components/InputError.vue';
 
 defineProps({
     form: Object,
+    listingId: { type: Number, default: null },
+    // Only an approved, active listing has a calendar to open.
+    published: { type: Boolean, default: false },
 });
 </script>
 
@@ -14,9 +17,9 @@ defineProps({
             <div>
                 <p class="text-sm font-semibold text-ivt-ink">Afișează calendarul de disponibilitate</p>
                 <p class="mt-1 text-sm leading-relaxed text-ivt-ink-soft">
-                    Clienții pot verifica o dată direct pe anunț. Zilele ocupate sunt cele din
-                    <Link :href="route('provider.availability.index')" class="font-semibold text-primary underline">calendarul tău</Link>,
-                    comun tuturor anunțurilor.
+                    Clienții pot verifica o dată direct pe anunț. Fiecare anunț are calendarul lui.
+                    <Link v-if="published" :href="route('provider.availability.index', { listing: listingId })" class="font-semibold text-primary underline">Deschide calendarul</Link>
+                    <template v-else>Îl poți completa după ce anunțul este aprobat și activ.</template>
                 </p>
             </div>
             <Switcher v-model="form.shows_availability" aria-label="Afișează calendarul de disponibilitate" />

@@ -22,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
 //            \App\Http\Middleware\CheckBlocked::class,
 //        ]);
 
+        // One-click unsubscribe is posted by the mail client, with no session; the URL is signed.
+        $middleware->validateCsrfTokens(except: ['dezabonare/*']);
+
         $middleware->alias([
             'email.verified' => \App\Http\Middleware\EnsureEmailIsVerifiedByCode::class,
         ]);

@@ -3,6 +3,7 @@
    saved after each step so the client can leave and come back at any time. */
 import { computed, ref } from 'vue';
 import { Head, useForm } from '@inertiajs/vue3';
+import { useAppScreen } from '@/Composables/useAppScreen';
 import CountyLocalitySelect from '@/Components/CountyLocalitySelect.vue';
 import DatePickerModal from '@/Components/DatePickerModal.vue';
 import { categoryIcon } from '@/Composables/useCategoryIcon';
@@ -23,7 +24,7 @@ const props = defineProps({
 const form = useForm({ ...props.answers, category_ids: [...props.answers.category_ids] });
 
 const steps = [
-    { key: 'type', fields: ['event_type'], title: 'Ce organizezi?', hint: 'Îți arătăm furnizorii potriviți pentru acest tip de eveniment.' },
+    { key: 'type', fields: ['event_type', 'name'], title: 'Ce organizezi?', hint: 'Îți arătăm furnizorii potriviți pentru acest tip de eveniment.' },
     { key: 'date', fields: ['event_date'], title: 'Când are loc?', hint: 'Ca să vezi primii furnizorii liberi și să știi cât timp mai ai.' },
     { key: 'place', fields: ['county_id', 'locality_id'], title: 'Unde va fi?', hint: 'Furnizorii din zonă apar primii.' },
     { key: 'guests', fields: ['guest_count'], title: 'Câți invitați aștepți?', hint: 'Îți completăm noi cererile de ofertă.' },
@@ -73,6 +74,8 @@ const singleChoices = {
         ],
     },
 };
+
+const { goBack } = useAppScreen();
 
 // Tapping a chosen answer again clears it.
 const pick = (field, value) => {
@@ -140,10 +143,10 @@ const card = (selected) => [
         <header class="sticky top-0 z-10 bg-gradient-to-br from-primary-deep via-primary to-ivt-blue px-5 pb-6 pt-[max(1rem,env(safe-area-inset-top))] text-white">
             <div class="mx-auto max-w-xl">
                 <div class="flex items-center justify-between gap-3">
-                    <button v-if="current" type="button" class="pressable -ml-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/10" aria-label="Înapoi" @click="back">
+                    <!-- On the first step there is no previous question, so it leaves the wizard. -->
+                    <button type="button" class="pressable -ml-2 flex h-10 w-10 items-center justify-center rounded-full bg-white/10" aria-label="Înapoi" @click="current ? back() : goBack()">
                         <IconCaretLeft class="h-5 w-5" />
                     </button>
-                    <span v-else class="h-10" />
                     <button type="button" class="pressable rounded-full bg-white/10 px-4 py-2 text-[13px] font-semibold ring-1 ring-white/20" :disabled="form.processing" @click="leave">
                         {{ completed ? 'Închide' : 'Completez mai târziu' }}
                     </button>
@@ -163,6 +166,7 @@ const card = (selected) => [
             <Transition mode="out-in" enter-from-class="opacity-0 translate-x-4" leave-to-class="opacity-0 -translate-x-4" enter-active-class="transition duration-200" leave-active-class="transition duration-150">
                 <div :key="step.key">
                     <div v-if="step.key === 'type'" class="grid grid-cols-2 gap-3">
+                        <input v-model="form.name" type="text" maxlength="60" placeholder="Nume (opțional), ex. Botezul Mariei" aria-label="Numele evenimentului" class="col-span-2 w-full rounded-3xl border-2 border-ivt-ink/15 bg-white px-5 py-4 text-[15px] shadow-ivt-soft focus:border-primary focus:ring-primary" />
                         <button v-for="type in eventTypes" :key="type.value" type="button" :class="card(form.event_type === type.value)" class="!flex-col !items-center !gap-3 !py-6 !text-center" :aria-pressed="form.event_type === type.value" @click="pick('event_type', type.value)">
                             <component :is="typeIcons[type.value] ?? IconCalendarDays" class="h-8 w-8 text-primary" />
                             <span class="text-[14px] font-bold">{{ type.label }}</span>

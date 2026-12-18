@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\ProviderSubscription;
 use App\Notifications\SubscriptionExpiringSoon;
+use App\Support\Billing;
 use Illuminate\Console\Command;
 
 /**
@@ -23,6 +24,9 @@ class NotifyExpiringSubscriptions extends Command
             ->whereNotNull('ends_at')
             ->whereBetween('ends_at', [now(), now()->addDays(3)])
             ->whereNull('reminder_sent_at')
+            ->when(Billing::isSimulated(), fn ($query) => $query->where(fn ($manual) => $manual
+                ->where('cancel_at_period_end', true)
+                ->orWhereDoesntHave('providerProfile.paymentCard', fn ($card) => $card->where('auto_renew', true))))
             ->whereHas('plan', fn ($plan) => $plan->where('price', '>', 0))
             ->with(['plan', 'providerProfile.user'])
             ->get();

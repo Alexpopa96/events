@@ -21,14 +21,28 @@ const user = computed(() => page.props.auth.user);
 const allowed = computed(() => !user.value || page.props.auth.can.submitQuoteRequest);
 
 const open = ref(false);
+
+// The event picked in the switcher: its type, date and guests are already known.
+const selectedEvent = computed(() => page.props.myEvents?.items.find((event) => event.id === page.props.myEvents.currentId));
+const knownType = (event) => (props.eventTypes.some((type) => type.value === event?.type) ? event.type : '');
+
 const form = useForm({
     listing: props.listings[0]?.slug,
     phone: user.value?.phone ?? '',
-    event_type: '',
-    event_date: '',
-    guest_count: '',
+    event_type: knownType(selectedEvent.value),
+    event_date: selectedEvent.value?.event_date ?? '',
+    guest_count: selectedEvent.value?.guest_count ?? '',
     message: '',
 });
+
+const prefill = () => {
+    const event = selectedEvent.value;
+    if (!event) return;
+    form.event_type = knownType(event);
+    form.event_date = event.event_date ?? '';
+    form.guest_count = event.guest_count ?? '';
+};
+watch(() => selectedEvent.value?.id, prefill);
 
 // The fields are under 16px here, so iOS would zoom on focus. Capping the scale while
 // the modal is open stops that; Android is left alone, as the cap would block pinching.
@@ -56,7 +70,7 @@ const submit = () => {
         preserveScroll: true,
         onSuccess: () => {
             open.value = false;
-            form.reset('event_type', 'event_date', 'guest_count', 'message');
+            form.reset('message');
         },
     });
 };
@@ -135,7 +149,7 @@ const toggleType = (value) => (form.event_type = form.event_type === value ? '' 
                         <label for="request-guests" :class="labelClass">Număr de invitați</label>
                         <div class="relative">
                             <IconUsers class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-primary" />
-                            <input id="request-guests" v-model="form.guest_count" type="number" min="1" inputmode="numeric" :class="[field, 'pl-11']" placeholder="Opțional">
+                            <input id="request-guests" v-model="form.guest_count" type="text" maxlength="50" :class="[field, 'pl-11']" placeholder="ex. 120 sau 100 - 200">
                         </div>
                         <InputError class="mt-1.5" :message="form.errors.guest_count" />
                     </div>

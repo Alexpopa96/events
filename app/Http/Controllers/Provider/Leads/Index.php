@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Provider\Leads;
 use App\Support\RichText;
 use App\Http\Controllers\Controller;
 use App\Models\Conversation;
+use App\Models\EventType;
 use App\Models\Offer;
 use App\Models\QuoteRequest;
 use App\Support\Inbox;
+use App\Support\Offers\OfferPresenter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -41,10 +43,13 @@ class Index extends Controller
 
         $threads = $this->threadsByClient($request, $profile, $open->pluck('user_id')->filter()->unique());
 
-        $offers = Offer::where('provider_profile_id', $profile->id)
+        $offers = Offer::with('revisions')
+            ->where('provider_profile_id', $profile->id)
             ->whereIn('quote_request_id', $open->pluck('id'))
             ->get()
             ->keyBy('quote_request_id');
+
+        $eventTypes = EventType::pluck('label', 'value');
 
         $leads = $open
             ->map(fn (QuoteRequest $lead) => [
@@ -55,7 +60,7 @@ class Index extends Controller
                     ? $listingsByCategory->get($lead->category_id, collect())->map(fn ($l) => ['id' => $l->id, 'title' => $l->title])->values()
                     : [],
                 'offer_listings' => $listingsByCategory->get($lead->category_id, collect())->map(fn ($l) => ['id' => $l->id, 'title' => $l->title])->values(),
-                'offer' => $this->offerFor($offers->get($lead->id)),
+                'offer' => OfferPresenter::forProvider($offers->get($lead->id)),
                 'name' => $lead->name,
                 'direct' => (bool) $lead->provider_profile_id,
                 // A client who asked to be contacted through the platform keeps these private.
@@ -68,6 +73,9 @@ class Index extends Controller
                 'city' => $lead->city,
                 'county' => $lead->county,
                 'budget_range' => $lead->budget_range,
+                'guest_count' => $lead->guest_count,
+                'event_type' => $eventTypes[$lead->event_type] ?? null,
+                'preferences' => $lead->preferences ?? [],
                 'message' => RichText::plain($lead->message),
                 'message_html' => RichText::html($lead->message),
                 'created_at' => $lead->created_at->diffForHumans(),
@@ -80,30 +88,12 @@ class Index extends Controller
             'hasCategories' => $categoryIds->isNotEmpty(),
             // View state restored from the URL, so a refresh lands on the same request/tab/filter.
             'selected' => $request->integer('cerere') ?: null,
-            'tab' => in_array($request->query('tab'), ['call', 'email', 'chat', 'offer'], true) ? $request->query('tab') : 'call',
+            'tab' => in_array($request->query('tab'), ['call', 'email', 'chat'], true) ? $request->query('tab') : 'call',
             'filter' => in_array($request->query('filtru'), ['new', 'contacted'], true) ? $request->query('filtru') : 'all',
             'q' => Str::limit(trim((string) $request->query('q')), 100, ''),
             // Only built for the chat tab (?tab=chat&cerere=<lead id>), so plain visits stay cheap.
             'chat' => $chat,
         ]);
-    }
-
-    private function offerFor(?Offer $offer): ?array
-    {
-        if (! $offer) {
-            return null;
-        }
-
-        return [
-            'id' => $offer->id,
-            'status' => $offer->effectiveStatus(),
-            'price' => $offer->price,
-            'includes' => $offer->includes ?? [],
-            'message' => $offer->message,
-            'listing_id' => $offer->listing_id,
-            'valid_until' => $offer->valid_until->toDateString(),
-            'editable' => in_array($offer->status, Offer::OPEN_STATUSES, true),
-        ];
     }
 
     /**

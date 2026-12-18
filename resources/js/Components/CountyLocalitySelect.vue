@@ -20,6 +20,8 @@ const props = defineProps({
     theme: { type: String, default: 'ivt' },
     // Extra classes for both trigger buttons (page-specific field styling).
     buttonClass: { type: String, default: '' },
+    // Phone-only styling for forms shown over the immersive gradient (login/register).
+    glass: { type: Boolean, default: false },
 });
 
 // Derived values from the external props - display the county/locality name
@@ -59,6 +61,7 @@ const triggerClasses = computed(() => [
     'flex w-full items-center justify-between gap-2 border px-4 text-left text-sm transition-all duration-150 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
     // The provider area uses the same rounded-xl fields as every other form; the public site keeps pills.
     props.theme === 'brand' ? 'rounded-xl py-3 focus:ring-4' : 'rounded-full py-3 focus:ring-2',
+    props.glass ? 'max-sm:h-14 max-sm:rounded-2xl max-sm:border-transparent max-sm:text-base max-sm:shadow-[0_10px_30px_-12px_rgba(20,0,80,0.5)]' : '',
 ]);
 
 function selectCounty(id) {
@@ -118,7 +121,7 @@ watch(() => props.countyId, async (countyId) => {
 <template>
     <div class="grid gap-4" :class="theme === 'brand' ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2'">
         <div>
-            <label for="county_id" class="block text-sm font-medium mb-1.5" :class="trigger.label">Județ</label>
+            <label for="county_id" class="block text-sm font-medium mb-1.5" :class="[trigger.label, { 'max-sm:text-white/90': glass }]">Județ</label>
             <button
                 id="county_id"
                 type="button"
@@ -130,11 +133,11 @@ watch(() => props.countyId, async (countyId) => {
                 <span class="truncate" :class="selectedCountyName ? '' : trigger.placeholder">{{ selectedCountyName || 'Alege județul' }}</span>
                 <IconCaretDown class="h-4 w-4 shrink-0" :class="trigger.chevron" />
             </button>
-            <InputError class="mt-1.5" :message="countyError" />
+            <InputError class="mt-1.5" :class="{ 'max-sm:rounded-lg max-sm:bg-white/90 max-sm:px-3 max-sm:py-1': glass }" :message="countyError" />
         </div>
 
         <div>
-            <label for="locality_id" class="block text-sm font-medium mb-1.5" :class="trigger.label">Localitate</label>
+            <label for="locality_id" class="block text-sm font-medium mb-1.5" :class="[trigger.label, { 'max-sm:text-white/90': glass }]">Localitate</label>
             <button
                 id="locality_id"
                 type="button"
@@ -148,7 +151,7 @@ watch(() => props.countyId, async (countyId) => {
                 </span>
                 <IconCaretDown class="h-4 w-4 shrink-0" :class="trigger.chevron" />
             </button>
-            <InputError class="mt-1.5" :message="localityError" />
+            <InputError class="mt-1.5" :class="{ 'max-sm:rounded-lg max-sm:bg-white/90 max-sm:px-3 max-sm:py-1': glass }" :message="localityError" />
         </div>
     </div>
 

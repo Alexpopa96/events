@@ -46,14 +46,20 @@ const resolvedType = computed(() => {
                 :inputmode="inputmode"
                 :readonly="readonly"
                 :tabindex="readonly ? -1 : undefined"
-                class="w-full rounded-full border border-ivt-line bg-white py-3 pl-11 pr-4 text-sm max-sm:h-14 max-sm:rounded-2xl max-sm:border-ivt-line/70 max-sm:shadow-sm max-sm:pl-12 max-sm:text-base text-ivt-ink placeholder:text-ivt-ink-faint transition-all duration-150 focus:border-ivt-blue focus:outline-none focus:ring-2 focus:ring-ivt-blue/20"
+                class="w-full rounded-full border border-ivt-line bg-white py-3 pl-11 pr-4 text-sm peer max-sm:h-16 max-sm:rounded-2xl max-sm:border-ivt-line/70 max-sm:shadow-sm max-sm:pl-12 max-sm:pt-5 max-sm:pb-1 max-sm:text-base max-sm:font-medium max-sm:placeholder:text-transparent text-ivt-ink placeholder:text-ivt-ink-faint transition-all duration-150 focus:border-ivt-blue focus:outline-none focus:ring-2 focus:ring-ivt-blue/20"
                 :class="[
                     type === 'password' ? 'pr-11' : 'pr-4',
                     { 'border-danger-400 focus:border-danger-400 focus:ring-danger-400/20': error },
-                    { 'max-sm:!border-transparent max-sm:!bg-white max-sm:!text-ivt-ink max-sm:placeholder:!text-ivt-ink-faint max-sm:!shadow-[0_10px_30px_-12px_rgba(20,0,80,0.5)] max-sm:focus:!ring-4 max-sm:focus:!ring-white/30': glass },
+                    { 'max-sm:!border-transparent max-sm:!bg-white max-sm:!text-ivt-ink max-sm:placeholder:!text-transparent max-sm:!shadow-[0_10px_30px_-12px_rgba(20,0,80,0.5)] max-sm:focus:!ring-4 max-sm:focus:!ring-white/30': glass },
                     { 'cursor-default bg-ivt-paper-2 text-ivt-ink-soft focus:bg-ivt-paper-2 focus:ring-0': readonly },
                 ]"
             />
+
+            <!-- Phones: floating label (the placeholder doubles as the label). -->
+            <span
+                class="pointer-events-none absolute left-12 top-1/2 origin-left -translate-y-1/2 truncate text-base text-ivt-ink-faint transition-all duration-150 sm:hidden peer-focus:top-3 peer-focus:translate-y-0 peer-focus:text-[11px] peer-focus:font-semibold peer-focus:text-primary peer-[:not(:placeholder-shown)]:top-3 peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:text-[11px] peer-[:not(:placeholder-shown)]:font-semibold"
+                :class="type === 'password' ? 'max-w-[calc(100%-6rem)]' : 'max-w-[calc(100%-4rem)]'"
+            >{{ placeholder }}</span>
 
             <button
                 v-if="type === 'password'"

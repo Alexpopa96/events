@@ -411,4 +411,29 @@ class MessagingTest extends TestCase
         $this->actingAs($this->provider)->get(route('provider.leads.index', ['cerere' => $lead->id, 'tab' => 'chat']))
             ->assertInertia(fn (Assert $page) => $page->where('leads.0.thread.unread', 0));
     }
+
+    public function test_the_chat_bubble_serves_both_sides_without_leaving_the_page(): void
+    {
+        $conversation = Conversation::create([
+            'listing_id' => $this->listing->id,
+            'client_id' => $this->client->id,
+            'provider_profile_id' => $this->provider->providerProfile->id,
+        ]);
+        $conversation->addMessage($this->client, 'Salut', Conversation::SIDE_CLIENT);
+
+        $this->actingAs($this->provider)->getJson(route('chat.show'))
+            ->assertOk()->assertJsonPath('unread', 1)->assertJsonPath('active', null);
+
+        $this->getJson(route('chat.show', $conversation))
+            ->assertOk()->assertJsonPath('unread', 0)->assertJsonPath('active.messages.0.body', 'Salut');
+
+        $this->postJson(route('provider.messages.store', $conversation), ['body' => 'Bună'])
+            ->assertOk()->assertJsonPath('message.body', 'Bună')->assertJsonPath('message.mine', true);
+
+        $this->actingAs($this->client)->getJson(route('chat.show', $conversation))
+            ->assertOk()->assertJsonCount(2, 'active.messages');
+
+        $stranger = $this->makeProvider('Alt SRL', 'alt-srl');
+        $this->actingAs($stranger)->getJson(route('chat.show', $conversation))->assertNotFound();
+    }
 }

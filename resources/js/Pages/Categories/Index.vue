@@ -57,7 +57,7 @@ const popularCategories = computed(() =>
                 </div>
             </div>
 
-            <section class="hidden lg:block relative pb-8 pt-8 lg:pb-12 lg:pt-10">
+            <section class="hidden lg:block relative pb-5 pt-4 lg:pb-6 lg:pt-4">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
                     <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
                     <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
@@ -75,14 +75,14 @@ const popularCategories = computed(() =>
                         <span class="text-ivt-ink-soft">Categorii</span>
                     </nav>
 
-                    <div class="mt-8 lg:mt-10">
+                    <div class="mt-4 grid items-end gap-x-10 gap-y-4 lg:grid-cols-[1fr_auto]">
                         <div>
                             <p class="inline-flex items-center gap-2 rounded-full border border-ivt-line bg-white/80 py-1 pl-1.5 pr-3.5 text-[12.5px] font-semibold text-ivt-ink-soft shadow-sm backdrop-blur">
                                 <span class="rounded-full bg-brand px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">{{ categories.length }}</span>
                                 categorii active, {{ groups.length }} grupe de servicii
                             </p>
 
-                            <h1 class="mt-6 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                            <h1 class="mt-3 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                                 Fiecare detaliu al evenimentului,
                                 <span class="relative whitespace-nowrap">
                                     <span class="text-gradient">într-un singur loc.</span>
@@ -92,11 +92,24 @@ const popularCategories = computed(() =>
                                 </span>
                             </h1>
 
-                            <p class="mt-6 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                            <p class="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-ivt-ink-soft">
                                 De la fotograf și DJ, până la candy bar și mașină de epocă — răsfoiește toate categoriile de furnizori și găsește exact ce cauți.
                             </p>
 
-                            <div class="ring-gradient relative z-20 mt-9 grid max-w-[560px] gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
+                            <div v-if="popularCategories.length" class="mt-3 flex flex-wrap items-center gap-2">
+                                <span class="mr-1 text-[12.5px] text-ivt-ink-faint">Populare:</span>
+                                <Link
+                                    v-for="category in popularCategories"
+                                    :key="category.id"
+                                    :href="route('categories.show', category.slug)"
+                                    class="rounded-full border border-ivt-line bg-white/70 px-3 py-1 text-[12.5px] font-medium text-ivt-ink-soft transition-colors hover:border-ivt-blue hover:text-primary"
+                                >
+                                    {{ category.name }}
+                                </Link>
+                            </div>
+                        </div>
+
+                            <div class="ring-gradient relative z-20 grid w-[520px] max-w-full gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
                                 <label class="group flex h-full cursor-text items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors hover:bg-ivt-paper-2">
                                     <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 text-ivt-blue transition-colors group-focus-within:bg-brand group-focus-within:text-white group-hover:bg-white">
                                         <IconMagnifyingGlass class="h-[18px] w-[18px]" />
@@ -126,21 +139,6 @@ const popularCategories = computed(() =>
                                     <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
                                 </a>
                             </div>
-
-                            <div v-if="popularCategories.length" class="mt-5 flex flex-wrap items-center gap-2">
-                                <span class="mr-1 text-[12.5px] text-ivt-ink-faint">Populare:</span>
-                                <Link
-                                    v-for="category in popularCategories"
-                                    :key="category.id"
-                                    :href="route('categories.show', category.slug)"
-                                    class="rounded-full border border-ivt-line bg-white/70 px-3 py-1 text-[12.5px] font-medium text-ivt-ink-soft transition-colors hover:border-ivt-blue hover:text-primary"
-                                >
-                                    {{ category.name }}
-                                </Link>
-                            </div>
-
-                        </div>
-
                     </div>
                 </div>
             </section>

@@ -42,6 +42,69 @@ class County extends Model
         'valcea' => 'Vâlcea',
     ];
 
+    /** Counties that share a border, by slug. Listed once per pair: {@see self::neighbourSlugs()} makes it symmetric. */
+    private const BORDERS = [
+        'alba' => ['arad', 'bihor', 'cluj', 'hunedoara', 'mures', 'sibiu'],
+        'arad' => ['bihor', 'hunedoara', 'timis'],
+        'arges' => ['brasov', 'dambovita', 'olt', 'teleorman', 'valcea', 'sibiu'],
+        'bacau' => ['covasna', 'harghita', 'neamt', 'vaslui', 'vrancea'],
+        'bihor' => ['cluj', 'salaj', 'satu-mare'],
+        'bistrita-nasaud' => ['cluj', 'maramures', 'mures', 'suceava'],
+        'botosani' => ['iasi', 'suceava'],
+        'braila' => ['buzau', 'galati', 'ialomita', 'tulcea', 'vrancea'],
+        'brasov' => ['buzau', 'covasna', 'dambovita', 'harghita', 'mures', 'prahova', 'sibiu'],
+        'bucuresti' => ['ilfov'],
+        'buzau' => ['covasna', 'ialomita', 'prahova', 'vrancea'],
+        'calarasi' => ['constanta', 'giurgiu', 'ialomita', 'ilfov'],
+        'caras-severin' => ['gorj', 'hunedoara', 'mehedinti', 'timis'],
+        'cluj' => ['mures', 'salaj'],
+        'constanta' => ['ialomita', 'tulcea'],
+        'covasna' => ['harghita', 'vrancea'],
+        'dambovita' => ['ilfov', 'prahova'],
+        'dolj' => ['gorj', 'mehedinti', 'olt', 'valcea'],
+        'galati' => ['tulcea', 'vaslui', 'vrancea'],
+        'giurgiu' => ['ilfov', 'teleorman'],
+        'gorj' => ['hunedoara', 'mehedinti', 'valcea'],
+        'harghita' => ['mures', 'neamt', 'suceava'],
+        'hunedoara' => ['timis', 'valcea'],
+        'ialomita' => ['ilfov', 'prahova'],
+        'iasi' => ['neamt', 'suceava', 'vaslui'],
+        'maramures' => ['salaj', 'satu-mare', 'suceava'],
+        'mures' => ['sibiu'],
+        'neamt' => ['suceava', 'vaslui'],
+        'olt' => ['teleorman'],
+        'prahova' => ['ilfov'],
+        'salaj' => ['satu-mare'],
+        'sibiu' => ['valcea'],
+        'vaslui' => ['vrancea'],
+    ];
+
+    /** @return list<string> */
+    private static function neighbourSlugs(string $slug): array
+    {
+        $neighbours = self::BORDERS[$slug] ?? [];
+
+        foreach (self::BORDERS as $other => $borders) {
+            if (in_array($slug, $borders, true)) {
+                $neighbours[] = $other;
+            }
+        }
+
+        return array_values(array_unique($neighbours));
+    }
+
+    /** The county together with every county that borders it: at most one county away. */
+    public static function idsWithinOneCounty(int $countyId): array
+    {
+        $county = self::find($countyId);
+
+        if (! $county) {
+            return [$countyId];
+        }
+
+        return self::whereIn('slug', [$county->slug, ...self::neighbourSlugs($county->slug)])->pluck('id')->all();
+    }
+
     public function displayName(): string
     {
         return self::DISPLAY_NAMES[$this->slug] ?? $this->name;

@@ -143,8 +143,9 @@ const codeFor = (id) => `Cererea #${id}`;
                 </div>
             </div>
 
-            <section class="hidden lg:block relative z-30 pt-6">
+            <section class="hidden lg:block relative z-30 pt-4">
                 <div class="pointer-events-none absolute inset-0 overflow-hidden [mask-image:linear-gradient(to_bottom,#000_55%,transparent)]">
+                    <div class="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-primary/15 blur-3xl animate-float-slow" />
                     <div class="absolute -right-32 top-10 h-[460px] w-[460px] rounded-full bg-ivt-blue/15 blur-3xl animate-float-slower" />
                     <div class="absolute bottom-0 left-1/3 h-[320px] w-[320px] rounded-full bg-ivt-accent-bright/15 blur-3xl animate-float-slower" />
                     <div
@@ -162,8 +163,9 @@ const codeFor = (id) => `Cererea #${id}`;
                         <span class="text-ivt-ink-soft">Cererile mele</span>
                     </nav>
 
-                    <div class="mt-5">
-                        <h1 class="text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink sm:text-[44px] lg:text-[52px]">
+                    <div class="mt-3 grid items-end gap-x-10 gap-y-4 lg:grid-cols-[1fr_auto]">
+                      <div>
+                        <h1 class="text-balance font-display text-[34px] font-bold leading-[1.05] tracking-tight text-ivt-ink lg:text-[38px]">
                             Cererile tale de ofertă,
                             <span class="relative whitespace-nowrap">
                                 <span class="text-gradient">într-un singur loc.</span>
@@ -173,10 +175,41 @@ const codeFor = (id) => `Cererea #${id}`;
                             </span>
                         </h1>
 
-                        <p class="mt-4 max-w-[480px] text-[15.5px] leading-relaxed text-ivt-ink-soft">
+                        <p class="mt-2 max-w-[520px] text-[14.5px] leading-relaxed text-ivt-ink-soft">
                             Urmărește statusul fiecărei cereri publicate și ofertele primite de la furnizori.
                         </p>
+                      </div>
 
+                        <div v-if="quoteRequests.length" class="ring-gradient relative z-20 grid w-[520px] max-w-full gap-1.5 rounded-[22px] border border-ivt-line bg-white p-2 shadow-ivt-soft transition-shadow focus-within:shadow-ivt-deep hover:shadow-ivt-deep sm:grid-cols-[1fr_auto]">
+                            <label class="group flex h-full cursor-text items-center gap-3 rounded-2xl px-4 py-2.5 transition-colors hover:bg-ivt-paper-2">
+                                <span class="flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-ivt-paper-2 text-ivt-blue transition-colors group-focus-within:bg-brand group-focus-within:text-white group-hover:bg-white">
+                                    <IconMagnifyingGlass class="h-[18px] w-[18px]" />
+                                </span>
+                                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <span class="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ivt-ink-faint">Cerere</span>
+                                    <input
+                                        v-model="search"
+                                        type="text"
+                                        placeholder="titlu, categorie sau oraș…"
+                                        autocomplete="off"
+                                        class="w-full truncate border-0 bg-transparent p-0 text-[14.5px] font-semibold text-ivt-ink placeholder:font-semibold placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0"
+                                    />
+                                </span>
+                                <button
+                                    v-if="search"
+                                    type="button"
+                                    class="flex h-6 w-6 flex-none items-center justify-center rounded-full text-ivt-ink-faint transition-colors hover:bg-ivt-paper-3 hover:text-ivt-ink"
+                                    aria-label="Șterge căutarea"
+                                    @click.prevent="search = ''"
+                                >
+                                    <IconX class="h-3.5 w-3.5" />
+                                </button>
+                            </label>
+                            <a href="#cereri" class="btn-brand whitespace-nowrap rounded-2xl px-7 py-3.5 text-sm font-bold">
+                                {{ search ? `${filtered.length} rezultate` : 'Vezi cererile' }}
+                                <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -185,13 +218,6 @@ const codeFor = (id) => `Cererea #${id}`;
             <section id="cereri" class="scroll-mt-24 lg:scroll-mt-36 pb-10 pt-4 sm:pb-12 lg:pt-0">
                 <div class="mx-auto max-w-[1600px] px-3 sm:px-6 lg:px-8">
                     <div v-if="quoteRequests.length" class="mb-6 hidden space-y-4 lg:block">
-                        <label class="group flex h-14 w-full max-w-xl cursor-text items-center gap-3 rounded-2xl bg-ivt-paper-2 px-4 transition-all focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30">
-                            <IconMagnifyingGlass class="h-5 w-5 flex-none text-ivt-ink-faint transition-colors group-focus-within:text-primary" />
-                            <input v-model="search" type="text" placeholder="Caută după titlu, categorie sau oraș…" autocomplete="off" class="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] font-medium text-ivt-ink placeholder:text-ivt-ink-faint focus:outline-none focus:ring-0" />
-                            <button v-if="search" type="button" class="flex h-7 w-7 flex-none items-center justify-center rounded-full text-ivt-ink-faint transition-colors hover:bg-ivt-paper-3 hover:text-ivt-ink" aria-label="Șterge căutarea" @click.prevent="search = ''">
-                                <IconX class="h-4 w-4" />
-                            </button>
-                        </label>
                         <div class="flex items-center justify-between gap-4">
                         <div class="inline-grid grid-flow-col auto-cols-fr gap-1 rounded-full bg-ivt-paper-3 p-1" role="tablist">
                             <button
@@ -216,11 +242,11 @@ const codeFor = (id) => `Cererea #${id}`;
                     </div>
 
             <!-- One tappable card per request: status, progress and offers at a glance. -->
-            <ul v-if="filtered.length" class="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3 lg:pb-16">
+            <ul v-if="filtered.length" class="grid grid-cols-1 gap-4 pb-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4 lg:pb-16">
                 <li v-for="qr in filtered" :key="qr.id" class="min-w-0">
                     <Link
                         :href="route('quote-requests.show', qr.id)"
-                        class="pressable group flex h-full flex-col rounded-[28px] bg-white p-5 shadow-ivt-soft ring-1 ring-ivt-line transition-all duration-300 lg:hover:-translate-y-1 lg:hover:shadow-ivt-deep"
+                        class="pressable group flex h-full flex-col rounded-[24px] bg-white p-4 shadow-ivt-soft ring-1 ring-ivt-line transition-all duration-300 lg:hover:-translate-y-1 lg:hover:shadow-ivt-deep"
                     >
                         <div class="flex items-center gap-3">
                             <span class="flex h-11 w-11 flex-none items-center justify-center rounded-2xl" :class="statusMeta(qr.status).tile">
@@ -236,7 +262,7 @@ const codeFor = (id) => `Cererea #${id}`;
                             </span>
                         </div>
 
-                        <h2 class="mt-4 line-clamp-2 break-words font-display text-[21px] !font-extrabold leading-tight text-ivt-ink transition-colors group-hover:text-primary">{{ qr.title }}</h2>
+                        <h2 class="mt-4 line-clamp-2 break-words font-display text-[18px] !font-extrabold leading-tight text-ivt-ink transition-colors group-hover:text-primary">{{ qr.title }}</h2>
 
                         <p v-if="details(qr).length" class="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-ivt-ink-soft">
                             <span v-for="detail in details(qr)" :key="detail.label" class="inline-flex min-w-0 items-center gap-1.5">
@@ -269,12 +295,6 @@ const codeFor = (id) => `Cererea #${id}`;
                                 <IconArrowRight class="h-4 w-4" stroke-width="2.5" />
                             </span>
                         </div>
-                    </Link>
-                </li>
-
-                <li v-if="activeTab === 'all' && !search.trim()">
-                    <Link :href="route('quote-requests.create')" class="pressable flex h-full min-h-[96px] flex-col items-center justify-center gap-2 rounded-[28px] bg-ivt-paper-2 p-4 text-center text-[14px] font-bold text-ivt-ink-soft transition-colors hover:bg-primary/10 hover:text-primary">
-                        <IconPlus class="h-6 w-6" /> Cerere nouă
                     </Link>
                 </li>
             </ul>

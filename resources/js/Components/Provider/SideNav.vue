@@ -11,6 +11,8 @@ import {
     IconChats,
     IconCurrency,
     IconStar,
+    IconTag,
+    IconWallet,
 } from '@/icons';
 defineEmits(['navigate']);
 
@@ -29,7 +31,9 @@ const sections = computed(() => [
         { label: 'Mesaje', icon: IconChats, href: route('provider.messages.index'), current: route().current('provider.messages.*'), badge: unreadMessages.value },
         { label: 'Cereri clienți', icon: IconInboxArrowDown, href: route('provider.leads.index'), current: route().current('provider.leads.*'), badge: newLeads.value },
         { label: 'Ofertele mele', icon: IconCurrency, href: route('provider.offers.index'), current: route().current('provider.offers.*'), badge: awaitingOffers.value },
+        { label: 'Rezervările mele', icon: IconWallet, href: route('provider.bookings.index'), current: route().current('provider.bookings.*') },
         { label: 'Calendar', icon: IconCalendarDays, href: route('provider.availability.index'), current: route().current('provider.availability.*') },
+        { label: 'Promoții', icon: IconTag, href: route('provider.discounts.index'), current: route().current('provider.discounts.*') },
         { label: 'Recenzii', icon: IconStar, href: route('provider.reviews.index'), current: route().current('provider.reviews.*'), badge: unansweredReviews.value },
     ] },
     { title: 'Companie', items: [

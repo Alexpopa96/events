@@ -276,4 +276,37 @@ class SeoTest extends TestCase
             ->assertSee('"@type":"LocalBusiness"', false)
             ->assertDontSee('"aggregateRating"', false);
     }
+
+    public function test_saving_a_category_drops_the_cached_sitemap(): void
+    {
+        Cache::put(Sitemap::CACHE_KEY, 'stale');
+
+        Category::create(['slug' => 'dj', 'name' => 'DJ', 'is_active' => true]);
+
+        $this->assertFalse(Cache::has(Sitemap::CACHE_KEY));
+    }
+
+    public function test_missing_pages_render_a_noindex_404(): void
+    {
+        $this->get('/nu-exista-aceasta-pagina')
+            ->assertNotFound()
+            ->assertSee('noindex', false);
+    }
+
+    public function test_category_page_has_faq_matching_its_json_ld(): void
+    {
+        $this->makeListing();
+
+        $this->get(route('categories.show', $this->photo->slug))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('faq', fn (Assert $faq) => $faq->etc())
+                ->where('seo.json_ld', fn ($schemas) => collect($schemas)->contains(fn ($s) => ($s['@type'] ?? null) === 'FAQPage')));
+    }
+
+    public function test_empty_category_has_no_faq(): void
+    {
+        $this->get(route('categories.show', $this->photo->slug))
+            ->assertInertia(fn (Assert $page) => $page->where('faq', []));
+    }
 }
